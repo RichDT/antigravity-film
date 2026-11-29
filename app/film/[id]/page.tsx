@@ -126,6 +126,14 @@ export async function generateStaticParams() {
   return ids.map(id => ({ id: String(id) }));
 }
 
+/** Films a member's import added aren't offered to search engines until they're verified (given a Wikipedia link). */
+export async function generateMetadata(props: Props) {
+  const filmId = parseInt((await props.params).id, 10);
+  if (isNaN(filmId)) return {};
+  const { rows } = await query(`SELECT added_by IS NOT NULL AND wikipedia_url IS NULL AS unverified FROM films WHERE film_id = $1`, [filmId]);
+  return rows[0]?.unverified ? { robots: { index: false, follow: true } } : {};
+}
+
 export default async function FilmPage(props: Props) {
   const params = await props.params;
   const filmId = parseInt(params.id, 10);
