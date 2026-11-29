@@ -195,7 +195,7 @@ function NomineeRow({
         <div className="flex flex-col gap-0.5 mt-1">
           {nominee.performances.map((perf, idx) => (
             <div key={idx} className="text-xs text-muted-foreground leading-snug">
-              as {perf.character} in{" "}
+              {perf.character && <>as {perf.character} in{" "}</>}
               <Link href={perf.film_id ? `/film/${perf.film_id}` : `/search?q=${encodeURIComponent(perf.film)}`} className="text-foreground/80 hover:text-accent hover:underline transition-colors">{perf.film}</Link>
             </div>
           ))}
