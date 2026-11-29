@@ -1204,7 +1204,7 @@ const gradeValues: Record<string, number> = {
     "B+": 12, "B": 11, "B-": 10,
     "C+": 9, "C": 8, "C-": 7,
     "D+": 6, "D": 5, "D-": 4,
-    "F": 3
+    "F+": 3, "F": 2, "F-": 1
 };
 
 export function getGradeValue(grade: string): number {

@@ -6,11 +6,23 @@ import { useRouter } from 'next/navigation';
 import { Users, Bookmark, BookmarkCheck, CheckCircle2, Circle, Flag, Trash2, EyeOff, Loader2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { getGradeColor } from '@/components/grade-hex';
-import { COMMENT_MAX, useMember, saveRichGrade, type CommunityStats } from '@/lib/community';
+import { takeMax, IMPORT_SOURCES, useMember, saveRichGrade, type CommunityStats } from '@/lib/community';
 import { useAuthStatus } from '@/lib/use-auth-status';
 import { GradePicker } from '@/components/community/GradePicker';
 
-interface Take { comment_id: number; handle: string; body: string; created_at: string; edited_at: string | null; is_mine: boolean }
+interface Take { comment_id: number; handle: string; body: string; created_at: string; edited_at: string | null; is_mine: boolean; imported_from: string | null }
+
+/** Long imported reviews open collapsed, with a toggle to read the whole thing. */
+function TakeBody({ body }: { body: string }) {
+  const [open, setOpen] = useState(false);
+  const long = body.length > 600;
+  return (
+    <>
+      <p className="text-foreground/80 mt-0.5 whitespace-pre-line break-words">{long && !open ? `${body.slice(0, 560).trimEnd()}…` : body}</p>
+      {long && <button onClick={() => setOpen(o => !o)} className="mt-1 text-xs text-accent hover:underline">{open ? 'Show less' : 'Read more'}</button>}
+    </>
+  );
+}
 
 function Hex({ grade, label }: { grade: string | null; label: string }) {
   return (
@@ -121,6 +133,7 @@ export function FilmCommunity({ filmId, richGrade, filmTitle }: { filmId: number
 
   // One take per member per film: the composer holds your take, and posting again updates it
   const myTake = takes.find(t => t.is_mine) ?? null;
+  const maxLen = takeMax(myTake?.imported_from);
   useEffect(() => { setDraft(myTake?.body ?? ''); }, [myTake?.comment_id, myTake?.body]);
   async function post(e: React.FormEvent) {
     e.preventDefault();
@@ -203,15 +216,17 @@ export function FilmCommunity({ filmId, richGrade, filmTitle }: { filmId: number
           {member.userId ? (
             <form onSubmit={post} className={`mb-4 rounded-lg transition-shadow duration-[1400ms] ${invite ? 'ring-2 ring-primary/80 shadow-[0_0_18px_rgba(212,175,55,0.35)]' : 'ring-0 ring-transparent'}`}>
               <div className="flex gap-2 items-start">
-                <textarea value={draft} onChange={e => setDraft(e.target.value.slice(0, COMMENT_MAX))} rows={2} maxLength={COMMENT_MAX}
+                <textarea value={draft} onChange={e => setDraft(e.target.value.slice(0, maxLen))} rows={myTake?.imported_from ? 6 : 2} maxLength={maxLen}
                   placeholder={`Your take as @${member.handle ?? 'you'} (280 characters)…`} aria-label={myTake ? 'Edit your take' : 'Your take'}
                   className="flex-1 min-w-0 rounded-md bg-background border border-border px-2.5 py-2 text-base sm:text-sm focus:outline-none focus:border-accent/60 placeholder:text-muted-foreground/60" />
                 <button disabled={posting || !draft.trim()} className="h-10 px-4 rounded-md bg-accent text-accent-foreground text-xs font-semibold disabled:opacity-40 inline-flex items-center gap-1.5">
                   {posting && <Loader2 className="w-3.5 h-3.5 animate-spin" />} {myTake ? 'Update' : 'Post'}
                 </button>
               </div>
-              <p className={`mt-1 text-[11px] ${COMMENT_MAX - draft.length < 20 ? 'text-orange-400' : 'text-muted-foreground'}`}>
-                {COMMENT_MAX - draft.length} characters left{myTake ? ' · this is your take on this film; editing it updates it' : ''}
+              <p className={`mt-1 text-[11px] ${maxLen - draft.length < 20 ? 'text-orange-400' : 'text-muted-foreground'}`}>
+                {myTake?.imported_from
+                  ? `Imported from ${IMPORT_SOURCES[myTake.imported_from] ?? myTake.imported_from}, so it keeps its full length · editing it updates it`
+                  : `${maxLen - draft.length} characters left${myTake ? ' · this is your take on this film; editing it updates it' : ''}`}
               </p>
             </form>
           ) : (
@@ -239,7 +254,7 @@ export function FilmCommunity({ filmId, richGrade, filmTitle }: { filmId: number
                     )}
                   </span>
                 </div>
-                <p className="text-foreground/80 mt-0.5 whitespace-pre-line break-words">{t.body}</p>
+                <TakeBody body={t.body} />
               </li>
             ))}
             {takes.length === 0 && <li className="text-xs text-muted-foreground italic">No takes yet.</li>}

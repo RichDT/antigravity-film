@@ -4,12 +4,12 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Bookmark, CheckCircle2, Loader2, Pencil, Play, Share2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import { COMMENT_MAX } from '@/lib/community';
+import { takeMax } from '@/lib/community';
 import { GradePicker, GradeHexLarge } from '@/components/community/GradePicker';
 import { CalendarLinks } from '@/components/account/CalendarLinks';
 
 type FilmInfo = { title: string; release_year: number | null; us_release_date: string | null; release_venue: string | null; trailer_url: string | null };
-type Seen = { film_id: number; film: FilmInfo | null; grade: string | null; take: { id: number; body: string; hidden: boolean } | null; at: string };
+type Seen = { film_id: number; film: FilmInfo | null; grade: string | null; take: { id: number; body: string; hidden: boolean; imported_from: string | null } | null; at: string };
 type Want = { film_id: number; film: FilmInfo | null };
 
 const FILM_COLS = 'title, release_year, us_release_date, release_venue, trailer_url';
@@ -35,7 +35,7 @@ export function MyFilms({ handle }: { handle: string }) {
     const [status, ratings, takes] = await Promise.all([
       supabase.from('user_film_status').select(`film_id, status, updated_at, films(${FILM_COLS})`).eq('user_id', user.id),
       supabase.from('user_ratings').select(`film_id, grade, updated_at, films(${FILM_COLS})`).eq('user_id', user.id),
-      supabase.from('film_comments').select(`comment_id, film_id, body, hidden, created_at, films(${FILM_COLS})`).eq('user_id', user.id),
+      supabase.from('film_comments').select(`comment_id, film_id, body, hidden, created_at, imported_from, films(${FILM_COLS})`).eq('user_id', user.id),
     ]);
     // Seen = marked seen, graded, or reviewed — one row per film
     const byFilm = new Map<number, Seen>();
@@ -45,7 +45,7 @@ export function MyFilms({ handle }: { handle: string }) {
     };
     for (const s of (status.data ?? []) as any[]) if (s.status === 'seen') row(s.film_id, s.films, s.updated_at);
     for (const g of (ratings.data ?? []) as any[]) row(g.film_id, g.films, g.updated_at).grade = g.grade;
-    for (const t of (takes.data ?? []) as any[]) row(t.film_id, t.films, t.created_at).take = { id: t.comment_id, body: t.body, hidden: t.hidden };
+    for (const t of (takes.data ?? []) as any[]) row(t.film_id, t.films, t.created_at).take = { id: t.comment_id, body: t.body, hidden: t.hidden, imported_from: t.imported_from };
     setSeen([...byFilm.values()].sort((a, b) => b.at.localeCompare(a.at)));
     setWant(((status.data ?? []) as any[]).filter(s => s.status === 'want')
       .map(s => ({ film_id: s.film_id, film: s.films as FilmInfo | null }))
@@ -114,6 +114,7 @@ function SeenRow({ item, userId, onSaved }: { item: Seen; userId: string | null;
   const [take, setTake] = useState(item.take?.body ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const maxLen = takeMax(item.take?.imported_from);
 
   async function save() {
     if (!userId) return;
@@ -161,10 +162,10 @@ function SeenRow({ item, userId, onSaved }: { item: Seen; userId: string | null;
         <div className="mt-3 space-y-3">
           <GradePicker value={grade} onChange={setGrade} onClear={() => setGrade(null)} />
           <div>
-            <textarea value={take} onChange={e => setTake(e.target.value.slice(0, COMMENT_MAX))} rows={3} maxLength={COMMENT_MAX}
+            <textarea value={take} onChange={e => setTake(e.target.value.slice(0, maxLen))} rows={item.take?.imported_from ? 6 : 3} maxLength={maxLen}
               placeholder="Your take (optional, 280 characters)…" aria-label="Your take"
               className="w-full rounded-md bg-background border border-border px-2.5 py-2 text-base sm:text-sm focus:outline-none focus:border-accent/60 placeholder:text-muted-foreground/60" />
-            <p className="text-[11px] text-muted-foreground">{COMMENT_MAX - take.length} characters left · shown publicly with your handle</p>
+            <p className="text-[11px] text-muted-foreground">{item.take?.imported_from ? 'Imported review, kept at full length' : `${maxLen - take.length} characters left`} · shown publicly with your handle</p>
           </div>
           {error && <p className="text-sm text-destructive">{error}</p>}
           <div className="flex justify-end gap-2">
