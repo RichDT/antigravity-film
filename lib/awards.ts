@@ -366,11 +366,15 @@ export async function getExternalAwardsForYears(years: number[]): Promise<Extern
 }
 
 /**
- * Fetch ALL non-Rich-Picks nominations for a given category name (all years) in ONE query.
- * Includes other_canonical_id so in-memory matching can use the DB mapping tables.
+ * Fetch the non-Rich-Picks nominations that can matter to one category page, in ONE query: from the year
+ * before Rich Picks' first nomination in it, rows whose canonical category maps to it (what computeBadgesFromBatch and buildAwardContextsFromBatch
+ * keep), plus rows with the same raw category name (their fallback when a category has no mapping).
+ * Fetching every external nomination instead came to ~17MB per page. Even trimmed, Sound Editing's rows
+ * (many credited crew per guild nomination) pass the data cache's 2MB limit, so this read skips that
+ * cache; the category pages themselves are ISR-cached, so it runs at most once a day per page.
  */
-export async function getExternalAwardsForCategory(categoryName: string): Promise<ExternalAwardRow[]> {
-    const res = await query(`
+export async function getExternalAwardsForCategory(categoryName: string, canonicalIds: number[]): Promise<ExternalAwardRow[]> {
+    const res = await queryUncached(`
         SELECT o.short_name, n.win, n.film_id, f.title as film_title, np.person_id,
                p.name as other_person_name,
                cat.name as other_category_name,
@@ -389,7 +393,13 @@ export async function getExternalAwardsForCategory(categoryName: string): Promis
         LEFT JOIN nomination_people np USING (nomination_id)
         LEFT JOIN people p ON np.person_id = p.person_id
         WHERE o.short_name != 'Rich Picks'
-    `);
+          AND (ccm.canonical_category_id = ANY($1::int[]) OR cat.name = $2)
+          -- the page only shows Rich Picks years, and badges look at most one year either side
+          AND c.year >= (SELECT coalesce(min(c2.year), 0) - 1 FROM nominations n2 JOIN ceremonies c2 USING (ceremony_id)
+                         JOIN awards a2 ON a2.award_id = c2.award_id JOIN organizations o2 ON o2.organization_id = a2.organization_id
+                         JOIN categories cat2 ON cat2.category_id = n2.category_id
+                         WHERE o2.short_name = 'Rich Picks' AND cat2.name = $2)
+    `, [canonicalIds, categoryName]);
     return res.rows as ExternalAwardRow[];
 }
 
@@ -754,7 +764,9 @@ export async function getBadgeData(year: number, filmIds: number[], peopleIds: n
 export async function getYearsForCategory(categoryName: string): Promise<YearData[]> {
     // PERF: Pre-fetch ALL external award data for this category in one query,
     // then compute badges in-memory per nominee instead of one DB call each.
-    const [richRes, externalBatch, rpMappings] = await Promise.all([
+    // The category's mappings decide which external nominations to fetch, so they load first
+    const rpMappings = await getRPCategoryMappings(categoryName);
+    const [richRes, externalBatch] = await Promise.all([
         query(`
             SELECT
                 c.year,
@@ -778,8 +790,7 @@ export async function getYearsForCategory(categoryName: string): Promise<YearDat
             GROUP BY c.year, n.win, n.nomination_id, n.notes, f.film_id, f.title
             ORDER BY c.year DESC
         `, [categoryName]),
-        getExternalAwardsForCategory(categoryName),
-        getRPCategoryMappings(categoryName),
+        getExternalAwardsForCategory(categoryName, [...rpMappings.keys()]),
     ]);
 
     const res = richRes;
