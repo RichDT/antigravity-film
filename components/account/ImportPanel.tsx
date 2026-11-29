@@ -58,7 +58,10 @@ export function ImportPanel({ handle }: { handle: string }) {
     setReading(true); setError(''); setParsed(null); setTotals(null);
     try {
       const res = await readExport(source, [...files]);
-      if (!res.items.length) throw new Error('No films found in that file.');
+      if (!res.items.length) {
+        const left = res.skipped.map(s => `${s.count.toLocaleString()} ${s.reason}`).join(' and ');
+        throw new Error(left ? `No films to import: the file only has ${left}, which Rich Picks leaves out.` : 'No films found in that file.');
+      }
       setParsed(res);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Couldn’t read that file.');
