@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Download, LogOut, Trash2, Loader2 } from 'lucide-react';
+import { Download, LogOut, Trash2, Loader2, Upload } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { MyFilms } from '@/components/account/MyFilms';
 
@@ -85,6 +85,7 @@ export function AccountPanel({ email, handle: initialHandle, isAdmin }: { email:
 
       <section className="rounded-lg border border-border bg-card p-4 space-y-3">
         {isAdmin && <Link href="/admin/add-review" className="block text-sm text-accent hover:underline">Admin tools</Link>}
+        <Link href="/account/import" className="flex items-center gap-2 text-sm hover:text-accent"><Upload className="w-4 h-4" /> Import from Letterboxd, IMDb or a CSV</Link>
         <button onClick={exportData} className="flex items-center gap-2 text-sm hover:text-accent"><Download className="w-4 h-4" /> Download my data</button>
         <button onClick={signOut} className="flex items-center gap-2 text-sm hover:text-accent"><LogOut className="w-4 h-4" /> Log out</button>
       </section>

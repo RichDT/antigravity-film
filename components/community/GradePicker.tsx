@@ -29,7 +29,7 @@ export function GradeHexLarge({ grade, className = 'w-12 h-[3.35rem]' }: { grade
 }
 
 /**
- * Grade picker on Rich's full scale (25 steps, including split grades like B//B-):
+ * Grade picker on Rich's full scale (29 steps, including split grades like B//B-):
  * choose a quality level (letter), then refine on an ordered rail, with half-step arrows.
  */
 export function GradePicker({ value, onChange, onClear }: { value: string | null; onChange: (grade: string) => void; onClear?: () => void }) {

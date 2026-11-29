@@ -63,7 +63,7 @@ const GRADE_WEIGHTS: Record<string, number> = {
   'B+': 10, 'B': 9, 'B-': 8,
   'C+': 7, 'C': 6, 'C-': 5,
   'D+': 4, 'D': 3, 'D-': 2,
-  'F': 1,
+  'F+': 1.5, 'F': 1, 'F-': 0.5,
 }
 
 function getGradeWeight(grade: string | null): number {

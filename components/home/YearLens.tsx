@@ -17,7 +17,7 @@ import type { AnticipationFilm } from "@/lib/awards";
 import type { YearSummary, PeerWin, PreTop, RpNominee } from "@/lib/home-data";
 
 // ── shared helpers ───────────────────────────────────────────────────────
-const GV: Record<string, number> = { "A+": 15, A: 14, "A-": 13, "B+": 12, B: 11, "B-": 10, "C+": 9, C: 8, "C-": 7, "D+": 6, D: 5, "D-": 4, F: 3 };
+const GV: Record<string, number> = { "A+": 15, A: 14, "A-": 13, "B+": 12, B: 11, "B-": 10, "C+": 9, C: 8, "C-": 7, "D+": 6, D: 5, "D-": 4, "F+": 3, F: 2, "F-": 1 };
 const gv = (g: string) => !g || g === "-" ? 0 : g.includes("//") ? g.split("//").reduce((s, p) => s + (GV[p.trim()] || 0), 0) / 2 : GV[g.trim()] || 0;
 const gradeColor = (g: string) => ({ A: "bg-emerald-600 text-white", B: "bg-sky-600 text-white", C: "bg-amber-500 text-black", D: "bg-orange-600 text-white", F: "bg-red-600 text-white" } as Record<string, string>)[g?.[0]] ?? "bg-muted text-muted-foreground";
 

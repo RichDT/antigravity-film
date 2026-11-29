@@ -28,6 +28,8 @@ export async function GET(request: Request) {
         ) as director
       FROM films f
       WHERE f.title ILIKE $1
+        -- films a member's import added stay out of search until they're verified (given a Wikipedia link)
+        AND (f.added_by IS NULL OR f.wikipedia_url IS NOT NULL)
       ORDER BY f.release_year DESC NULLS LAST, f.title ASC
       LIMIT 20
     `, [searchTerm]);
