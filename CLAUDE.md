@@ -23,6 +23,16 @@ Only `main` deploys to Vercel. Every other branch is blocked by `git.deploymentE
 - **Why:** each Vercel deployment stores the full pre-built site (~2GB). Previews pushed the Hobby team over its 10GB Deployment Storage limit (2026-10-21).
 - **Escape hatch** (rare, only if Rich asks for a shareable link): temporarily re-enable previews in the project settings, run `vercel deploy`, then `vercel remove <url>` and switch previews back off once reviewed.
 
+## Database egress budget (Supabase free plan: 5 GB/month)
+
+The live site, local dev, local builds and scripts all read the same Supabase database, and every byte read counts toward the free plan's 5 GB monthly egress. The site went over in Nov 2026 (11.9 GB), and the database was paused Dec 2–8. Supabase gives only one grace period: going over again means immediate restrictions.
+
+- **Builds are the big cost.** Every page in a `generateStaticParams` list is rendered from the database on every build. Keep those lists small (only Rich's films and recent nominees). Don't widen them without checking the cost.
+- **Don't run a full `npm run build` for routine changes.** Use `npx tsc --noEmit` plus `npm run dev` checks of the affected pages. Save full builds for structural changes (routing, `generateStaticParams`, config), and batch changes into fewer releases.
+- **Film and person pages refresh weekly** (`revalidate = 604800`). Admin saves refresh the affected pages at once via `lib/refresh-site.ts`, so don't shorten this.
+- **Bulk data scripts:** select only the columns you need, and avoid re-reading large tables in loops. Bump `site_data_version` once at the end, not per batch.
+- **Crawlers drive most page rebuilds.** In Nov 2026, people made ~60k requests and crawlers ~1M. Check `vercel metrics vercel.request.count --group-by bot_name` before assuming traffic is human.
+
 ## What This Is
 
 Rich Picks Film Awards — a personal film criticism site tracking awards nominations and Rich's picks across ~20 award organizations (Oscar, BAFTA, DGA, SAG, ASC, etc.) from 1927 to present. Rich Picks' own nominations/winners live in the same DB as all other orgs, distinguished by `o.short_name = 'Rich Picks'`.
