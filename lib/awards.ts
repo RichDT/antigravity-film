@@ -897,23 +897,28 @@ export async function getYearsForCategory(categoryName: string): Promise<YearDat
     // Build guild-only nominees (films/people nominated by other orgs but not Rich Picks).
     {
         const rpCoveredFilms = new Map<number, Set<number>>();
-        const rpCoveredPeople = new Map<number, Set<number>>();
+        // Acting: a guild nomination is covered only when Rich Picks nominated the same person for the
+        // same film; the same actor's nomination for a different film is a separate nomination.
+        const rpCoveredPerformances = new Map<number, Set<string>>();
         for (const [yr, yd] of yearMap) {
             const films = new Set<number>();
-            const people = new Set<number>();
+            const performances = new Set<string>();
             for (const nom of [...(yd.winner ? [yd.winner] : []), ...yd.nominees]) {
-                if (nom.film_id) films.add(nom.film_id);
-                if (nom.contributors) {
-                    for (const c of nom.contributors) { if (c.id) people.add(c.id); }
+                const nomFilms = [nom.film_id, ...(nom.performances ?? []).map(p => p.film_id)].filter((f): f is number => !!f);
+                for (const f of nomFilms) films.add(f);
+                for (const c of nom.contributors ?? []) {
+                    if (c.id) for (const f of nomFilms) performances.add(`${c.id}_${f}`);
                 }
             }
             rpCoveredFilms.set(yr, films);
-            rpCoveredPeople.set(yr, people);
+            rpCoveredPerformances.set(yr, performances);
         }
 
         type ExtGroup = {
             year: number; film_id: number; film_title: string;
             people: Map<number, string>; win: boolean; songTitle?: string;
+            /** Acting only: every film this person was nominated for that year, in order seen. */
+            films: Map<number, string>;
         };
         const extGroupMap = new Map<string, ExtGroup>();
 
@@ -924,7 +929,7 @@ export async function getYearsForCategory(categoryName: string): Promise<YearDat
             if (!yearMap.has(r.year)) continue;
 
             const covered = isActingCategory && r.person_id
-                ? (rpCoveredPeople.get(r.year)?.has(r.person_id) ?? false)
+                ? (rpCoveredPerformances.get(r.year)?.has(`${r.person_id}_${r.film_id}`) ?? false)
                 : (rpCoveredFilms.get(r.year)?.has(r.film_id) ?? false);
             if (covered) continue;
 
@@ -940,10 +945,11 @@ export async function getYearsForCategory(categoryName: string): Promise<YearDat
             if (!extGroupMap.has(groupKey)) {
                 extGroupMap.set(groupKey, {
                     year: r.year, film_id: r.film_id, film_title: r.film_title,
-                    people: new Map(), win: false, songTitle: r.other_song_title ?? undefined,
+                    people: new Map(), win: false, songTitle: r.other_song_title ?? undefined, films: new Map(),
                 });
             }
             const entry = extGroupMap.get(groupKey)!;
+            entry.films.set(r.film_id, r.film_title);
             if (r.person_id && r.other_person_name) entry.people.set(r.person_id, r.other_person_name);
             if (r.win) entry.win = true;
         }
@@ -952,10 +958,16 @@ export async function getYearsForCategory(categoryName: string): Promise<YearDat
             const yd = yearMap.get(entry.year)!;
             const peopleArr: NomineeContributor[] = Array.from(entry.people.entries()).map(([id, name]) => ({ id, name }));
             const peopleIds = peopleArr.map(p => p.id as number);
+            // An actor nominated for two films in one year (e.g. Johnny Depp at the 2010 Globes, for
+            // Alice in Wonderland and The Tourist) gets one row listing both films, like Rich Picks' rows
+            const filmIds = isActingCategory ? [...entry.films.keys()] : [entry.film_id];
             const badges = computeBadgesFromBatch(
-                externalBatch, [entry.film_id], peopleIds, categoryName,
+                externalBatch, filmIds, peopleIds, categoryName,
                 rpMappings, entry.songTitle, peopleArr.map(p => p.name), entry.year,
             );
+            const performances = isActingCategory && entry.films.size > 1
+                ? [...entry.films].map(([film_id, film]) => ({ film, film_id, nomination_id: 0 }))
+                : undefined;
             const nom: Nominee = {
                 name: peopleArr.length > 0 ? peopleArr.map(p => p.name).join(', ') : entry.film_title,
                 film: entry.film_title,
@@ -965,6 +977,7 @@ export async function getYearsForCategory(categoryName: string): Promise<YearDat
                 contributors: peopleArr.length > 0 ? peopleArr : undefined,
                 otherOtherAwards: Object.keys(badges).length > 0 ? badges : undefined,
                 songTitle: entry.songTitle,
+                performances,
             };
             if (!yd.guildOnlyNominees) yd.guildOnlyNominees = [];
             yd.guildOnlyNominees.push(nom);
