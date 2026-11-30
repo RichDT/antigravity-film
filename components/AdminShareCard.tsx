@@ -18,12 +18,17 @@ interface FilmShareData {
 
 const HEX_PATH = 'polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)'
 
+// Split grades (e.g. "C-//D+") are shown whole: never rounded to one side.
+function gradeParts(grade: string): string[] {
+  return grade.split('//').map(g => g.trim()).filter(Boolean)
+}
+
 function gradeDisplay(grade: string): string {
-  return grade.includes('//') ? grade.split('//')[0] : grade
+  return gradeParts(grade).join(' // ')
 }
 
 function gradeColors(grade: string): { bg: string; text: string; glow: string } {
-  const letter = gradeDisplay(grade).charAt(0).toUpperCase()
+  const letter = (gradeParts(grade)[0] ?? '').charAt(0).toUpperCase()
   switch (letter) {
     case 'A': return { bg: '#059669', text: '#ffffff', glow: 'rgba(5,150,105,0.45)' }
     case 'B': return { bg: '#0284c7', text: '#ffffff', glow: 'rgba(2,132,199,0.45)' }
@@ -122,9 +127,18 @@ function DownloadCard({ film }: { film: FilmShareData }) {
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               boxShadow: `0 0 70px ${colors.glow}`,
             }}>
-              <span style={{ color: colors.text, fontSize: 88, fontWeight: 'bold', lineHeight: 1 }}>
-                {displayGrade}
-              </span>
+              {gradeParts(film.grade).length > 1 ? (
+                // Split grade: stacked like the site's grade hexes, upper grade over lower grade
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', color: colors.text, fontWeight: 'bold', lineHeight: 1 }}>
+                  <span style={{ fontSize: 58 }}>{gradeParts(film.grade)[0]}</span>
+                  <div style={{ width: 104, height: 4, background: 'rgba(255,255,255,0.85)', margin: '12px 0' }} />
+                  <span style={{ fontSize: 58 }}>{gradeParts(film.grade)[1]}</span>
+                </div>
+              ) : (
+                <span style={{ color: colors.text, fontSize: 88, fontWeight: 'bold', lineHeight: 1 }}>
+                  {displayGrade}
+                </span>
+              )}
             </div>
           </div>
         )}

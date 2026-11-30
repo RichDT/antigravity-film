@@ -127,7 +127,7 @@ export default function AdminShareSearch() {
         <div className="space-y-2">
           {results.map(film => {
             const gradeText = film.grade
-              ? (film.grade.includes('//') ? film.grade.split('//')[0] : film.grade)
+              ? film.grade.split('//').map(g => g.trim()).join(' // ')
               : null
             const colors = gradeText ? gradeColors(film.grade!) : null
 
