@@ -29,12 +29,11 @@ import { PersonAwardsBrowser } from "@/components/person-awards-browser";
 import { OtherAwardsRow } from "@/components/award-icons";
 import { BackButton } from "@/components/back-button";
 
-// ISR: Re-generate this page at most once per hour on production.
-export const revalidate = 86400;
+// Rebuilt at most weekly. Admin saves refresh the affected pages straight away (lib/refresh-site.ts), so
+// this only limits how often crawlers can make a page re-read the database; daily was ~150k rebuilds a month.
+export const revalidate = 604800;
 
-// NOTE: Pre-builds all person pages at deploy time for faster initial loads.
-// Remove generateStaticParams (or add `export const dynamicParams = true` only) to
-// switch to on-demand ISR if build time becomes too long.
+// Only Rich's recent nominees are pre-built at deploy time (see getFilmIdsForStaticBuild); the rest build on first visit.
 export async function generateStaticParams() {
   const ids = await getPersonIdsForStaticBuild();
   return ids.map(id => ({ id: String(id) }));
