@@ -7,6 +7,7 @@ import { Search, Film as FilmIcon, User, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { Film, Person } from "@/lib/types";
+import { inServicePause } from "@/lib/service-pause";
 
 interface SearchResults {
   films: Film[];
@@ -22,6 +23,7 @@ export function SearchInterface() {
   const [results, setResults] = useState<SearchResults>({ films: [], people: [] });
   const [isLoading, setIsLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const performSearch = useCallback(async (searchQuery: string) => {
     if (searchQuery.length < 2) {
@@ -38,9 +40,14 @@ export function SearchInterface() {
       if (res.ok) {
         const data = await res.json();
         setResults(data);
+        setFailed(false);
+      } else {
+        setResults({ films: [], people: [] });
+        setFailed(true);
       }
     } catch (error) {
       console.error("Search error:", error);
+      setFailed(true);
     } finally {
       setIsLoading(false);
     }
@@ -85,7 +92,9 @@ export function SearchInterface() {
       {hasSearched && !isLoading && (
         <>
           <p className="text-sm text-muted-foreground mb-6">
-            {totalResults === 0 
+ {failed
+              ? (inServicePause() ? "Search is paused until about December 8." : "Search isn’t available right now. Please try again shortly.")
+              : totalResults === 0
               ? "No results found" 
               : `Found ${totalResults} result${totalResults === 1 ? "" : "s"}`}
           </p>

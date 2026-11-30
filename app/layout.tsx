@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Playfair_Display, Inter, Newsreader } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { SiteHeader } from '@/components/site-header'
+import { ServicePauseBanner } from '@/components/ServicePauseBanner'
 import './globals.css'
 
 const playfair = Playfair_Display({
@@ -60,6 +61,7 @@ export default function RootLayout({
       <body className={`${playfair.variable} ${inter.variable} ${newsreader.variable} font-sans antialiased`}>
         <div className="relative flex min-h-screen flex-col">
           <SiteHeader />
+          <ServicePauseBanner />
           <main className="flex-1">
             {children}
           </main>

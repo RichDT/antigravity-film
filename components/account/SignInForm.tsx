@@ -5,6 +5,11 @@ import { Mail, Loader2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Turnstile, TURNSTILE_SITE_KEY } from '@/components/account/Turnstile';
 import { GoogleButton, GOOGLE_CLIENT_ID } from '@/components/account/GoogleButton';
+import { inServicePause } from '@/lib/service-pause';
+
+const PAUSED_SIGNIN = 'Sign-in is paused until about December 8. Please come back then.';
+/** During the database pause, swap the raw service error for a plain explanation. */
+const friendly = (m: string) => (inServicePause() ? PAUSED_SIGNIN : m);
 
 function GoogleMark() {
   return (
@@ -25,14 +30,14 @@ export function SignInForm({ next }: { next: string }) {
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
 
-  const googleError = useCallback((m: string) => { setState('error'); setMessage(m); }, []);
+  const googleError = useCallback((m: string) => { setState('error'); setMessage(friendly(m)); }, []);
 
   const callback = () => `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
 
   async function google() {
     setMessage('');
     const { error } = await createClient().auth.signInWithOAuth({ provider: 'google', options: { redirectTo: callback() } });
-    if (error) { setState('error'); setMessage(error.message); }
+    if (error) { setState('error'); setMessage(friendly(error.message)); }
   }
 
   async function emailLink(e: React.FormEvent) {
@@ -40,7 +45,7 @@ export function SignInForm({ next }: { next: string }) {
     setState('sending'); setMessage('');
     const { error } = await createClient().auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: callback(), captchaToken: captcha ?? undefined } });
     setCaptchaReset(k => k + 1); // tokens are single-use
-    if (error) { setState('error'); setMessage(error.message); return; }
+    if (error) { setState('error'); setMessage(friendly(error.message)); return; }
     setState('sent');
   }
 

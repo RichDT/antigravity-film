@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Search, Film, User, Calendar, CornerDownLeft } from "lucide-react";
+import { inServicePause } from '@/lib/service-pause';
 
 type Results = { films: { id: number; title: string; year: number | null; director: string | null; aka?: string | null }[]; people: { id: number; name: string }[] };
 
@@ -18,6 +19,7 @@ export function HomeSearch({ size = "md", placeholder = "Search films and people
   const router = useRouter();
   const [q, setQ] = useState("");
   const [res, setRes] = useState<Results | null>(null);
+  const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const box = useRef<HTMLDivElement>(null);
@@ -25,7 +27,11 @@ export function HomeSearch({ size = "md", placeholder = "Search films and people
   useEffect(() => {
     if (q.trim().length < 2) { setRes(null); return; }
     const t = setTimeout(async () => {
-      try { const r = await fetch(`/api/search?q=${encodeURIComponent(q.trim())}`); setRes(await r.json()); setActive(0); } catch { /* offline */ }
+      try {
+        const r = await fetch(`/api/search?q=${encodeURIComponent(q.trim())}`);
+        if (!r.ok) { setFailed(true); return; }
+        setFailed(false); setRes(await r.json()); setActive(0);
+      } catch { setFailed(true); }
     }, 180);
     return () => clearTimeout(t);
   }, [q]);
@@ -61,7 +67,7 @@ export function HomeSearch({ size = "md", placeholder = "Search films and people
       </div>
       {open && q.trim().length >= 2 && (
         <div className="absolute z-40 mt-1.5 left-0 right-0 min-w-[300px] rounded-xl border border-border bg-card shadow-2xl overflow-hidden">
-          {items.length === 0 ? <p className="px-4 py-3 text-xs text-muted-foreground">{res ? "No matches" : "Searching…"}</p> : (
+          {items.length === 0 ? <p className="px-4 py-3 text-xs text-muted-foreground">{failed ? (inServicePause() ? "Search is paused until about December 8." : "Search isn’t available right now. Please try again shortly.") : res ? "No matches" : "Searching…"}</p> : (
             <ul className="py-1">
               {items.map((it, i) => (
                 <li key={it.key}>
