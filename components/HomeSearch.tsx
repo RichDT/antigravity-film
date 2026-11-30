@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Search, Film, User, Calendar, CornerDownLeft } from "lucide-react";
 
-type Results = { films: { id: number; title: string; year: number | null; director: string | null }[]; people: { id: number; name: string }[] };
+type Results = { films: { id: number; title: string; year: number | null; director: string | null; aka?: string | null }[]; people: { id: number; name: string }[] };
 
 /**
  * Search films and people from the homepage. Suggestions appear as you type (films first, then people);
@@ -38,7 +38,7 @@ export function HomeSearch({ size = "md", placeholder = "Search films and people
   const yearOk = yr !== null && onYear && (!minYear || yr >= minYear) && (!maxYear || yr <= maxYear);
   const items: { key: string; href?: string; run?: () => void; icon: React.ElementType; label: string; sub?: string }[] = [
     ...(yearOk ? [{ key: "y", run: () => { onYear!(yr!); setOpen(false); setQ(""); }, icon: Calendar, label: `Show ${yr} in the year view`, sub: "Jump the timeline" }] : []),
-    ...(res?.films.slice(0, 6).map(f => ({ key: `f${f.id}`, href: `/film/${f.id}`, icon: Film, label: f.title, sub: [f.year, f.director].filter(Boolean).join(" · ") })) ?? []),
+    ...(res?.films.slice(0, 6).map(f => ({ key: `f${f.id}`, href: `/film/${f.id}`, icon: Film, label: f.title, sub: [f.aka, f.year, f.director].filter(Boolean).join(" · ") })) ?? []),
     ...(res?.people.slice(0, 4).map(p => ({ key: `p${p.id}`, href: `/person/${p.id}`, icon: User, label: p.name })) ?? []),
   ];
   const go = (i: number) => { const it = items[i]; if (!it) return router.push(`/search?q=${encodeURIComponent(q.trim())}`); if (it.run) it.run(); else router.push(it.href!); };

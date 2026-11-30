@@ -170,6 +170,7 @@ function FilmResult({ film }: { film: Film }) {
         <h3 className="font-serif font-semibold text-foreground transition-colors group-hover:text-primary">
           {film.title}
         </h3>
+        {film.aka && <p className="text-sm text-muted-foreground italic">{film.aka}</p>}
         <p className="text-sm text-muted-foreground">
           {film.year}
           {film.director && ` • ${film.director}`}

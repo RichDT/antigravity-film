@@ -25,12 +25,19 @@ export async function GET(request: Request) {
           JOIN people p ON np.person_id = p.person_id
           WHERE n.film_id = f.film_id AND c.name IN ('Directing', 'Director')
           LIMIT 1
-        ) as director
+        ) as director,
+        -- when the match came from the original-language or another release title, return that title too
+        CASE WHEN f.title ILIKE $1 THEN NULL
+             WHEN f.original_title ILIKE $1 THEN f.original_title
+             ELSE (SELECT ft.title FROM film_titles ft WHERE ft.film_id = f.film_id AND ft.title ILIKE $1 LIMIT 1)
+        END as aka
       FROM films f
-      WHERE f.title ILIKE $1
+      WHERE (f.title ILIKE $1
+             OR f.original_title ILIKE $1
+             OR EXISTS (SELECT 1 FROM film_titles ft WHERE ft.film_id = f.film_id AND ft.title ILIKE $1))
         -- films a member's import added stay out of search until they're verified (given a Wikipedia link)
         AND (f.added_by IS NULL OR f.wikipedia_url IS NOT NULL)
-      ORDER BY f.release_year DESC NULLS LAST, f.title ASC
+      ORDER BY (f.title ILIKE $1) DESC, f.release_year DESC NULLS LAST, f.title ASC
       LIMIT 20
     `, [searchTerm]);
 
