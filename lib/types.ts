@@ -5,6 +5,7 @@ export interface Film {
   poster_url: string | null;
   backdrop_url: string | null;
   director: string | null;
+  aka?: string | null;
   synopsis: string | null;
   created_at: string;
   updated_at: string;

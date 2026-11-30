@@ -149,6 +149,8 @@ export default async function FilmPage(props: Props) {
       f.box_office,
       f.original_language,
       f.country,
+      f.original_title,
+      (SELECT ft.title FROM film_titles ft WHERE ft.film_id = f.film_id AND ft.kind = 'original' ORDER BY ft.film_title_id LIMIT 1) AS original_romanized,
       (
         SELECT json_agg(json_build_object('id', dp.person_id, 'name', dp.name))
         FROM nominations dn
@@ -662,6 +664,16 @@ export default async function FilmPage(props: Props) {
                 </span>
               )}
             </div>
+
+            {film.original_title && film.original_title !== film.title && (
+              <p className="font-serif text-lg md:text-xl text-muted-foreground -mt-1 mb-1">
+                {/* bdi keeps right-to-left titles (Arabic, Hebrew, Persian) from reordering the line */}
+                <bdi>{film.original_title}</bdi>
+                {film.original_romanized && film.original_romanized !== film.title && (
+                  <span className="italic text-muted-foreground/70"> · {film.original_romanized}</span>
+                )}
+              </p>
+            )}
 
             <div className="flex flex-col items-center md:items-start gap-1 text-sm text-muted-foreground mt-2">
               {formatCredits(film.directors || [], film.writers || []).map(({ label, people }) => (
