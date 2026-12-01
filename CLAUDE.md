@@ -13,15 +13,27 @@ npx tsc --noEmit # TypeScript check (demo/, v0_designs/, scripts/ are excluded f
 
 There is no test framework. Verification is done by running `npm run build` and checking the route output table.
 
-## Deploys and review (local previews only)
+## Deploys and review (weekly releases, local previews only)
 
 Only `main` deploys to Vercel. Every other branch is blocked by `git.deploymentEnabled` in `vercel.json`, and preview deployments are switched off in the Vercel project settings (`previewDeploymentsDisabled`). Pushing a branch never creates a Vercel preview. Merging to `main` is the decision to go live.
 
 - **Review happens locally.** Run `npm run dev` and send Rich `http://localhost:3000/...` links. For phone checks, run `npm run dev -- -H 0.0.0.0` and give him `http://<this Mac's LAN IP>:3000` (same Wi-Fi). Don't push a branch to get a preview URL.
 - **Local runs use the live Supabase database** (`.env.local`). Admin edits made while reviewing locally change real data.
-- **Before merging to `main`,** run `npm run build` locally to catch build errors. The full static pre-build takes about 12 minutes.
+- **Before each release to `main`,** run `npm run build` once locally on `next` to catch build errors. The full static pre-build takes about 12 minutes.
 - **Why:** each Vercel deployment stores the full pre-built site (~2GB). Previews pushed the Hobby team over its 10GB Deployment Storage limit (2026-10-21).
 - **Escape hatch** (rare, only if Rich asks for a shareable link): temporarily re-enable previews in the project settings, run `vercel deploy`, then `vercel remove <url>` and switch previews back off once reviewed.
+
+## Release policy: code goes live once a week (since 2026-12)
+
+Rich decided on 2026-11-30 to stop pushing each change live as soon as it's finished. Every merge to `main` rebuilds the site from the Supabase database and resets Vercel's page cache, and that's the biggest cost we control against the 5 GB/month egress limit (the Nov 2026 overage paused the database Dec 2–8). Every session follows this policy:
+
+- **Finished work goes to `next`, never straight to `main`.** Do each change on its own branch, review it locally with Rich as usual, and when he approves it, merge it into `next` and push `next`. Pushing `next` never deploys. Update `next` from `main` first (`git checkout next && git merge --ff-only origin/main`, or a normal merge if it has diverged).
+- **Release day is Monday morning (Pacific).** The `rich-picks-weekly-release` scheduled task checks the egress budget, builds `next` once locally, lists what's in it in plain language, and asks Rich. Only on his explicit OK for that release: `git checkout main && git merge --no-ff next && git push`, then fast-forward `next` to the new `main`.
+- **Skip the week** if `next` has nothing new, if the current cycle (8th to 8th) is already above about 3.5 GB (70% of 5 GB), or if the database is restricted. Skipped changes wait for the next Monday.
+- **Data edits are not releases.** Admin saves go live immediately and refresh only the affected pages (`lib/refresh-site.ts`), including awards-night winners. Don't hold them for Monday.
+- **Hotfixes are the only exception.** If the live site is broken (errors, broken admin or sign-in, a security problem), the fix may go to `main` the same day with Rich's OK. Then merge `main` into `next`.
+- **Docs-only commits don't deploy.** A `main` commit that changes only `*.md` files or `.claude/` is skipped by the `ignoreCommand` in `vercel.json`, so CLAUDE.md updates can go straight to `main`.
+- **Never merge to `main` without Rich's OK** for that specific release or hotfix. A scheduled task never merges on its own.
 
 ## What This Is
 
