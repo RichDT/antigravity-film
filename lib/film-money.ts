@@ -2,6 +2,7 @@
 // refreshed on a schedule (app/api/cron/film-money) for recent years, not just captured once.
 import { query } from '@/lib/db'
 import { extractInfoboxField, fetchWikitext, findFilmWikitext } from '@/lib/wikipedia-crew'
+import { filmTitleVariants } from '@/lib/wiki-film-match'
 
 /** Turn an infobox money value's wikitext into readable text, e.g. "€36.7 million (Spain)". */
 export function cleanMoneyWikitext(raw: string): string | null {
@@ -52,7 +53,9 @@ const pageTitleFromUrl = (url: string) => decodeURIComponent(url.replace(/^.*\/w
 export async function refreshFilmMoney(films: { film_id: number; title: string; release_year: number; wikipedia_url: string | null; budget: string | null; box_office: string | null }[]) {
   const changed: { film_id: number; title: string; budget: string | null; box_office: string | null }[] = []
   for (const f of films) {
-    const wikitext = f.wikipedia_url ? await fetchWikitext(pageTitleFromUrl(f.wikipedia_url)) : await findFilmWikitext(f.title, f.release_year)
+    const wikitext = f.wikipedia_url
+      ? await fetchWikitext(pageTitleFromUrl(f.wikipedia_url))
+      : await findFilmWikitext(f.title, f.release_year, await filmTitleVariants(f.film_id))
     await query(`UPDATE films SET money_checked_at = now() WHERE film_id = $1`, [f.film_id])
     if (!wikitext) continue
     const { budget, gross } = extractMoney(wikitext)

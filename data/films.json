@@ -173290,27 +173290,6 @@
     "score": 6
   },
   {
-    "id": "trophy-wife",
-    "title": "Trophy Wife",
-    "year": "2011",
-    "grade": "",
-    "country": "France",
-    "languages": "",
-    "awards": {
-      "nominations": 1,
-      "wins": 1,
-      "details": [
-        {
-          "award": "Nominees",
-          "category": "Costuming",
-          "won": true,
-          "nominee": ""
-        }
-      ]
-    },
-    "score": 6
-  },
-  {
     "id": "another-earth",
     "title": "Another Earth",
     "year": "2011",

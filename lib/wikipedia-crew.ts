@@ -1,7 +1,10 @@
-const WIKI_API = 'https://en.wikipedia.org/w/api.php'
+import { findMatchingFilmPage, filmTitleVariants, isFilmArticle } from './wiki-film-match'
+
+const WIKI_API ='https://en.wikipedia.org/w/api.php'
 const UA = 'RichPicks/1.0 (r.d.truncellito@gmail.com)'
 
-export async function fetchWikitext(pageTitle: string): Promise<string | null> {
+/** Fetches a film article, following redirects. `title` is the page actually reached, so callers can check and store it. */
+export async function fetchWikiPage(pageTitle: string): Promise<{ title: string; wt: string } | null> {
   const params = new URLSearchParams({
     action: 'query',
     titles: pageTitle,
@@ -19,38 +22,33 @@ export async function fetchWikitext(pageTitle: string): Promise<string | null> {
     const page = Object.values(pages)[0] as any
     if (page.missing !== undefined) return null
     const text: string = page.revisions?.[0]?.slots?.main?.['*'] ?? ''
-    return text.includes('{{Infobox film') ? text : null
+    return isFilmArticle(text) ? { title: page.title ?? pageTitle, wt: text } : null
   } catch {
     return null
   }
 }
 
-export async function findFilmWikitext(title: string, year: number): Promise<string | null> {
-  const [wt1, wt2] = await Promise.all([
-    fetchWikitext(`${title} (${year} film)`),
-    fetchWikitext(`${title} (film)`),
-  ])
-  if (wt1) return wt1
-  if (wt2) return wt2
+export async function fetchWikitext(pageTitle: string): Promise<string | null> {
+  return (await fetchWikiPage(pageTitle))?.wt ?? null
+}
 
-  // Fall back to search
-  try {
-    const params = new URLSearchParams({
-      action: 'query',
-      list: 'search',
-      srsearch: `${title} ${year} film`,
-      srlimit: '3',
-      format: 'json',
-    })
-    const res = await fetch(`${WIKI_API}?${params}`, { headers: { 'User-Agent': UA } })
-    const json = await res.json()
-    const hits: { title: string }[] = json.query?.search ?? []
-    for (const hit of hits) {
-      const wt = await fetchWikitext(hit.title)
-      if (wt) return wt
-    }
-  } catch {}
-  return null
+async function searchTitles(q: string): Promise<string[]> {
+  const params = new URLSearchParams({ action: 'query', list: 'search', srsearch: q, srlimit: '5', format: 'json' })
+  const res = await fetch(`${WIKI_API}?${params}`, { headers: { 'User-Agent': UA } })
+  const json = await res.json()
+  return (json.query?.search ?? []).map((h: { title: string }) => h.title)
+}
+
+/**
+ * The film's article, or null. Only accepts a page whose name is one of the film's titles, that is a film
+ * article (not a disambiguation page, song or episode), and whose release year is within 1 of `year`.
+ */
+export function findFilmPage(title: string, year: number, altTitles: string[] = []): Promise<{ page: string; wt: string } | null> {
+  return findMatchingFilmPage({ fetchPage: fetchWikiPage, search: searchTitles }, title, year, altTitles)
+}
+
+export async function findFilmWikitext(title: string, year: number, altTitles: string[] = []): Promise<string | null> {
+  return (await findFilmPage(title, year, altTitles))?.wt ?? null
 }
 
 export function extractInfoboxField(wikitext: string, field: string): string {
@@ -132,10 +130,11 @@ export interface WikiCrew {
   producers: string[]
 }
 
-export async function fetchWikipediaCrew(title: string, year: number): Promise<WikiCrew> {
+/** `filmId`, when known, lets the lookup also match the film's original-language and alternate titles. */
+export async function fetchWikipediaCrew(title: string, year: number, filmId?: number): Promise<WikiCrew> {
   const empty: WikiCrew = { directors: [], writers: [], editors: [], cinematographers: [], composers: [], costumeDesigners: [], producers: [] }
   try {
-    const wikitext = await findFilmWikitext(title, year)
+    const wikitext = await findFilmWikitext(title, year, filmId ? await filmTitleVariants(filmId) : [])
     if (!wikitext) return empty
 
     const directors = parseNames(extractInfoboxField(wikitext, 'director'))
