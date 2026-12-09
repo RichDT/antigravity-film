@@ -113,8 +113,10 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
   const marks: { open: number; close: number; year: number; yearStart: number; backOnly: boolean }[] = []
   for (const m of text.matchAll(new RegExp(`\\(([^()\\n]*?\\b${YEAR}\\b[^()\\n]*)\\)`, 'g')))
     marks.push({ open: m.index!, close: m.index! + m[0].length, year: parseInt(m[2], 10), yearStart: m.index! + 1 + m[1].search(new RegExp(`\\b${m[2]}\\b`)), backOnly: false })
-  for (const m of text.matchAll(new RegExp(`\\[${YEAR}(?:[–-](?:\\d{4}|present))?\\]`, 'g')))
-    marks.push({ open: m.index!, close: m.index! + m[0].length, year: parseInt(m[1], 10), yearStart: m.index! + 1, backOnly: false })
+  // [2015] after a possessive, or Title [Director & Writer, 2026]: the bracketed form of a
+  // citation that sits inside parentheses
+  for (const m of text.matchAll(new RegExp(`\\[((?:[^\\[\\]()\\n]*?,[ \\t]*)?)${YEAR}(?:[–-](?:\\d{4}|present))?\\]`, 'g')))
+    marks.push({ open: m.index!, close: m.index! + m[0].length, year: parseInt(m[2], 10), yearStart: m.index! + 1 + m[1].length, backOnly: false })
   for (const m of text.matchAll(new RegExp(`,[ \\t]*${YEAR}(?:[–-](?:\\d{4}|present))?[ \\t]*\\)`, 'g')))
     marks.push({ open: m.index!, close: m.index! + m[0].length, year: parseInt(m[1], 10), yearStart: m.index! + m[0].indexOf(m[1]), backOnly: true })
   for (const { open, close, year, yearStart, backOnly } of marks) {
