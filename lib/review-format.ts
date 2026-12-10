@@ -48,7 +48,7 @@ const MINOR = new Set(['a', 'an', 'the', 'of', 'and', 'in', 'on', 'to', 'for', '
   'de', 'la', 'le', 'les', 'el', 'los', 'las', 'del', 'des', 'du', 'di', 'da', 'y', 'e', 'et', 'und', 'der', 'die', 'das'])
 const NAME_PARTICLES = new Set(['de', 'da', 'das', 'do', 'dos', 'del', 'della', 'di', 'du', 'van', 'von', 'der', 'den', 'le', 'la', 'y', 'bin', 'al', 'ter'])
 
-const WORD = /[\p{L}\p{N}][\p{L}\p{M}\p{N}'’\-]*/gu
+const WORD = /[\p{L}\p{N}][\p{L}\p{M}\p{N}'’\-·]*/gu // · as in WALL·E
 type Tok = { s: number; e: number; w: string }
 
 // Accent-insensitive match key (JS side mirrors FOLD_SQL)
@@ -220,7 +220,7 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
   // ── 4. Build ranges ───────────────────────────────────────────────────────
   // exact title text as written → link and the database's official spelling
   const knownTitles = new Map<string, { href?: string; official?: string }>()
-  // Parentheticals whose title was found before the "(": in "Title (Wilder and Diamond, 1960)"
+  // Parentheticals with a title just before the "(": in "Title (Wilder and Diamond, 1960)"
   // the names before ", 1960)" are credits, not a second title
   const citedCloses = new Set<number>()
   for (const a of anchors) {
@@ -230,8 +230,10 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
       if (f && (!best || c.e - c.s > best.e - best.s)) best = { ...c, href: `/film/${f.id}`, official: f.title, year: f.year }
     }
     if (a.backOnly && citedCloses.has(a.close)) continue
+    // A capitalized title right before the "(" claims the parenthetical, even when that
+    // title isn't in the database
+    if (!a.backOnly && a.dir === 'back' && (best || a.fallback)) citedCloses.add(a.close)
     if (best) {
-      if (!a.backOnly) citedCloses.add(a.close)
       ranges.push({ start: best.s, end: best.e, italic: true, href: best.href, priority: 3, replace: best.official })
       knownTitles.set(text.slice(best.s, best.e), { href: best.href, official: best.official })
       // The cited year must match the film's year in the database
