@@ -105,7 +105,7 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
   const plainSep = (a: Tok, b: Tok) => /^[ \t]+$/.test(text.slice(a.e, b.s)) || /^[ \t]*:[ \t]+$/.test(text.slice(a.e, b.s))
 
   // ── 1. Year-anchored title candidates ──────────────────────────────────────
-  type Anchor = { year: number; yearStart: number; dir: 'fwd' | 'back'; startTok: number; candidates: { s: number; e: number }[]; fallback: { s: number; e: number } | null }
+  type Anchor = { year: number; yearStart: number; close: number; backOnly: boolean; dir: 'fwd' | 'back'; startTok: number; candidates: { s: number; e: number }[]; fallback: { s: number; e: number } | null }
   const anchors: Anchor[] = []
   // Year markers: (2002) / (Creator [creator], 2021-present), [2015] inside parentheses,
   // and "Title, 2023)" closing a parenthetical
@@ -122,7 +122,9 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
   for (const { open, close, year, yearStart, backOnly } of marks) {
     const prev = tokIndexBefore(open)
     const prevTok = prev >= 0 ? toks[prev] : null
-    const touchesPrev = prevTok && /^[ \t]*$/.test(text.slice(prevTok.e, open))
+    // A title may end in an ellipsis that belongs to it: Say Anything... (1989)
+    const ellipsis = prevTok ? (text.slice(prevTok.e, open).match(/^(?:\.\.\.|…)(?=[ \t]*$)/)?.[0] ?? '') : ''
+    const touchesPrev = prevTok && /^[ \t]*$/.test(text.slice(prevTok.e + ellipsis.length, open))
     if (prevTok && touchesPrev && !backOnly && hasPossessive(prevTok.w)) {
       // Director's (Year) Title — title follows
       const first = tokIndexAtOrAfter(close)
@@ -141,7 +143,7 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
           else if (!MINOR.has(lower(toks[j].w))) break
         }
       }
-      anchors.push({ year, yearStart, dir: 'fwd', startTok: first, candidates, fallback: end >= 0 ? { s: toks[first].s, e: toks[end].e } : null })
+      anchors.push({ year, yearStart, close, backOnly, dir: 'fwd', startTok: first, candidates, fallback: end >= 0 ? { s: toks[first].s, e: toks[end].e } : null })
     } else if (prevTok && touchesPrev) {
       // Title (Year) / Title (Creator [creator], Years) — title precedes
       const last = prev
@@ -149,6 +151,7 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
       for (let j = last; j >= Math.max(0, last - 9); j--) {
         if (j < last && !sepOk(toks[j], toks[j + 1])) break
         candidates.push({ s: toks[j].s, e: toks[last].e })
+        if (ellipsis) candidates.push({ s: toks[j].s, e: toks[last].e + ellipsis.length })
       }
       let start = -1
       if (isCap(toks[last].w)) {
@@ -160,7 +163,7 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
         // A run can't open on a lowercase minor word
         while (start < last && !isCap(toks[start].w)) start++
       }
-      anchors.push({ year, yearStart, dir: 'back', startTok: last, candidates, fallback: start >= 0 ? { s: toks[start].s, e: toks[last].e } : null })
+      anchors.push({ year, yearStart, close, backOnly, dir: 'back', startTok: last, candidates, fallback: start >= 0 ? { s: toks[start].s, e: toks[last].e + ellipsis.length } : null })
     }
   }
 
@@ -217,13 +220,18 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
   // ── 4. Build ranges ───────────────────────────────────────────────────────
   // exact title text as written → link and the database's official spelling
   const knownTitles = new Map<string, { href?: string; official?: string }>()
+  // Parentheticals whose title was found before the "(": in "Title (Wilder and Diamond, 1960)"
+  // the names before ", 1960)" are credits, not a second title
+  const citedCloses = new Set<number>()
   for (const a of anchors) {
     let best: { s: number; e: number; href: string; official: string; year: number } | null = null
     for (const c of a.candidates) {
       const f = findFilm(text.slice(c.s, c.e), a.year)
       if (f && (!best || c.e - c.s > best.e - best.s)) best = { ...c, href: `/film/${f.id}`, official: f.title, year: f.year }
     }
+    if (a.backOnly && citedCloses.has(a.close)) continue
     if (best) {
+      if (!a.backOnly) citedCloses.add(a.close)
       ranges.push({ start: best.s, end: best.e, italic: true, href: best.href, priority: 3, replace: best.official })
       knownTitles.set(text.slice(best.s, best.e), { href: best.href, official: best.official })
       // The cited year must match the film's year in the database
