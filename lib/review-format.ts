@@ -185,7 +185,11 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
   for (const r of em) titleKeys.add(fold(text.slice(r.start, r.end)))
   const [filmRes, peopleRes] = await Promise.all([
     titleKeys.size
-      ? query(`SELECT film_id, title, release_year FROM films WHERE ${FOLD_SQL('title')} = ANY($1)`, [[...titleKeys]])
+      ? // English title, original-language title, or another release title; `cited` is the
+      // spelling that matched, so a cited original title is kept rather than swapped for English
+      query(`SELECT film_id, release_year, t AS cited FROM films
+               CROSS JOIN LATERAL (SELECT title UNION SELECT original_title UNION SELECT ft.title FROM film_titles ft WHERE ft.film_id = films.film_id) v(t)
+               WHERE t IS NOT NULL AND ${FOLD_SQL('t')} = ANY($1)`, [[...titleKeys]])
       : Promise.resolve({ rows: [] as any[] }),
     nameCands.length
       ? query(`SELECT DISTINCT ON (${FOLD_SQL('p.name')}) p.person_id, p.name, ${FOLD_SQL('p.name')} AS lname
@@ -197,9 +201,9 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
   ])
   const filmsByTitle = new Map<string, { id: number; year: number; title: string }[]>()
   for (const f of filmRes.rows as any[]) {
-    const k = fold(f.title)
+    const k = fold(f.cited)
     if (!filmsByTitle.has(k)) filmsByTitle.set(k, [])
-    filmsByTitle.get(k)!.push({ id: f.film_id, year: f.release_year, title: f.title })
+    if (!filmsByTitle.get(k)!.some(x => x.id === f.film_id)) filmsByTitle.get(k)!.push({ id: f.film_id, year: f.release_year, title: f.cited })
   }
   const personByName = new Map<string, { id: number; name: string }>()
   for (const p of peopleRes.rows as any[]) personByName.set(p.lname, { id: p.person_id, name: p.name })
