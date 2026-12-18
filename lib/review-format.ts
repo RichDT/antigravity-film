@@ -46,6 +46,9 @@ const NOT_ITALIC = new Set(['opus', 'corpus', 'pastiche'])
 
 const MINOR = new Set(['a', 'an', 'the', 'of', 'and', 'in', 'on', 'to', 'for', 'at', 'by', 'or', 'with', 'from',
   'de', 'la', 'le', 'les', 'el', 'los', 'las', 'del', 'des', 'du', 'di', 'da', 'y', 'e', 'et', 'und', 'der', 'die', 'das'])
+const POSSESSIVE_PRONOUNS = new Set(['his', 'her', 'their', 'its', 'our', 'my', 'your'])
+// How many lowercase words may sit between a possessive and its (year): "Oe’s truly excellent (2021) Drive My Car"
+const MAX_CITATION_MODIFIERS = 4
 const NAME_PARTICLES = new Set(['de', 'da', 'das', 'do', 'dos', 'del', 'della', 'di', 'du', 'van', 'von', 'der', 'den', 'le', 'la', 'y', 'bin', 'al', 'ter'])
 
 const WORD = /[\p{L}\p{N}][\p{L}\p{M}\p{N}'’\-·]*/gu // · as in WALL·E
@@ -119,13 +122,25 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
     marks.push({ open: m.index!, close: m.index! + m[0].length, year: parseInt(m[2], 10), yearStart: m.index! + 1 + m[1].length, backOnly: false })
   for (const m of text.matchAll(new RegExp(`,[ \\t]*${YEAR}(?:[–-](?:\\d{4}|present))?[ \\t]*\\)`, 'g')))
     marks.push({ open: m.index!, close: m.index! + m[0].length, year: parseInt(m[1], 10), yearStart: m.index! + m[0].indexOf(m[1]), backOnly: true })
+  // Director's (Year) Title, also with a possessive pronoun or a few lowercase words before the year:
+  // "his (2021) Drive My Car", "his and Oe’s truly excellent (2021) Drive My Car"
+  const isOwner = (w: string) => hasPossessive(w) || POSSESSIVE_PRONOUNS.has(lower(w))
+  const citesForward = (prev: number) => {
+    for (let j = prev, words = 0; j >= 0; j--) {
+      if (isOwner(toks[j].w)) return true
+      // only lowercase modifiers ("truly excellent", "strange, lovely") may sit between owner and year
+      if (isCap(toks[j].w) || ++words > MAX_CITATION_MODIFIERS) return false
+      if (j === 0 || !/^[ \t]*,?[ \t]+$/.test(text.slice(toks[j - 1].e, toks[j].s))) return false
+    }
+    return false
+  }
   for (const { open, close, year, yearStart, backOnly } of marks) {
     const prev = tokIndexBefore(open)
     const prevTok = prev >= 0 ? toks[prev] : null
     // A title may end in an ellipsis that belongs to it: Say Anything... (1989)
     const ellipsis = prevTok ? (text.slice(prevTok.e, open).match(/^(?:\.\.\.|…)(?=[ \t]*$)/)?.[0] ?? '') : ''
     const touchesPrev = prevTok && /^[ \t]*$/.test(text.slice(prevTok.e + ellipsis.length, open))
-    if (prevTok && touchesPrev && !backOnly && hasPossessive(prevTok.w)) {
+    if (prevTok && touchesPrev && !backOnly && !ellipsis && citesForward(prev)) {
       // Director's (Year) Title — title follows
       const first = tokIndexAtOrAfter(close)
       if (first < 0 || !/^[ \t]*$/.test(text.slice(close, toks[first].s))) continue
