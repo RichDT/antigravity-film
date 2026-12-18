@@ -47,7 +47,7 @@ export default async function AdminSharePage({ params }: Props) {
   // No crew in DB — fetch from Wikipedia and persist (self-healing for pre-existing films)
   if (directors.length === 0 && writers.length === 0 && film.release_year) {
     try {
-      const { directors: wDirs, writers: wWriters } = await fetchWikipediaCrew(film.title, film.release_year)
+      const { directors: wDirs, writers: wWriters } = await fetchWikipediaCrew(film.title, film.release_year, id)
       const insertCrewMember = async (name: string, role: string) => {
         let pRes = await query('SELECT person_id FROM people WHERE LOWER(name) = LOWER($1)', [name])
         let personId: number

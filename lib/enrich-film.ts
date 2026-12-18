@@ -1,5 +1,6 @@
 import { query } from './db';
-import { fetchWikitext, extractInfoboxField, parseNames, parseCast } from './wikipedia-crew';
+import { findFilmPage, extractInfoboxField, parseNames, parseCast } from './wikipedia-crew';
+import { filmTitleVariants } from './wiki-film-match';
 
 const CREW_FIELDS: [string[], string][] = [
   [['director'], 'Director'], [['screenplay', 'writer', 'written_by'], 'Writer'], [['producer', 'producers'], 'Producer'],
@@ -24,15 +25,15 @@ const cleanWiki = (s: string) => s
   .replace(/<ref\b[^>]*>[\s\S]*?<\/ref>|<ref\b[^>]*\/>/gi, '').replace(/<!--[\s\S]*?-->/g, '')
   .replace(/\[\[[^\]|]+\|([^\]]+)\]\]/g, '$1').replace(/\[\[([^\]]+)\]\]/g, '$1');
 
-/** Only accept an article whose release info names the target year (or the year after) — avoids same-titled older films. */
-async function findArticle(title: string, year: number): Promise<{ page: string; wt: string } | null> {
-  for (const page of [`${title} (${year} film)`, `${title} (${year + 1} film)`, `${title} (film)`, `${title} (${year} documentary)`, title]) {
-    const wt = await fetchWikitext(page);
-    if (!wt) continue;
-    const released = extractInfoboxField(wt, 'released') + extractInfoboxField(wt, 'release_date');
-    if (new RegExp(`${year}|${year + 1}`).test(released) || new RegExp(`\\[\\[Category:(${year}|${year + 1}) (films|documentary films)\\]\\]`).test(wt)) {
-      return { page, wt };
-    }
+/**
+ * The film's article, or null. findFilmPage only accepts a page whose name is one of the film's titles, that is
+ * a film article, and whose release year is within 1 of the board year (or of release_year, tried second).
+ */
+async function findArticle(filmId: number, title: string, years: number[]): Promise<{ page: string; wt: string } | null> {
+  const altTitles = await filmTitleVariants(filmId);
+  for (const y of [...new Set(years.filter(Boolean))]) {
+    const hit = await findFilmPage(title, y, altTitles);
+    if (hit) return hit;
   }
   return null;
 }
@@ -92,7 +93,7 @@ export async function enrichAnticipatedFilm(filmId: number): Promise<EnrichResul
   const year: number = film.board_year ?? film.release_year;
   const result: EnrichResult = { wikipedia: null, crew: 0, cast: 0, releaseDate: null, venue: null, boardYear: year, trailer: film.trailer_url };
 
-  const hit = await findArticle(film.title, year);
+  const hit = await findArticle(filmId, film.title, [year, film.release_year]);
   if (hit) {
     result.wikipedia = `https://en.wikipedia.org/wiki/${encodeURIComponent(hit.page.replace(/ /g, '_'))}`;
     await query(`UPDATE films SET wikipedia_url = COALESCE(wikipedia_url, $1) WHERE film_id = $2`, [result.wikipedia, filmId]);

@@ -144,7 +144,7 @@ export async function POST(request: NextRequest) {
     const crewCheck = await query('SELECT 1 FROM film_crew WHERE film_id = $1 LIMIT 1', [filmId])
     if (crewCheck.rows.length === 0) {
       try {
-        const { directors, writers } = await fetchWikipediaCrew(filmTitle.trim(), yearInt)
+        const { directors, writers } = await fetchWikipediaCrew(filmTitle.trim(), yearInt, filmId)
 
         const insertCrewMember = async (name: string, role: string) => {
           let pRes = await query('SELECT person_id FROM people WHERE LOWER(name) = LOWER($1)', [name])

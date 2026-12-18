@@ -48,7 +48,7 @@ const MINOR = new Set(['a', 'an', 'the', 'of', 'and', 'in', 'on', 'to', 'for', '
   'de', 'la', 'le', 'les', 'el', 'los', 'las', 'del', 'des', 'du', 'di', 'da', 'y', 'e', 'et', 'und', 'der', 'die', 'das'])
 const NAME_PARTICLES = new Set(['de', 'da', 'das', 'do', 'dos', 'del', 'della', 'di', 'du', 'van', 'von', 'der', 'den', 'le', 'la', 'y', 'bin', 'al', 'ter'])
 
-const WORD = /[\p{L}\p{N}][\p{L}\p{M}\p{N}'’\-]*/gu
+const WORD = /[\p{L}\p{N}][\p{L}\p{M}\p{N}'’\-·]*/gu // · as in WALL·E
 type Tok = { s: number; e: number; w: string }
 
 // Accent-insensitive match key (JS side mirrors FOLD_SQL)
@@ -105,7 +105,7 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
   const plainSep = (a: Tok, b: Tok) => /^[ \t]+$/.test(text.slice(a.e, b.s)) || /^[ \t]*:[ \t]+$/.test(text.slice(a.e, b.s))
 
   // ── 1. Year-anchored title candidates ──────────────────────────────────────
-  type Anchor = { year: number; yearStart: number; dir: 'fwd' | 'back'; startTok: number; candidates: { s: number; e: number }[]; fallback: { s: number; e: number } | null }
+  type Anchor = { year: number; yearStart: number; close: number; backOnly: boolean; dir: 'fwd' | 'back'; startTok: number; candidates: { s: number; e: number }[]; fallback: { s: number; e: number } | null }
   const anchors: Anchor[] = []
   // Year markers: (2002) / (Creator [creator], 2021-present), [2015] inside parentheses,
   // and "Title, 2023)" closing a parenthetical
@@ -113,14 +113,18 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
   const marks: { open: number; close: number; year: number; yearStart: number; backOnly: boolean }[] = []
   for (const m of text.matchAll(new RegExp(`\\(([^()\\n]*?\\b${YEAR}\\b[^()\\n]*)\\)`, 'g')))
     marks.push({ open: m.index!, close: m.index! + m[0].length, year: parseInt(m[2], 10), yearStart: m.index! + 1 + m[1].search(new RegExp(`\\b${m[2]}\\b`)), backOnly: false })
-  for (const m of text.matchAll(new RegExp(`\\[${YEAR}(?:[–-](?:\\d{4}|present))?\\]`, 'g')))
-    marks.push({ open: m.index!, close: m.index! + m[0].length, year: parseInt(m[1], 10), yearStart: m.index! + 1, backOnly: false })
+  // [2015] after a possessive, or Title [Director & Writer, 2026]: the bracketed form of a
+  // citation that sits inside parentheses
+  for (const m of text.matchAll(new RegExp(`\\[((?:[^\\[\\]()\\n]*?,[ \\t]*)?)${YEAR}(?:[–-](?:\\d{4}|present))?\\]`, 'g')))
+    marks.push({ open: m.index!, close: m.index! + m[0].length, year: parseInt(m[2], 10), yearStart: m.index! + 1 + m[1].length, backOnly: false })
   for (const m of text.matchAll(new RegExp(`,[ \\t]*${YEAR}(?:[–-](?:\\d{4}|present))?[ \\t]*\\)`, 'g')))
     marks.push({ open: m.index!, close: m.index! + m[0].length, year: parseInt(m[1], 10), yearStart: m.index! + m[0].indexOf(m[1]), backOnly: true })
   for (const { open, close, year, yearStart, backOnly } of marks) {
     const prev = tokIndexBefore(open)
     const prevTok = prev >= 0 ? toks[prev] : null
-    const touchesPrev = prevTok && /^[ \t]*$/.test(text.slice(prevTok.e, open))
+    // A title may end in an ellipsis that belongs to it: Say Anything... (1989)
+    const ellipsis = prevTok ? (text.slice(prevTok.e, open).match(/^(?:\.\.\.|…)(?=[ \t]*$)/)?.[0] ?? '') : ''
+    const touchesPrev = prevTok && /^[ \t]*$/.test(text.slice(prevTok.e + ellipsis.length, open))
     if (prevTok && touchesPrev && !backOnly && hasPossessive(prevTok.w)) {
       // Director's (Year) Title — title follows
       const first = tokIndexAtOrAfter(close)
@@ -139,7 +143,7 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
           else if (!MINOR.has(lower(toks[j].w))) break
         }
       }
-      anchors.push({ year, yearStart, dir: 'fwd', startTok: first, candidates, fallback: end >= 0 ? { s: toks[first].s, e: toks[end].e } : null })
+      anchors.push({ year, yearStart, close, backOnly, dir: 'fwd', startTok: first, candidates, fallback: end >= 0 ? { s: toks[first].s, e: toks[end].e } : null })
     } else if (prevTok && touchesPrev) {
       // Title (Year) / Title (Creator [creator], Years) — title precedes
       const last = prev
@@ -147,6 +151,7 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
       for (let j = last; j >= Math.max(0, last - 9); j--) {
         if (j < last && !sepOk(toks[j], toks[j + 1])) break
         candidates.push({ s: toks[j].s, e: toks[last].e })
+        if (ellipsis) candidates.push({ s: toks[j].s, e: toks[last].e + ellipsis.length })
       }
       let start = -1
       if (isCap(toks[last].w)) {
@@ -158,7 +163,7 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
         // A run can't open on a lowercase minor word
         while (start < last && !isCap(toks[start].w)) start++
       }
-      anchors.push({ year, yearStart, dir: 'back', startTok: last, candidates, fallback: start >= 0 ? { s: toks[start].s, e: toks[last].e } : null })
+      anchors.push({ year, yearStart, close, backOnly, dir: 'back', startTok: last, candidates, fallback: start >= 0 ? { s: toks[start].s, e: toks[last].e + ellipsis.length } : null })
     }
   }
 
@@ -183,7 +188,11 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
   for (const r of em) titleKeys.add(fold(text.slice(r.start, r.end)))
   const [filmRes, peopleRes] = await Promise.all([
     titleKeys.size
-      ? query(`SELECT film_id, title, release_year FROM films WHERE ${FOLD_SQL('title')} = ANY($1)`, [[...titleKeys]])
+      ? // English title, original-language title, or another release title; `cited` is the
+      // spelling that matched, so a cited original title is kept rather than swapped for English
+      query(`SELECT film_id, release_year, t AS cited FROM films
+               CROSS JOIN LATERAL (SELECT title UNION SELECT original_title UNION SELECT ft.title FROM film_titles ft WHERE ft.film_id = films.film_id) v(t)
+               WHERE t IS NOT NULL AND ${FOLD_SQL('t')} = ANY($1)`, [[...titleKeys]])
       : Promise.resolve({ rows: [] as any[] }),
     nameCands.length
       ? query(`SELECT DISTINCT ON (${FOLD_SQL('p.name')}) p.person_id, p.name, ${FOLD_SQL('p.name')} AS lname
@@ -195,9 +204,9 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
   ])
   const filmsByTitle = new Map<string, { id: number; year: number; title: string }[]>()
   for (const f of filmRes.rows as any[]) {
-    const k = fold(f.title)
+    const k = fold(f.cited)
     if (!filmsByTitle.has(k)) filmsByTitle.set(k, [])
-    filmsByTitle.get(k)!.push({ id: f.film_id, year: f.release_year, title: f.title })
+    if (!filmsByTitle.get(k)!.some(x => x.id === f.film_id)) filmsByTitle.get(k)!.push({ id: f.film_id, year: f.release_year, title: f.cited })
   }
   const personByName = new Map<string, { id: number; name: string }>()
   for (const p of peopleRes.rows as any[]) personByName.set(p.lname, { id: p.person_id, name: p.name })
@@ -211,12 +220,19 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
   // ── 4. Build ranges ───────────────────────────────────────────────────────
   // exact title text as written → link and the database's official spelling
   const knownTitles = new Map<string, { href?: string; official?: string }>()
+  // Parentheticals with a title just before the "(": in "Title (Wilder and Diamond, 1960)"
+  // the names before ", 1960)" are credits, not a second title
+  const citedCloses = new Set<number>()
   for (const a of anchors) {
     let best: { s: number; e: number; href: string; official: string; year: number } | null = null
     for (const c of a.candidates) {
       const f = findFilm(text.slice(c.s, c.e), a.year)
       if (f && (!best || c.e - c.s > best.e - best.s)) best = { ...c, href: `/film/${f.id}`, official: f.title, year: f.year }
     }
+    if (a.backOnly && citedCloses.has(a.close)) continue
+    // A capitalized title right before the "(" claims the parenthetical, even when that
+    // title isn't in the database
+    if (!a.backOnly && a.dir === 'back' && (best || a.fallback)) citedCloses.add(a.close)
     if (best) {
       ranges.push({ start: best.s, end: best.e, italic: true, href: best.href, priority: 3, replace: best.official })
       knownTitles.set(text.slice(best.s, best.e), { href: best.href, official: best.official })

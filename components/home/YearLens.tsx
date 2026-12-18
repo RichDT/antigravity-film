@@ -124,6 +124,11 @@ export function MetaLinks({ f, season }: { f: Pick<AnticipationFilm, "us_release
     : f.us_release_date > today ? `${shortDate(f.us_release_date, season)} · ${venue === "theaters" ? "in theaters" : `on ${venue}`}`
     : `Out ${shortDate(f.us_release_date, season)}${streamingLive ? "" : ` · ${venue === "theaters" ? "in theaters" : `on ${venue}`}`}`;
   const preview = f.previews?.[0];
+  // Announced but not yet streaming: say when (or "date TBA"). Skipped when the film premieres on that service,
+  // since the release line above already says "on Netflix".
+  const upcomingLabel = f.streaming_service && !streamingLive && f.release_venue !== f.streaming_service
+    ? (f.streaming_date ? `Streaming on ${f.streaming_service} ${shortDate(f.streaming_date, season)}` : `Coming to ${f.streaming_service} · date TBA`)
+    : null;
   return (
     <p className="mt-0.5 text-[11px] text-muted-foreground flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
       <span>{when}</span>
@@ -131,6 +136,9 @@ export function MetaLinks({ f, season }: { f: Pick<AnticipationFilm, "us_release
       {streamingLive && (f.streaming_url
         ? <a href={f.streaming_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sky-300 hover:underline"><Tv className="w-3 h-3" />Stream on {f.streaming_service}</a>
         : <span className="inline-flex items-center gap-1"><Tv className="w-3 h-3" />Streaming on {f.streaming_service}</span>)}
+      {upcomingLabel && (f.streaming_url
+        ? <a href={f.streaming_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-foreground hover:underline"><Tv className="w-3 h-3" />{upcomingLabel}</a>
+        : <span className="inline-flex items-center gap-1"><Tv className="w-3 h-3" />{upcomingLabel}</span>)}
       {f.trailer_url && <a href={f.trailer_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-foreground"><Play className="w-2.5 h-2.5" fill="currentColor" />Trailer</a>}
     </p>
   );
