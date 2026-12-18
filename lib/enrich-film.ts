@@ -109,6 +109,8 @@ export async function enrichAnticipatedFilm(filmId: number): Promise<EnrichResul
       result.cast++;
     }
 
+    await recordBasedOn(filmId, hit.wt);
+
     const rel = usRelease(hit.wt);
     if (rel.date && !film.us_release_date) {
       const isStreamingPremiere = rel.venue && rel.venue !== 'Theaters';
@@ -136,3 +138,22 @@ export async function enrichAnticipatedFilm(filmId: number): Promise<EnrichResul
   }
   return result;
 }
+
+/**
+ * A filled-in "Based on" field in the film's infobox means its screenplay is adapted (see
+ * lib/screenplay-source.ts). An empty or missing field proves nothing, so "original" is never stored
+ * from Wikipedia. Never overwrites a value already stored (Rich's manual choice included).
+ */
+export function basedOnValue(wikitext: string): string {
+  // Usually written {{Based on|''Title''|Author}}, so the template itself is the value: keep it
+  return cleanWiki(extractInfoboxField(wikitext, 'based[_ ]?on')).trim();
+}
+
+export async function recordBasedOn(filmId: number, wikitext: string): Promise<boolean> {
+  if (!basedOnValue(wikitext)) return false;
+  const res = await query(
+    `UPDATE films SET screenplay_source = 'adapted', screenplay_source_basis = 'wikipedia'
+     WHERE film_id = $1 AND screenplay_source IS NULL`, [filmId]);
+  return (res.rowCount ?? 0) > 0;
+}
+

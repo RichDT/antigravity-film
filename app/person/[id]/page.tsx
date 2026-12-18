@@ -1,4 +1,5 @@
 import React from "react";
+import { getUndividedScreenplayCanonicals, getScreenplaySources, screenplayBucket, NEUTRAL_SCREENPLAY } from "@/lib/screenplay-source";
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import {
@@ -104,7 +105,7 @@ export default async function PersonPage(props: Props) {
   const ALL_RP_CATEGORIES = Object.keys(CATEGORY_GROUPS_MAPPING);
 
   // Run all independent queries in parallel.
-  const [personRes, rawNomRes, reverseMap, honors] = await Promise.all([
+  const [personRes, rawNomRes, reverseMap, honors, undividedScreenplay] = await Promise.all([
     query(`
       SELECT person_id as id, name, nickname, is_inverted_name,
              birth_date, death_date, gender,
@@ -157,12 +158,16 @@ export default async function PersonPage(props: Props) {
     getReverseCanonicalMap(),
     // Person-only honors (film_id NULL) — shown in their own sidebar section, never in Awards History
     getPersonHonors(personId),
+    getUndividedScreenplayCanonicals(),
   ]);
 
   if (personRes.rowCount === 0) return notFound();
   const person = personRes.rows[0];
 
   const rawNominations = rawNomRes.rows;
+  // Original/adapted status for films with an undivided screenplay nomination (Globes etc.)
+  const screenplaySources = await getScreenplaySources(
+    rawNominations.filter((r: any) => r.cat_canonical_id && undividedScreenplay.has(Number(r.cat_canonical_id))).map((r: any) => r.film_id));
 
   const nominationsMap = new Map();
   for (const r of rawNominations) {
@@ -173,6 +178,9 @@ export default async function PersonPage(props: Props) {
     let canonicalName: string;
     if (org === 'RICH PICKS') {
       canonicalName = r.category_name;
+    } else if (r.cat_canonical_id && undividedScreenplay.has(Number(r.cat_canonical_id))) {
+      // Undivided screenplay awards go under Original or Adapted only when the film's status is known
+      canonicalName = screenplayBucket(screenplaySources.get(r.film_id));
     } else if (r.cat_canonical_id && reverseMap.has(r.cat_canonical_id)) {
       canonicalName = reverseMap.get(r.cat_canonical_id)!;
     } else {
@@ -239,7 +247,8 @@ export default async function PersonPage(props: Props) {
       }
     }
 
-    const rpMappings = catMappings.get(n.category_name) ?? new Map();
+    const rpMappings = catMappings.get(n.category_name)
+      ?? (n.category_name === NEUTRAL_SCREENPLAY ? new Map([...undividedScreenplay].map(id => [id, 'exact' as const])) : new Map());
     const yearBatch = yearBatchMap.get(n.year) ?? [];
     const badges = computeBadgesFromBatch(yearBatch, [n.film_id], [personId], n.category_name, rpMappings, n.song_title, peopleNames);
     const awardContexts = buildAwardContextsFromBatch(yearBatch, n.category_name, rpMappings);

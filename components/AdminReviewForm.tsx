@@ -372,6 +372,7 @@ export default function AdminReviewForm() {
         <Link href="/admin/moderation" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">
           Moderation
         </Link>
+        <Link href="/admin/screenplays" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">Screenplays</Link>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-8">

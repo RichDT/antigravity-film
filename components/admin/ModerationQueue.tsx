@@ -76,6 +76,7 @@ export function ModerationQueue() {
         <Link href="/admin/share" className={navLink}>Share</Link>
         <Link href="/admin/feedback" className={navLink}>Feedback</Link>
         <span className="px-3 py-1.5 rounded-lg bg-primary/10 text-primary font-medium">Moderation</span>
+        <Link href="/admin/screenplays" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">Screenplays</Link>
       </div>
 
       {error && <p className="mb-4 text-sm text-destructive">{error}</p>}
