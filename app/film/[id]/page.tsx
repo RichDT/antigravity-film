@@ -28,6 +28,7 @@ import { FilmCommunity } from "@/components/community/FilmCommunity";
 import { RichReviewSection } from "@/components/film/RichReviewSection";
 import { ReviewInitial } from "@/components/film/ReviewInitial";
 import { formatReview } from "@/lib/review-format";
+import { getUndividedScreenplayCanonicals, getScreenplaySources, screenplayBucket, NEUTRAL_SCREENPLAY } from "@/lib/screenplay-source";
 import { filmsData as filmsRawData } from "@/lib/films-data";
 
 function getGradeColor(grade: string) {
@@ -139,7 +140,7 @@ export default async function FilmPage(props: Props) {
   const filmId = parseInt(params.id, 10);
   if (isNaN(filmId)) return notFound();
 
-  const [filmRes, nomRes, crewRes, dbStats, reviewRes, reverseMap] = await Promise.all([
+  const [filmRes, nomRes, crewRes, dbStats, reviewRes, reverseMap, undividedScreenplay, screenplaySources] = await Promise.all([
     query(`
     SELECT 
       f.film_id as id, 
@@ -227,6 +228,8 @@ export default async function FilmPage(props: Props) {
     getAllRichPicksStats(),
     query(`SELECT grade, review_text FROM reviews WHERE film_id = $1`, [filmId]),
     getReverseCanonicalMap(),
+    getUndividedScreenplayCanonicals(),
+    getScreenplaySources([filmId]),
   ]);
 
   if (filmRes.rowCount === 0) return notFound();
@@ -326,6 +329,11 @@ export default async function FilmPage(props: Props) {
     else if (org === 'MPSE') canonicalName = "Sound Editing";
     else if (org === 'SCL') canonicalName = "Original Score";
     else if (org === 'VES') canonicalName = "Effects";
+    // Undivided screenplay awards (Globes, early BAFTA/NBR/Spirit) go under Original or Adapted only
+    // when the film's screenplay is known to be one or the other; otherwise a neutral "Screenplay" row.
+    else if (r.cat_canonical_id && undividedScreenplay.has(Number(r.cat_canonical_id))) {
+      canonicalName = screenplayBucket(screenplaySources.get(filmId));
+    }
     else if (r.cat_canonical_id && reverseMap.has(r.cat_canonical_id)) {
       canonicalName = reverseMap.get(r.cat_canonical_id)!;
     } else {
@@ -456,7 +464,7 @@ export default async function FilmPage(props: Props) {
   const totalWins = nominations.filter(n => n.hasRichPick && n.win).length;
 
   const groupedNoms = CATEGORY_GROUPS.map(group => {
-    const noms = nominations.filter(n => CATEGORY_GROUPS_MAPPING[n.category_name] === group.id);
+    const noms = nominations.filter(n => (CATEGORY_GROUPS_MAPPING[n.category_name] ?? (n.category_name === NEUTRAL_SCREENPLAY ? 'writing' : undefined)) === group.id);
     return { ...group, noms };
   }).filter(g => g.noms.length > 0);
 
@@ -483,7 +491,9 @@ export default async function FilmPage(props: Props) {
         }
       }
     }
-    const rpMappings = catMappings.get(n.category_name) ?? new Map();
+    // The neutral "Screenplay" row matches only the undivided screenplay awards themselves
+    const rpMappings = catMappings.get(n.category_name)
+      ?? (n.category_name === NEUTRAL_SCREENPLAY ? new Map([...undividedScreenplay].map(id => [id, 'exact' as const])) : new Map());
     // Each card only sees its own year's awards; otherwise a 1956 Oscar nomination would
     // stamp an Oscar chip on the same person's 1955 BAFTA card.
     const externalBatch = externalBatchAll.filter(row => row.year === n.year);
@@ -622,6 +632,8 @@ export default async function FilmPage(props: Props) {
       nom.currentFilm = film.title;
       nom.peopleIds = entry.peopleIds || [];
       nom.rpContext = rpContextMap.get(`${nom.category_name}||${nom.year}`) ?? null;
+      // No category page exists for the neutral row
+      nom.unlinkedCategory = nom.category_name === NEUTRAL_SCREENPLAY;
     });
   });
 

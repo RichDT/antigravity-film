@@ -94,9 +94,11 @@ export function FilmAwardsBrowser({ groupedNoms }: Props) {
                             </Link>
                           </div>
                           <h4 className={`font-serif text-lg leading-tight transition-colors ${isWon ? 'text-accent font-bold' : 'text-foreground font-medium'}`}>
-                            <Link href={`/categories/${slugify(nom.category_name)}`} className="touch-target hover:underline">
-                              {nom.category_name}
-                            </Link>
+                            {nom.unlinkedCategory ? nom.category_name : (
+                              <Link href={`/categories/${slugify(nom.category_name)}`} className="touch-target hover:underline">
+                                {nom.category_name}
+                              </Link>
+                            )}
                           </h4>
                         </div>
                         {isConsidering && (
