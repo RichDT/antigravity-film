@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { query } from '@/lib/db'
 import { getGradeValue } from '@/lib/awards'
 import { fetchWikipediaCrew } from '@/lib/wikipedia-crew'
+import { findOrCreatePersonId } from '@/lib/person-lookup'
 import AdminShareCard from '@/components/AdminShareCard'
 
 type Props = { params: Promise<{ filmId: string }> }
@@ -49,14 +50,7 @@ export default async function AdminSharePage({ params }: Props) {
     try {
       const { directors: wDirs, writers: wWriters } = await fetchWikipediaCrew(film.title, film.release_year, id)
       const insertCrewMember = async (name: string, role: string) => {
-        let pRes = await query('SELECT person_id FROM people WHERE LOWER(name) = LOWER($1)', [name])
-        let personId: number
-        if (pRes.rows.length > 0) {
-          personId = pRes.rows[0].person_id
-        } else {
-          pRes = await query('INSERT INTO people (name) VALUES ($1) RETURNING person_id', [name])
-          personId = pRes.rows[0].person_id
-        }
+        const personId = await findOrCreatePersonId(name)
         await query(
           'INSERT INTO film_crew (film_id, person_id, crew_role) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
           [id, personId, role]
