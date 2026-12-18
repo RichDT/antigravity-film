@@ -1482,17 +1482,17 @@ export interface ConsiderationEntry {
     category_name: string;
     category_id: number;
     detail: string | null;
+    /** Acting: the character's name. Other categories: the person's job where the category splits by it
+     *  (Art Direction: Production designer / Set decorator), as nomination_people.role_id does for nominations. */
     character: string | null;
     missing_info: string | null;
-    /** Credit role where the category splits people by role (Art Direction: Production designer / Set decorator). */
-    role: string | null;
     producers?: string[];
     personIds?: Record<string, number>;
 }
 
 export async function getConsiderationsGrouped(year: number): Promise<Record<string, ConsiderationEntry[]>> {
     const res = await queryUncached(
-        `SELECT c.consideration_id, c.film_id, f.title, cat.name AS category_name, c.category_id, c.detail, c.character, c.missing_info, c.role
+        `SELECT c.consideration_id, c.film_id, f.title, cat.name AS category_name, c.category_id, c.detail, c.character, c.missing_info
          FROM considerations c
          JOIN films f USING (film_id)
          JOIN categories cat USING (category_id)

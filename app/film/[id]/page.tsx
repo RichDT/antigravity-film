@@ -436,7 +436,8 @@ export default async function FilmPage(props: Props) {
 
   for (const c of considRes.rows) {
     const isActing = /actor|actress|performance/i.test(c.category_name);
-    const person = c.detail ? { id: c.person_id ?? undefined, name: c.detail, role: isActing ? (c.character || null) : null, sources: ['Rich Picks: considering'] } : null;
+    // character: the character's name for acting, the job elsewhere (e.g. Art Direction's Set decorator)
+    const person = c.detail ? { id: c.person_id ?? undefined, name: c.detail, role: c.character || null, sources: ['Rich Picks: considering'] } : null;
     const existing = Array.from(nominationsMap.values()).find((e: any) =>
       e.year === c.year && sameCategory(e.category_name, c.category_name) &&
       (!isActing || !person || e.people.some((p: any) => (person.id && p.id === person.id) || normName(p.name) === normName(person.name)))

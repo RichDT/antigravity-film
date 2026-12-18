@@ -543,8 +543,8 @@ function ConsiderationCard({
     const f = byFilm.get(e.film_id)!;
     if (e.detail) for (const n of e.detail.split(', ')) {
       if (!f.names.includes(n)) f.names.push(n);
-      if (e.character) f.characters[n] = e.character;
-      if (e.role) f.roles[n] = e.role;
+      // character holds the role: a character name for acting, the job elsewhere (Art Direction)
+      if (e.character) (isActing ? f.characters : f.roles)[n] = e.character;
     }
   }
 
