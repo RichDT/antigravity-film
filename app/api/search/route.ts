@@ -10,8 +10,8 @@ export async function GET(request: Request) {
   }
 
   // From 3 characters on, matching ignores case, accents, spaces and punctuation (public.search_norm
-  // in the DB): "Ryusuke" finds "Hamaguchi Ryūsuke", "Koreeda" finds "Kore-eda", "Wall-E" finds
-  // "WALL·E", and people match in either name order ("Hayao Miyazaki" finds "Miyazaki Hayao").
+  // in the DB): "Kono" finds "Satoshi Kōno", "Koreeda" finds "Kore-eda", "Wall-E" finds
+  // "WALL·E", and people match in either name order ("Kang-ho Song" finds "Song Kang-ho").
   // Those matches use trigram indexes on film_search_key / person_search_key / search_norm(title),
   // so keep the expressions identical to the indexed ones. Trigram indexes can't serve 1–2 character
   // patterns, so the first keystrokes use a plain case-insensitive match instead.
