@@ -58,7 +58,10 @@ import {
   getUpcomingAnticipatedYears,
   getAnticipationBoardFilms,
   getConsiderationsGrouped,
+  getConsiderationAwards,
+  considerationBadgeKey,
   ConsiderationEntry,
+  ConsiderationAwards,
   CATEGORY_ICON_MAPPING,
   CATEGORY_GROUPS_MAPPING,
 } from "@/lib/awards";
@@ -515,54 +518,67 @@ function ConsiderationCard({
   catName,
   entries,
   index,
+  awards,
 }: {
   catName: string;
   entries: ConsiderationEntry[];
   index: number;
+  /** Other orgs' badges (e.g. the Oscar shortlists) for these considerations */
+  awards?: ConsiderationAwards;
 }) {
   const Icon = getCategoryIcon(CATEGORY_ICON_MAPPING[catName] || 'trophy');
   const catSlug = `/categories/${catName.toLowerCase().replace(/[\s\W]+/g, "-").replace(/^-+|-+$/g, "")}`;
   const group = CATEGORY_GROUPS_MAPPING[catName] || 'film';
-  const category: Category = { name: catName, icon: CATEGORY_ICON_MAPPING[catName] || 'trophy', group, winner: null, nominees: [] };
+  const category: Category = { name: catName, icon: CATEGORY_ICON_MAPPING[catName] || 'trophy', group, winner: null, nominees: [], awardContexts: awards?.awardContexts };
+  const badgesFor = (filmId: number, personName?: string) => {
+    const b = awards?.badges[considerationBadgeKey(filmId, personName)];
+    return b && Object.keys(b).length > 0 ? b : undefined;
+  };
   const isActing = isActingCategory(catName);
 
   // Shape considerations like nominations so NomineeRow renders them identically
-  const byFilm = new Map<number, { title: string; names: string[]; characters: Record<string, string>; producers: string[] }>();
+  const byFilm = new Map<number, { title: string; names: string[]; characters: Record<string, string>; roles: Record<string, string>; producers: string[] }>();
   for (const e of entries) {
-    if (!byFilm.has(e.film_id)) byFilm.set(e.film_id, { title: e.title, names: [], characters: {}, producers: e.producers ?? [] });
+    if (!byFilm.has(e.film_id)) byFilm.set(e.film_id, { title: e.title, names: [], characters: {}, roles: {}, producers: e.producers ?? [] });
     const f = byFilm.get(e.film_id)!;
     if (e.detail) for (const n of e.detail.split(', ')) {
       if (!f.names.includes(n)) f.names.push(n);
       if (e.character) f.characters[n] = e.character;
+      if (e.role) f.roles[n] = e.role;
     }
   }
 
   const personIds = entries[0]?.personIds ?? {};
-  const person = (name: string) => ({ name, id: personIds[name.toLowerCase()] });
+  const person = (name: string, role?: string) => ({ name, id: personIds[name.toLowerCase()], ...(role ? { role } : {}) });
   const rows: { key: string; nominee: Nominee; rowCategory: Category }[] = [];
-  for (const [filmId, { title, names, characters, producers }] of byFilm) {
+  for (const [filmId, { title, names, characters, roles, producers }] of byFilm) {
     if (isActing) {
       for (const name of names) {
         rows.push({
           key: `${filmId}-${name}`,
           rowCategory: category,
-          nominee: { name, id: personIds[name.toLowerCase()], film: title, film_id: filmId, performances: [{ film: title, character: characters[name], film_id: filmId, nomination_id: 0 }] },
+          nominee: {
+            name, id: personIds[name.toLowerCase()], film: title, film_id: filmId,
+            contributors: [person(name)],
+            performances: [{ film: title, character: characters[name], film_id: filmId, nomination_id: 0, badges: badgesFor(filmId, name) }],
+          },
         });
       }
     } else if (group === 'film') {
       rows.push({
         key: String(filmId),
         rowCategory: category,
-        nominee: { name: title, film: title, film_id: filmId, contributors: producers.length > 0 ? producers.map(name => ({ ...person(name), role: 'Producer' })) : undefined },
+        nominee: { name: title, film: title, film_id: filmId, contributors: producers.length > 0 ? producers.map(name => person(name, 'Producer')) : undefined, otherOtherAwards: badgesFor(filmId) },
       });
     } else if (names.length === 0) {
       // No confirmed names yet: render film-only, like a film-category row
-      rows.push({ key: String(filmId), rowCategory: { ...category, group: 'film' }, nominee: { name: title, film: title, film_id: filmId } });
+      rows.push({ key: String(filmId), rowCategory: { ...category, group: 'film' }, nominee: { name: title, film: title, film_id: filmId, otherOtherAwards: badgesFor(filmId) } });
     } else {
       rows.push({
         key: String(filmId),
         rowCategory: category,
-        nominee: { name: names.join(', '), film: title, film_id: filmId, contributors: names.map(person) },
+        // role splits Art Direction into Production design / Set decoration, as for nominees
+        nominee: { name: names.join(', '), film: title, film_id: filmId, contributors: names.map(n => person(n, roles[n])), otherOtherAwards: badgesFor(filmId) },
       });
     }
   }
@@ -592,10 +608,12 @@ function ConsiderationsGrid({
   grouped,
   year,
   filmIdMap,
+  awards,
 }: {
   grouped: Record<string, ConsiderationEntry[]>;
   year: number;
   filmIdMap: Record<string, number>;
+  awards: Record<string, ConsiderationAwards>;
 }) {
   if (Object.keys(grouped).length === 0) {
     return (
@@ -627,6 +645,7 @@ function ConsiderationsGrid({
                 catName={catName}
                 entries={grouped[catName]}
                 index={idx}
+                awards={awards[catName]}
               />
             );
           })}
@@ -700,6 +719,7 @@ export default async function YearPage(props: Props) {
   const isUpcomingYear = year > CURRENT_YEAR;
   const isPreSeason = (considerationYears.includes(year) || isUpcomingYear) && !hasRPNominations && !isPreRPYear;
   const considerationsGrouped = isPreSeason ? await getConsiderationsGrouped(year) : {};
+  const considerationAwards = isPreSeason ? await getConsiderationAwards(year, considerationsGrouped) : {};
   const considerationCounts = new Map<string, number>();
   for (const entries of Object.values(considerationsGrouped)) {
     for (const title of new Set(entries.map(e => e.title.toLowerCase()))) {
@@ -910,7 +930,7 @@ export default async function YearPage(props: Props) {
           {/* Right: Categories Grid / Considerations */}
           <div>
             {isPreSeason ? (
-              <ConsiderationsGrid grouped={considerationsGrouped} year={year} filmIdMap={filmIdMap} />
+              <ConsiderationsGrid grouped={considerationsGrouped} year={year} filmIdMap={filmIdMap} awards={considerationAwards} />
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {categoriesByGroup.length === 0 ? (

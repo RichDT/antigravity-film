@@ -40,7 +40,8 @@ export function AwardIcon({ award, status }: { award: string; status: AwardStatu
 
   const isWon = status === "won" || status === "won_slant";
   const isSlant = status === "won_slant" || status === "nominated_slant" || status === "considered_slant";
-  const isConsidered = status === "considered" || status === "considered_slant";
+  const isShortlisted = status === "shortlisted";
+  const isConsidered = status === "considered" || status === "considered_slant" || isShortlisted;
   const isRich = award === "rich";
   const labels: Record<string, string> = {
     rich: "RICH", oscar: "Oscar", globe: "Globe", nbr: "NBR", sag: "SAG", dga: "DGA", bafta: "BAFTA",
@@ -75,7 +76,7 @@ export function AwardIcon({ award, status }: { award: string; status: AwardStatu
     <span
       className={`inline-flex items-center justify-center font-bold rounded ${baseSize} ${className}`}
       style={inlineStyle}
-      title={`${labels[award]} ${isWon ? "Winner" : isConsidered ? "Considered" : "Nominee"} ${isSlant ? "(Other Category)" : ""}`}
+      title={`${labels[award]} ${isWon ? "Winner" : isShortlisted ? "Shortlist" : isConsidered ? "Considered" : "Nominee"} ${isSlant ? "(Other Category)" : ""}`}
     >
       {labels[award]}
     </span>
@@ -83,6 +84,11 @@ export function AwardIcon({ award, status }: { award: string; status: AwardStatu
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+
+/** "2026-12-15" → "Dec 15, 2026" (read as a calendar date, not shifted by time zone). */
+function formatShortDate(ymd: string) {
+  return new Date(`${ymd}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
 
 function isActingCategory(name: string) {
   const l = name.toLowerCase();
@@ -180,9 +186,14 @@ function AwardBadgeWithPopover({
   const isWon = status === "won" || status === "won_slant";
   const isSlant = status === "won_slant" || status === "nominated_slant" || status === "considered_slant";
 
+  // Shortlisted: the dashed outline Rich Picks uses for "under consideration"
+  const isShortlisted = status === "shortlisted";
+
   let badgeClass = "";
   if (isWon) {
     badgeClass = isSlant ? "shadow-sm" : "bg-accent text-accent-foreground shadow-sm";
+  } else if (isShortlisted) {
+    badgeClass = "bg-transparent border border-dashed border-muted-foreground/40 text-muted-foreground";
   } else {
     badgeClass = isSlant ? "bg-secondary border border-border" : "bg-secondary text-secondary-foreground border border-border";
   }
@@ -194,8 +205,11 @@ function AwardBadgeWithPopover({
     : {};
 
   const resolvedPeopleIds = peopleIds ?? [];
-  const sectionsToShow = selectSections(context.sections, rpCategoryName, currentFilm, resolvedPeopleIds);
+  // A shortlisted badge opens the shortlist; any other badge opens the nominees
+  const ownSections = context.sections.filter(s => !!s.shortlist === isShortlisted);
+  const sectionsToShow = selectSections(ownSections, rpCategoryName, currentFilm, resolvedPeopleIds);
   if (sectionsToShow.length === 0) return null;
+  const shortlistDates = isShortlisted ? sectionsToShow.find(s => s.announcedOn || s.nominationsOn) : undefined;
 
   const multiSection = sectionsToShow.length > 1;
   const isActing = isActingCategory(rpCategoryName);
@@ -277,10 +291,18 @@ function AwardBadgeWithPopover({
           <div className="text-xs font-semibold text-foreground">{context.orgDisplayName}</div>
           <div className="text-[10px] text-muted-foreground">
             {sectionsToShow.map(s => {
-              const label = s.categoryName;
+              const label = s.shortlist ? `${s.categoryName} shortlist` : s.categoryName;
               return s.year ? `${label} (${s.year})` : label;
             }).join(' · ')}
           </div>
+          {shortlistDates && (
+            <div className="text-[10px] text-muted-foreground/80 mt-0.5">
+              {[
+                shortlistDates.announcedOn && `Announced ${formatShortDate(shortlistDates.announcedOn)}`,
+                shortlistDates.nominationsOn && `Nominations ${formatShortDate(shortlistDates.nominationsOn)}`,
+              ].filter(Boolean).join(' · ')}
+            </div>
+          )}
         </div>
 
         {/* Sections */}

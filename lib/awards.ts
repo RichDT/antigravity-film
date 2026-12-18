@@ -2,7 +2,8 @@ import { queryCached as query, query as queryUncached } from './db';
 import { FESTIVAL_COLUMNS, type FestivalPremiere } from './release';
 
 // TYPES
-export type AwardStatus = "won" | "nominated" | "won_slant" | "nominated_slant" | "considered" | "considered_slant" | null;
+/** "shortlisted": on an official shortlist (e.g. the Oscar shortlists) — below any nomination, and kept as a record after nominations. */
+export type AwardStatus = "won" | "nominated" | "won_slant" | "nominated_slant" | "considered" | "considered_slant" | "shortlisted" | null;
 
 export interface OtherAwards {
     rich?: AwardStatus;
@@ -324,14 +325,35 @@ interface ExternalAwardRow {
     other_song_title: string | null;
     /** Present when fetched via getExternalAwardsForCategory (all-years batch). */
     year?: number;
+    /** A shortlist entry (table `shortlists`), not a nomination: badges show it as "shortlisted". */
+    shortlisted?: boolean;
+    /** Shortlist rows: when it was announced, and when the nominations follow (YYYY-MM-DD). */
+    shortlist_announced?: string | null;
+    nominations_on?: string | null;
 }
 
+// Shortlist rows in the same shape as nominations, so badges and popovers can use them.
+const SHORTLIST_ROWS_SQL = `
+        SELECT o.short_name, false AS win, s.film_id, f.title AS film_title, NULL::int AS person_id,
+               NULL::text AS other_person_name, cat.name AS other_category_name,
+               ccm.canonical_category_id AS other_canonical_id, s.year,
+               s.song_title AS other_song_title, true AS shortlisted,
+               to_char(s.announced_on, 'YYYY-MM-DD') AS shortlist_announced,
+               to_char(s.nominations_on, 'YYYY-MM-DD') AS nominations_on
+        FROM shortlists s
+        JOIN films f USING (film_id)
+        JOIN categories cat ON s.category_id = cat.category_id
+        JOIN awards a ON cat.award_id = a.award_id
+        JOIN organizations o ON a.organization_id = o.organization_id
+        LEFT JOIN category_canonical_map ccm ON ccm.category_id = cat.category_id`;
+
 /**
- * Fetch ALL non-Rich-Picks nominations for a given year in ONE query.
+ * Fetch ALL non-Rich-Picks nominations for a given year in ONE query, plus that year's
+ * shortlist entries (marked `shortlisted`).
  * Includes other_canonical_id so in-memory matching can use the DB mapping tables.
  */
 export async function getExternalAwardsForYear(year: number): Promise<ExternalAwardRow[]> {
-    const res = await query(`
+    const [res, shortlist] = await Promise.all([query(`
         SELECT o.short_name, n.win, n.film_id, f.title as film_title, np.person_id,
                p.name as other_person_name,
                cat.name as other_category_name,
@@ -350,8 +372,8 @@ export async function getExternalAwardsForYear(year: number): Promise<ExternalAw
         LEFT JOIN nomination_people np USING (nomination_id)
         LEFT JOIN people p ON np.person_id = p.person_id
         WHERE c.year = $1 AND o.short_name != 'Rich Picks'
-    `, [year]);
-    return res.rows as ExternalAwardRow[];
+    `, [year]), query(`${SHORTLIST_ROWS_SQL} WHERE s.year = $1`, [year])]);
+    return [...res.rows, ...shortlist.rows] as ExternalAwardRow[];
 }
 
 /**
@@ -400,7 +422,8 @@ export async function getExternalAwardsForCategory(categoryName: string, canonic
                          JOIN categories cat2 ON cat2.category_id = n2.category_id
                          WHERE o2.short_name = 'Rich Picks' AND cat2.name = $2)
     `, [canonicalIds, categoryName]);
-    return res.rows as ExternalAwardRow[];
+    const shortlist = await queryUncached(`${SHORTLIST_ROWS_SQL} WHERE ccm.canonical_category_id = ANY($1::int[])`, [canonicalIds]);
+    return [...res.rows, ...shortlist.rows] as ExternalAwardRow[];
 }
 
 /**
@@ -519,6 +542,11 @@ export interface AwardPopoverSection {
     nominees: AwardPopoverNominee[];
     /** When the entire section comes from an adjacent year, show this in the header. */
     year?: number;
+    /** The org's shortlist for this category (films still in the running), not its nominees. */
+    shortlist?: boolean;
+    /** Shortlist sections: announcement and nominations dates (YYYY-MM-DD). */
+    announcedOn?: string;
+    nominationsOn?: string;
 }
 
 export interface AwardPopoverContext {
@@ -588,7 +616,10 @@ export function buildAwardContextsFromBatch(
 
         // Use a year-qualified key so adjacent-year rows stay in their own section
         const isAdjacentYear = scopeYear != null && r.year != null && r.year !== scopeYear;
-        const catKey = isAdjacentYear ? `${r.other_category_name}|||${r.year}` : r.other_category_name;
+        // A shortlist only speaks for its own year, and gets its own section after the nominees
+        if (r.shortlisted && isAdjacentYear) continue;
+        const baseKey = r.shortlisted ? `${SHORTLIST_KEY}${r.other_category_name}` : r.other_category_name;
+        const catKey = isAdjacentYear ? `${baseKey}|||${r.year}` : baseKey;
 
         if (!byOrg.has(r.short_name)) byOrg.set(r.short_name, new Map());
         const byCat = byOrg.get(r.short_name)!;
@@ -603,7 +634,9 @@ export function buildAwardContextsFromBatch(
         for (const [catKey, rows] of byCat) {
             // Parse out the year-qualified key
             const sepIdx = catKey.indexOf('|||');
-            const catName = sepIdx >= 0 ? catKey.substring(0, sepIdx) : catKey;
+            const rawCatName = sepIdx >= 0 ? catKey.substring(0, sepIdx) : catKey;
+            const isShortlist = rawCatName.startsWith(SHORTLIST_KEY);
+            const catName = isShortlist ? rawCatName.substring(SHORTLIST_KEY.length) : rawCatName;
             const sectionYear = sepIdx >= 0 ? parseInt(catKey.substring(sepIdx + 3)) : undefined;
 
             // Acting: one entry per person (keyed by person_id); displayName = person name.
@@ -633,12 +666,15 @@ export function buildAwardContextsFromBatch(
                 // categories where nominees are individual people (e.g. EE Rising Star).
                 const key = (isActing || (usePersonKeyForDirectMatch && r.person_id != null)) && r.person_id != null
                     ? `person_${r.person_id}_film_${r.film_id}`
+                    : isShortlist && r.other_song_title ? `film_${r.film_id}_song_${r.other_song_title}`
                     : `film_${r.film_id}`;
 
                 if (!entryMap.has(key)) {
                     entryMap.set(key, { win: r.win, film: r.film_title, filmId: r.film_id, names: [], personIds: [] });
                 }
                 const entry = entryMap.get(key)!;
+                // Shortlisted songs are listed by song title
+                if (isShortlist && r.other_song_title && entry.names.length === 0) entry.names.push(`“${r.other_song_title}”`);
                 if (r.win) entry.win = true;
                 if (r.person_id != null && !entry.personIds.includes(r.person_id)) {
                     entry.personIds.push(r.person_id);
@@ -664,10 +700,19 @@ export function buildAwardContextsFromBatch(
                     }
                     return { displayName, film: e.film, filmId: e.filmId, isWinner: e.win, personIds: e.personIds };
                 })
-                .sort((a, b) => Number(b.isWinner) - Number(a.isWinner));
+                .sort((a, b) => isShortlist
+                    ? a.film.localeCompare(b.film)  // the Academy lists shortlists alphabetically
+                    : Number(b.isWinner) - Number(a.isWinner));
 
-            if (nominees.length > 0) sections.push({ categoryName: catName, nominees, year: sectionYear });
+            const dates = isShortlist ? {
+                shortlist: true,
+                ...(rows[0].shortlist_announced ? { announcedOn: rows[0].shortlist_announced } : {}),
+                ...(rows[0].nominations_on ? { nominationsOn: rows[0].nominations_on } : {}),
+            } : {};
+            if (nominees.length > 0) sections.push({ categoryName: catName, nominees, year: sectionYear, ...dates });
         }
+        // Nominees first; the shortlist they came from follows
+        sections.sort((a, b) => Number(!!a.shortlist) - Number(!!b.shortlist));
 
         if (sections.length > 0) {
             contexts[orgKey] = {
@@ -679,7 +724,9 @@ export function buildAwardContextsFromBatch(
     return contexts;
 }
 
-const BADGE_WEIGHTS = { "nominated": 1, "nominated_slant": 2, "won_slant": 3, "won": 4 } as const;
+const SHORTLIST_KEY = 'shortlist::';
+
+const BADGE_WEIGHTS = { "shortlisted": 0.5, "nominated": 1, "nominated_slant": 2, "won_slant": 3, "won": 4 } as const;
 
 /**
  * Pure in-memory function — no DB calls.
@@ -741,8 +788,11 @@ export function computeBadgesFromBatch(
 
         // Force slant for adjacent-year rows regardless of canonical mapping strength
         const isAdjacentYear = scopeYear !== undefined && r.year !== undefined && r.year !== scopeYear;
+        // A shortlist counts only in its own year and exact category; any nomination outranks it
+        if (r.shortlisted && (isAdjacentYear || matchStrength !== 'exact')) continue;
         const isSlant = matchStrength === 'slant' || isAdjacentYear;
-        const status: AwardStatus = r.win ? (isSlant ? 'won_slant' : 'won') : (isSlant ? 'nominated_slant' : 'nominated');
+        const status: AwardStatus = r.shortlisted ? 'shortlisted'
+            : r.win ? (isSlant ? 'won_slant' : 'won') : (isSlant ? 'nominated_slant' : 'nominated');
         const current = badges[key];
         const currentWeight = current && current in BADGE_WEIGHTS ? BADGE_WEIGHTS[current as keyof typeof BADGE_WEIGHTS] : 0;
         const newWeight = status && status in BADGE_WEIGHTS ? BADGE_WEIGHTS[status as keyof typeof BADGE_WEIGHTS] : 0;
@@ -924,6 +974,7 @@ export async function getYearsForCategory(categoryName: string): Promise<YearDat
 
         for (const r of externalBatch) {
             if (!r.year) continue;
+            if (r.shortlisted) continue;  // shortlisted isn't nominated: never listed as a nominee
             if (r.other_canonical_id == null) continue;
             if (!rpMappings.has(r.other_canonical_id)) continue;
             if (!yearMap.has(r.year)) continue;
@@ -1269,6 +1320,7 @@ export async function getPreRPCategoriesForYear(year: number): Promise<Category[
         // current year is used to build the nominee list, but adjacent-year rows are
         // included so computeBadgesFromBatch can produce slant badges for them.
         const relevantRows = externalBatch.filter(r => {
+            if (r.shortlisted) return false;  // nominees only; a shortlist shows as a badge
             if (r.other_canonical_id == null) return false;
             if (rpMappings.get(r.other_canonical_id) !== 'exact') return false;
             // Only include rows from the scope year for building the nominee list
@@ -1432,13 +1484,15 @@ export interface ConsiderationEntry {
     detail: string | null;
     character: string | null;
     missing_info: string | null;
+    /** Credit role where the category splits people by role (Art Direction: Production designer / Set decorator). */
+    role: string | null;
     producers?: string[];
     personIds?: Record<string, number>;
 }
 
 export async function getConsiderationsGrouped(year: number): Promise<Record<string, ConsiderationEntry[]>> {
     const res = await queryUncached(
-        `SELECT c.consideration_id, c.film_id, f.title, cat.name AS category_name, c.category_id, c.detail, c.character, c.missing_info
+        `SELECT c.consideration_id, c.film_id, f.title, cat.name AS category_name, c.category_id, c.detail, c.character, c.missing_info, c.role
          FROM considerations c
          JOIN films f USING (film_id)
          JOIN categories cat USING (category_id)
@@ -1516,6 +1570,70 @@ export async function getConsiderationsGrouped(year: number): Promise<Record<str
         grouped[row.category_name].push(row);
     }
     return grouped;
+}
+
+/** Other orgs' badges for considerations: per category, popover contexts plus badges keyed by considerationBadgeKey. */
+export interface ConsiderationAwards {
+    awardContexts: Record<string, AwardPopoverContext>;
+    badges: Record<string, OtherAwards>;
+}
+
+/** Acting rows are per person, every other row per film (matching the considerations card). */
+export function considerationBadgeKey(filmId: number, personName?: string | null): string {
+    return personName ? `${filmId}|${personName.toLowerCase()}` : String(filmId);
+}
+
+/**
+ * Badges for the considerations view (pre-season), so a considered film shows the Oscar
+ * shortlist (and any other org's nominations) the same way a nominee row does.
+ */
+export async function getConsiderationAwards(
+    year: number,
+    grouped: Record<string, ConsiderationEntry[]>,
+): Promise<Record<string, ConsiderationAwards>> {
+    const catNames = Object.keys(grouped);
+    if (catNames.length === 0) return {};
+    const [externalBatch, mappingsBatch] = await Promise.all([
+        getExternalAwardsForYears([year - 1, year, year + 1]),
+        getRPCategoryMappingsBatch(catNames),
+    ]);
+
+    const out: Record<string, ConsiderationAwards> = {};
+    for (const catName of catNames) {
+        const rpMappings = mappingsBatch.get(catName) ?? new Map();
+        const isActing = isActingCategoryName(catName);
+        const isSong = catName === 'Original Song';
+        const badges: Record<string, OtherAwards> = {};
+        const byFilm = new Map<number, ConsiderationEntry[]>();
+        for (const e of grouped[catName]) {
+            if (!byFilm.has(e.film_id)) byFilm.set(e.film_id, []);
+            byFilm.get(e.film_id)!.push(e);
+        }
+        for (const [filmId, entries] of byFilm) {
+            const names = [...new Set(entries.flatMap(e => e.detail ? e.detail.split(', ') : []))];
+            const ids = entries[0].personIds ?? {};
+            const idOf = (n: string) => ids[n.toLowerCase()];
+            if (isActing) {
+                for (const name of names) {
+                    const pid = idOf(name);
+                    const b = computeBadgesFromBatch(externalBatch, [filmId], pid ? [pid] : [], catName, rpMappings, undefined, [name], year);
+                    if (Object.keys(b).length > 0) badges[considerationBadgeKey(filmId, name)] = b;
+                }
+            } else {
+                const songTitle = isSong ? names[0] : undefined;
+                const peopleIds = isSong ? [] : names.map(idOf).filter((id): id is number => id != null);
+                const b = computeBadgesFromBatch(externalBatch, [filmId], peopleIds, catName, rpMappings, songTitle, isSong ? [] : names, year);
+                if (Object.keys(b).length > 0) badges[considerationBadgeKey(filmId)] = b;
+            }
+        }
+        out[catName] = { awardContexts: buildAwardContextsFromBatch(externalBatch, catName, rpMappings, year), badges };
+    }
+    return out;
+}
+
+function isActingCategoryName(name: string) {
+    const l = name.toLowerCase();
+    return l.includes('actor') || l.includes('actress') || l.includes('performance');
 }
 
 export interface RPPedigree {
