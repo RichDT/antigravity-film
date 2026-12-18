@@ -2,8 +2,8 @@ import { query } from './db';
 
 /**
  * Finds the people row for a name that came from outside the database (Wikipedia crew, infobox credits),
- * where spelling, accents and name order can differ from ours: "Ryusuke Hamaguchi" is
- * "Hamaguchi Ryūsuke" (first_name Ryūsuke, last_name Hamaguchi) in people.
+ * where spelling, accents and name order can differ from ours: "Kang-ho Song" is
+ * "Song Kang-ho" (first_name Kang-ho, last_name Song) in people.
  *
  * 1. An exact name match (case-insensitive) wins; with several, the lowest person_id, as before.
  * 2. Otherwise a search-key match: public.search_norm(name) equals one of the three keys that
