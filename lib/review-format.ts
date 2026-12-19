@@ -30,7 +30,7 @@ const LOANWORDS = [
   'deus ex machina', 'in medias res', 'non sequitur', 'non sequiturs', 'persona non grata', 'per se',
   'vis-à-vis', 'zeitgeist', 'schadenfreude', 'gesamtkunstwerk', 'doppelgänger', 'doppelgängers',
   'wunderkind', 'leitmotif', 'leitmotifs', 'mélange', 'ingénue', 'ingénues', 'soupçon', 'tableau vivant',
-  'tableaux vivants', 'trompe l’oeil', "trompe l'oeil", 'trompe-l’oeil', "trompe-l'oeil", 'et al.',
+  'tableaux vivants', 'trompe l’oeil', "trompe l'oeil", 'trompe-l’oeil', "trompe-l'oeil", 'et al.', 'et aliorum',
   'a priori', 'a posteriori', 'carte blanche', 'en masse', 'faux pas', 'nom de plume', 'tête-à-tête',
   'cri de coeur', 'cri de cœur', 'roman à clef', 'roman à clé', 'bildungsroman', 'bildungsromans',
   'telenovela', 'telenovelas', 'film à clef', 'grand guignol', 'grand-guignol', 'giallo', 'gialli',
@@ -125,11 +125,12 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
   // Director's (Year) Title, also with a possessive pronoun or a few lowercase words before the year:
   // "his (2021) Drive My Car", "his and Oe’s truly excellent (2021) Drive My Car"
   const isOwner = (w: string) => hasPossessive(w) || POSSESSIVE_PRONOUNS.has(lower(w))
-  // APA's "et al." for three or more creators: "Gillespie et al.’s (2021) Cruella", or without
-  // the possessive, "Gillespie et al. (2021) Cruella". The tokenizer splits it into "et", "al"
-  // and, with the possessive, a lone "s".
+  // Three or more creators: Rich writes the full Latin genitive, "Gillespie et aliorum (2021)
+  // Cruella". APA's abbreviation also counts: "Gillespie et al.’s (2021) Cruella" or "Gillespie
+  // et al. (2021) Cruella"; the tokenizer splits that into "et", "al" and a lone "s".
   const isEtAl = (j: number) => {
     const before = text.slice(0, toks[j].s)
+    if (lower(toks[j].w) === 'aliorum') return /\bet[ \t]+$/u.test(before)
     if (toks[j].w === 's') return /\bet al\.['’]$/u.test(before)
     return toks[j].w === 'al' && /\bet[ \t]+$/u.test(before) && text[toks[j].e] === '.'
   }
