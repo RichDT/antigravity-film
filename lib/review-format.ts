@@ -125,9 +125,17 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
   // Director's (Year) Title, also with a possessive pronoun or a few lowercase words before the year:
   // "his (2021) Drive My Car", "his and Oe’s truly excellent (2021) Drive My Car"
   const isOwner = (w: string) => hasPossessive(w) || POSSESSIVE_PRONOUNS.has(lower(w))
+  // APA's "et al." for three or more creators: "Gillespie et al.’s (2021) Cruella", or without
+  // the possessive, "Gillespie et al. (2021) Cruella". The tokenizer splits it into "et", "al"
+  // and, with the possessive, a lone "s".
+  const isEtAl = (j: number) => {
+    const before = text.slice(0, toks[j].s)
+    if (toks[j].w === 's') return /\bet al\.['’]$/u.test(before)
+    return toks[j].w === 'al' && /\bet[ \t]+$/u.test(before) && text[toks[j].e] === '.'
+  }
   const citesForward = (prev: number) => {
     for (let j = prev, words = 0; j >= 0; j--) {
-      if (isOwner(toks[j].w)) return true
+      if (isOwner(toks[j].w) || isEtAl(j)) return true
       // only lowercase modifiers ("truly excellent", "strange, lovely") may sit between owner and year
       if (isCap(toks[j].w) || ++words > MAX_CITATION_MODIFIERS) return false
       if (j === 0 || !/^[ \t]*,?[ \t]+$/.test(text.slice(toks[j - 1].e, toks[j].s))) return false
@@ -139,7 +147,9 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
     const prevTok = prev >= 0 ? toks[prev] : null
     // A title may end in an ellipsis that belongs to it: Say Anything... (1989)
     const ellipsis = prevTok ? (text.slice(prevTok.e, open).match(/^(?:\.\.\.|…)(?=[ \t]*$)/)?.[0] ?? '') : ''
-    const touchesPrev = prevTok && /^[ \t]*$/.test(text.slice(prevTok.e + ellipsis.length, open))
+    // "et al. (2021)": the abbreviation's full stop sits between "al" and the year
+    const etAlDot = prevTok && !ellipsis && prevTok.w === 'al' && isEtAl(prev) ? 1 : 0
+    const touchesPrev = prevTok && /^[ \t]*$/.test(text.slice(prevTok.e + ellipsis.length + etAlDot, open))
     if (prevTok && touchesPrev && !backOnly && !ellipsis && citesForward(prev)) {
       // Director's (Year) Title — title follows
       const first = tokIndexAtOrAfter(close)
