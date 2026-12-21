@@ -3,6 +3,12 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { OtherAwardsRow, RichPicksHexBadge } from "@/components/award-icons";
+import { HexIcon } from "@/components/admit-one/hex-icon";
+import { Film, Clapperboard, UserStar, PenTool, Camera, Music, Award } from "lucide-react";
+
+const GROUP_ICONS: Record<string, React.ElementType> = {
+  film: Film, directing: Clapperboard, acting: UserStar, writing: PenTool, visual: Camera, sound: Music,
+};
 
 function slugify(text: string) {
   return text.toString().toLowerCase().replace(/\s+/g, '-').replace(/[^\w-]+/g, '').replace(/--+/g, '-').replace(/^-+/, '').replace(/-+$/, '');
@@ -32,9 +38,11 @@ type GroupedNom = {
 
 type Props = {
   groupedNoms: GroupedNom[];
+  /** No sidebar beside it: use the full width */
+  wide?: boolean;
 };
 
-export function PersonAwardsBrowser({ groupedNoms }: Props) {
+export function PersonAwardsBrowser({ groupedNoms, wide = false }: Props) {
   const [showOnlyRichPicks, setShowOnlyRichPicks] = useState(false);
 
   // Filter logic
@@ -67,24 +75,25 @@ export function PersonAwardsBrowser({ groupedNoms }: Props) {
       </div>
 
       {displayedGroups.length === 0 ? (
-        <p className="text-muted-foreground italic bg-secondary/20 p-6 rounded-2xl border border-border">
+        <p className="stock text-muted-foreground italic p-6 rounded-[14px]">
           {showOnlyRichPicks ? "No Rich Picks nominations found." : "No nominations found."}
         </p>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6">
+        <div className={`grid grid-cols-1 md:grid-cols-2 ${wide ? "xl:grid-cols-3" : ""} gap-4 lg:gap-6 items-start`}>
           {displayedGroups.map((group, groupIdx) => (
-            <div 
-              key={group.id} 
-              className="bg-card border border-border rounded-2xl overflow-hidden flex flex-col hover:border-accent/40 transition-colors animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both"
+            <div
+              key={group.id}
+              className="stock rounded-[14px] overflow-hidden flex flex-col animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both"
               style={{ animationDelay: `${groupIdx * 100}ms` }}
             >
               {/* Group Header */}
-              <div className="p-5 border-b border-border/50 flex items-center gap-3 bg-secondary/30">
-                <h3 className="font-serif font-bold text-lg text-foreground/90">{group.label}</h3>
+              <div className="px-4 pt-4 pb-3 border-b-2 border-dashed border-perforation flex items-center gap-2.5">
+                <HexIcon icon={GROUP_ICONS[group.id] ?? Award} size="sm" />
+                <h3 className="font-display text-2xl font-black uppercase leading-none">{group.label}</h3>
               </div>
 
               {/* Nominees List */}
-              <div className="divide-y divide-border/30">
+              <div className="divide-y-2 divide-dotted divide-perforation">
                 {group.noms.map((nom: any) => {
                   const badges = nom.badges || {};
                   const isWon = nom.win;
@@ -93,16 +102,16 @@ export function PersonAwardsBrowser({ groupedNoms }: Props) {
                   return (
                     <div 
                       key={nom.nomination_id || nom.film_id + nom.category_name} 
-                      className={`p-5 group/item transition-all duration-300 ${isWon ? 'bg-accent/10' : 'hover:bg-secondary/20'} ${isFaint ? 'opacity-60 hover:opacity-100 saturate-[0.6] hover:saturate-100' : ''}`}
+                      className={`pl-5 pr-4 py-3.5 group/item transition-all duration-300 ${isWon ? 'shadow-[inset_4px_0_0_var(--primary)]' : 'hover:bg-secondary'} ${isFaint ? 'opacity-60 hover:opacity-100' : ''}`}
                     >
-                      <div className="flex items-start justify-between gap-4 mb-3">
+                      <div className="flex items-start justify-between gap-4 mb-2">
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-1">
-                            <Link href={`/year/${nom.year}`} className="touch-target text-[10px] font-bold tracking-widest uppercase text-accent/80 hover:underline">
+                            <Link href={`/year/${nom.year}`} className="touch-target font-display font-black text-base leading-none text-muted-foreground hover:text-foreground">
                               {nom.year}
                             </Link>
                           </div>
-                          <h4 className={`font-serif text-lg leading-tight transition-colors ${isWon ? 'text-accent font-bold' : 'text-foreground font-medium'}`}>
+                          <h4 className="font-display text-xl uppercase leading-[0.95] font-bold">
                             {nom.hasRichPick ? (
                               <Link href={`/categories/${slugify(nom.category_name)}`} className="touch-target hover:underline">
                                 {nom.category_name}
@@ -123,15 +132,15 @@ export function PersonAwardsBrowser({ groupedNoms }: Props) {
                         </div>
                       </div>
 
-                      <div className="space-y-4">
+                      <div className="space-y-2">
                         {nom.song_title && (
-                          <p className="text-base text-foreground font-serif italic mb-2">
+                          <p className="text-sm italic mb-2">
                             "{nom.song_title}"
                           </p>
                         )}
                         
                         <div className="text-[13px] leading-snug">
-                          <Link href={`/film/${nom.film_id}`} className="touch-target text-foreground/90 font-medium hover:text-accent transition-colors block">
+                          <Link href={`/film/${nom.film_id}`} className="touch-target font-medium hover:underline block">
                             {nom.film_title}
                           </Link>
                           {nom.character_role && (
@@ -145,7 +154,7 @@ export function PersonAwardsBrowser({ groupedNoms }: Props) {
                           </p>
                         )}
 
-                        <div className="flex items-center justify-end pt-3 mt-1 border-t border-border/20">
+                        <div className="flex items-center justify-end pt-1">
                           <OtherAwardsRow
                             awards={badges}
                             categoryName={nom.category_name}

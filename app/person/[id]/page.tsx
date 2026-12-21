@@ -29,6 +29,10 @@ import {
 import { PersonAwardsBrowser } from "@/components/person-awards-browser";
 import { OtherAwardsRow } from "@/components/award-icons";
 import { BackButton } from "@/components/back-button";
+import Link from "next/link";
+import { HexIcon } from "@/components/admit-one/hex-icon";
+import { YearTicket, type YearTicketFilm } from "@/components/year/YearHeaderExtras";
+import { slugify } from "@/lib/awards";
 
 // ISR: Re-generate this page at most once per hour on production.
 export const revalidate = 86400;
@@ -89,10 +93,10 @@ function formatBirthPlace(bp: BirthPlace | null): string | null {
 
 function StatCard({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
   return (
-    <div className="bg-card border border-border rounded-lg px-3 py-2.5">
-      <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-0.5">{label}</div>
-      <div className="font-serif text-xl font-bold text-accent">{value}</div>
-      {sub && <div className="text-xs text-muted-foreground mt-0.5">{sub}</div>}
+    <div className="stock rounded-[10px] px-2.5 sm:px-3 py-2 min-w-0 sm:min-w-[8.5rem] text-left">
+      <dt className="text-[9px] text-muted-foreground uppercase tracking-[0.12em] sm:tracking-ticket leading-tight">{label}</dt>
+      <dd className="font-display text-2xl sm:text-3xl font-black leading-none mt-1">{value}</dd>
+      {sub && <dd className="text-[10px] text-muted-foreground mt-1">{sub}</dd>}
     </div>
   );
 }
@@ -419,6 +423,37 @@ export default async function PersonPage(props: Props) {
     }))
     .filter(g => g.noms.length > 0);
 
+  // ── header ticket: the most recent Rich Picks win, else the most recent nomination (needs a graded film) ──
+  const rpAll = nominations.filter(n => n.hasRichPick).sort((a, b) => b.year - a.year);
+  const gradeRes = rpAll.length
+    ? await query(`SELECT film_id, grade FROM reviews WHERE film_id = ANY($1::int[]) AND grade IS NOT NULL AND grade <> ''`, [[...new Set(rpAll.map(n => n.film_id))]])
+    : { rows: [] as any[] };
+  const gradeOf = new Map<number, string>(gradeRes.rows.map((r: any) => [r.film_id, r.grade]));
+  const graded = rpAll.filter(n => gradeOf.has(n.film_id));
+  const ticketNom = graded.find(n => n.win) ?? graded[0] ?? null;
+  let ticketFilm: YearTicketFilm | null = null;
+  if (ticketNom) {
+    const grade = gradeOf.get(ticketNom.film_id);
+    if (grade) {
+      ticketFilm = {
+        filmId: ticketNom.film_id,
+        title: ticketNom.film_title,
+        grade,
+        directors: [],
+        stats: null,
+        rows: [
+          { label: "Cat.", value: <Link href={`/categories/${slugify(ticketNom.category_name)}`} className="hover:underline">{ticketNom.category_name}</Link> },
+          ...(ticketNom.character_role ? [{ label: "Role", value: ticketNom.character_role as string }] : []),
+        ],
+      };
+    }
+  }
+  const allYears = nominations.map(n => n.year as number);
+  const span = allYears.length ? [Math.min(...allYears), Math.max(...allYears)] : null;
+  const nameWords = personDisplayName(person).split(/\s+/).filter((w: string) => /^\p{L}/u.test(w));
+  const initials = (nameWords.length > 1 ? nameWords[0][0] + nameWords[nameWords.length - 1][0] : (nameWords[0]?.[0] ?? "")).toUpperCase();
+  const hasSidebar = !!(person.education as Education[] | null)?.length || honors.length > 0;
+
   // Compute total external wins
   let externalWins = 0;
   for (const n of nominations) {
@@ -429,101 +464,110 @@ export default async function PersonPage(props: Props) {
 
   return (
     <div className="min-h-screen bg-background text-foreground pb-20">
-      {/* Hero Section */}
-      <div className="relative pt-24 pb-16 px-4 border-b border-border/40 overflow-hidden bg-muted/10">
-        <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-background to-background pointer-events-none" />
-        <div className="absolute right-0 top-0 w-2/3 h-full opacity-[0.03] pointer-events-none mix-blend-overlay">
-          <User className="w-[120%] h-[120%] translate-x-1/4 -translate-y-1/4 -rotate-12" />
-        </div>
+      {/* Hero */}
+      <div className="pt-8 md:pt-10 pb-10 px-6 md:px-10 border-b border-dashed border-border">
+        <div className="max-w-6xl mx-auto">
+          <BackButton
+            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors mb-6"
+            iconClassName="w-4 h-4"
+            label="Back"
+          />
 
-        <div className="container relative z-10 max-w-5xl mx-auto">
-          <BackButton />
+          <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:gap-12">
+            <div className="min-w-0 lg:flex-1 flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-6">
+              {/* portrait: a gold-ringed hexagon with initials */}
+              <span aria-hidden className="w-24 h-28 md:w-28 md:h-32 clip-hexagon shrink-0 flex items-center justify-center" style={{ background: "var(--primary)" }}>
+                <span className="clip-hexagon flex items-center justify-center font-display font-black text-4xl md:text-5xl text-primary"
+                  style={{ width: "calc(100% - 4px)", height: "calc(100% - 4px)", background: "color-mix(in srgb, var(--primary) 14%, var(--background))" }}>
+                  {initials || <User className="w-10 h-10" />}
+                </span>
+              </span>
 
-          <div className="flex flex-col md:flex-row items-center md:items-start gap-8">
-            <div className="w-32 h-32 md:w-40 md:h-40 shrink-0 bg-secondary rounded-full border border-border shadow-xl flex items-center justify-center overflow-hidden">
-              <User className="w-16 h-16 md:w-20 md:h-20 text-muted-foreground/50" />
-            </div>
+              <div className="min-w-0 flex-1 text-center sm:text-left">
+                <h1 className={`font-display font-black uppercase leading-[0.85] text-balance [overflow-wrap:anywhere] sm:[overflow-wrap:normal] ${personDisplayName(person).length > 18 ? "text-5xl md:text-6xl" : "text-5xl md:text-7xl"}`}>
+                  {personDisplayName(person)}
+                </h1>
+                {person.original_script_name && (
+                  <p className="font-display text-2xl md:text-3xl text-muted-foreground mt-1">{person.original_script_name}</p>
+                )}
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1 mt-3 text-sm text-muted-foreground">
+                  {person.birth_name && person.birth_name !== person.name && (
+                    <span className="italic">born {person.birth_name}</span>
+                  )}
+                  {person.birth_date && (
+                    <span>
+                      {formatDate(person.birth_date)}
+                      {!person.death_date && <span className="opacity-70"> · age {calcAge(person.birth_date)}</span>}
+                    </span>
+                  )}
+                  {person.death_date && (
+                    <span>
+                      {person.birth_date ? `${new Date(person.birth_date).getUTCFullYear()}–` : ''}{new Date(person.death_date).getUTCFullYear()}
+                      <span className="opacity-70"> · age {calcAge(person.birth_date, person.death_date)}</span>
+                    </span>
+                  )}
+                  {formatBirthPlace(person.birth_place) && (
+                    <span className="flex items-center gap-1">
+                      <MapPin className="w-3.5 h-3.5 shrink-0" />
+                      {formatBirthPlace(person.birth_place)}
+                    </span>
+                  )}
+                  {person.wikipedia_url && (
+                    <a href={person.wikipedia_url} target="_blank" rel="noopener noreferrer"
+                      className="touch-target flex items-center gap-1 text-accent hover:text-primary transition-colors">
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                      Wikipedia
+                    </a>
+                  )}
+                </div>
 
-            <div className="flex-1 min-w-0 text-center md:text-left mt-2 md:mt-6">
-              <h1 className="font-serif text-4xl md:text-5xl font-bold tracking-tight text-foreground/90">
-                {personDisplayName(person)}
-              </h1>
-              {person.original_script_name && (
-                <p className="font-serif text-2xl text-muted-foreground/70 mt-1 tracking-wide">
-                  {person.original_script_name}
-                </p>
-              )}
-              <div className="flex flex-wrap items-center justify-center md:justify-start gap-x-4 gap-y-1 mt-3">
-                {person.birth_name && person.birth_name !== person.name && (
-                  <span className="text-sm text-muted-foreground italic">
-                    born {person.birth_name}
-                  </span>
-                )}
-                {person.birth_date && (
-                  <span className="text-sm text-muted-foreground">
-                    {formatDate(person.birth_date)}
-                    {!person.death_date && (
-                      <span className="text-muted-foreground/60"> · age {calcAge(person.birth_date)}</span>
-                    )}
-                  </span>
-                )}
-                {person.death_date && (
-                  <span className="text-sm text-muted-foreground">
-                    {person.birth_date ? `${new Date(person.birth_date).getUTCFullYear()}–` : ''}{new Date(person.death_date).getUTCFullYear()}
-                    <span className="text-muted-foreground/60"> · age {calcAge(person.birth_date, person.death_date)}</span>
-                  </span>
-                )}
-                {formatBirthPlace(person.birth_place) && (
-                  <span className="flex items-center gap-1 text-sm text-muted-foreground">
-                    <MapPin className="w-3.5 h-3.5 shrink-0" />
-                    {formatBirthPlace(person.birth_place)}
-                  </span>
-                )}
-                {person.wikipedia_url && (
-                  <a
-                    href={person.wikipedia_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="touch-target flex items-center gap-1 text-sm text-primary/60 hover:text-primary transition-colors"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                    Wikipedia
-                  </a>
-                )}
+                {/* at a glance */}
+                <dl className="mt-5 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:justify-start">
+                  <StatCard label="Rich Picks wins" value={totalWins} sub={`of ${totalNoms} ${totalNoms === 1 ? "nomination" : "nominations"}`} />
+                  <StatCard label="Other awards won" value={externalWins} sub="across all bodies" />
+                  {span && <StatCard label="Honored" value={span[0] === span[1] ? String(span[0]) : `${span[0]}–${String(span[1]).slice(2)}`} sub={`${nominations.length} ${nominations.length === 1 ? "nomination" : "nominations"} in all`} />}
+                </dl>
               </div>
             </div>
+
+            {ticketFilm && ticketNom && (
+              <div className="min-w-0 w-full lg:w-[28rem] xl:w-[30rem] shrink-0">
+                <YearTicket film={ticketFilm} label={ticketNom.win ? "Rich Picks win" : "Rich Picks nominee"} year={ticketNom.year} />
+              </div>
+            )}
           </div>
         </div>
       </div>
 
       {/* Main Content */}
-      <main className="container max-w-5xl mx-auto px-4 py-12">
+      <main className="max-w-6xl mx-auto px-6 md:px-10 py-12">
         <div className="flex flex-col md:flex-row gap-8 lg:gap-12">
           
           {/* Left: Awards History Grid */}
           <div className="flex-1 min-w-0">
-            <h2 className="font-serif text-2xl font-semibold mb-6 flex items-center gap-3">
-              <Trophy className="w-5 h-5 text-primary" />
+            <h2 className="font-display text-3xl font-black uppercase leading-none mb-6 flex items-center gap-3">
+              <HexIcon icon={Trophy} tone="gold" size="sm" />
               Awards History
             </h2>
 
-            <PersonAwardsBrowser groupedNoms={groupedNoms} />
+            <PersonAwardsBrowser groupedNoms={groupedNoms} wide={!hasSidebar} />
           </div>
 
           {/* Right: Statistics Sidebar */}
-          <div className="w-full md:w-64 lg:w-72 shrink-0">
+          <div className={`w-full md:w-64 lg:w-72 shrink-0 ${hasSidebar ? "" : "hidden"}`}>
             <div className="sticky top-24 space-y-6">
 
               {/* Education */}
               {(person.education as Education[] | null)?.length ? (
                 <div>
-                  <h2 className="font-serif text-sm font-bold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                    <GraduationCap className="w-3.5 h-3.5" />
+                  <div className="stock rounded-[14px] overflow-hidden">
+                  <h2 className="px-4 pt-4 pb-3 border-b-2 border-dashed border-perforation font-display text-xl font-black uppercase leading-none flex items-center gap-2">
+                    <GraduationCap className="w-4 h-4 text-accent" />
                     Education
                   </h2>
-                  <div className="bg-card border border-border rounded-lg divide-y divide-border/50">
+                  <div className="divide-y-2 divide-dotted divide-perforation">
                     {(person.education as Education[]).map((e, i) => (
-                      <div key={i} className="px-3 py-2.5">
+                      <div key={i} className="px-4 py-2.5">
                         <div className="text-sm text-foreground leading-snug">{e.institution}</div>
                         {e.degree && (
                           <div className="text-xs text-muted-foreground mt-0.5">{e.degree}</div>
@@ -531,19 +575,21 @@ export default async function PersonPage(props: Props) {
                       </div>
                     ))}
                   </div>
+                  </div>
                 </div>
               ) : null}
 
               {/* Honors — person-only awards with no film (Cecil B. DeMille, Rising Star, …) */}
               {honors.length > 0 && (
                 <div>
-                  <h2 className="font-serif text-sm font-bold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                    <Medal className="w-3.5 h-3.5" />
+                  <div className="stock rounded-[14px] overflow-hidden">
+                  <h2 className="px-4 pt-4 pb-3 border-b-2 border-dashed border-perforation font-display text-xl font-black uppercase leading-none flex items-center gap-2">
+                    <Medal className="w-4 h-4 text-accent" />
                     Honors
                   </h2>
-                  <div className="bg-card border border-border rounded-lg divide-y divide-border/50">
+                  <div className="divide-y-2 divide-dotted divide-perforation">
                     {honors.map(h => (
-                      <div key={h.nominationId} className="px-3 py-2.5">
+                      <div key={h.nominationId} className="px-4 py-2.5">
                         <div className="text-sm text-foreground leading-snug">
                           {h.categoryName}
                           {!h.win && <span className="text-muted-foreground"> (nominee)</span>}
@@ -552,28 +598,9 @@ export default async function PersonPage(props: Props) {
                       </div>
                     ))}
                   </div>
+                  </div>
                 </div>
               )}
-
-              {/* Awards stats */}
-              <div>
-                <h2 className="font-serif text-sm font-bold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                  <CalendarDays className="w-3.5 h-3.5" />
-                  At a Glance
-                </h2>
-                <div className="flex flex-col gap-3">
-                  <StatCard
-                    label="Rich Picks Wins"
-                    value={totalWins}
-                    sub={`of ${totalNoms} categories`}
-                  />
-                  <StatCard
-                    label="External Wins"
-                    value={externalWins}
-                    sub="Oscar / Globe / SAG / DGA / BAFTA"
-                  />
-                </div>
-              </div>
 
             </div>
           </div>
