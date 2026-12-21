@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Search, Award, Calendar, LockOpen, LogOut, HelpCircle, MessageSquare, LogIn, UserRound, Info } from "lucide-react";
+import { Search, Award, Calendar, LockOpen, LogOut, MessageSquare, LogIn, UserRound, Info } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuthStatus } from "@/lib/use-auth-status";
 import { cn } from "@/lib/utils";
@@ -13,7 +13,6 @@ const navItems = [
   { href: "/", label: "Years", icon: Calendar },
   { href: "/categories", label: "Categories", icon: Award },
   { href: "/search", label: "Search", icon: Search },
-  { href: "/faq", label: "FAQ", icon: HelpCircle },
   { href: "/feedback", label: "Feedback", icon: MessageSquare },
 ];
 
@@ -100,7 +99,7 @@ export function SiteFooter() {
       <div className="flex flex-col gap-4 border-t border-dashed border-foreground/25 pt-6 text-xs leading-relaxed text-muted-foreground md:flex-row md:items-start md:justify-between">
         <p>Rich Picks for Film Excellence · grades on an A+ to F scale · since 2005.</p>
         <nav aria-label="Site information" className="flex flex-wrap gap-x-5 gap-y-2 uppercase tracking-[0.18em]">
-          {[["/about", "About"], ["/faq", "FAQ"], ["/feedback", "Feedback"], ["/privacy", "Privacy"], ["/terms", "Terms"]].map(([href, label]) => (
+          {[["/about", "About"], ["/about#faq", "FAQ"], ["/feedback", "Feedback"], ["/privacy", "Privacy"], ["/terms", "Terms"]].map(([href, label]) => (
             <Link key={href} href={href} className="touch-target hover:text-foreground">{label}</Link>
           ))}
         </nav>
