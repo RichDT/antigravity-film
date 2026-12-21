@@ -26,11 +26,11 @@ export function CalendarLinks({ film }: { film: CalendarFilm }) {
   return (
     <div className="flex flex-wrap gap-2">
       <a href={google} target="_blank" rel="noopener noreferrer"
-        className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full border border-border text-xs text-muted-foreground hover:text-foreground hover:border-foreground/40">
+        className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[6px] border-2 border-dashed border-border text-xs text-muted-foreground hover:text-foreground hover:border-foreground/40">
         <CalendarPlus className="w-3.5 h-3.5" /> Google Calendar
       </a>
       <a href={`data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`} download={`${film.title.replace(/[^\w]+/g, '-')}.ics`}
-        className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full border border-border text-xs text-muted-foreground hover:text-foreground hover:border-foreground/40">
+        className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[6px] border-2 border-dashed border-border text-xs text-muted-foreground hover:text-foreground hover:border-foreground/40">
         <CalendarPlus className="w-3.5 h-3.5" /> Apple Calendar (.ics)
       </a>
     </div>

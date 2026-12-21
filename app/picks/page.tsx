@@ -33,8 +33,8 @@ export default async function PicksPage() {
   return (
     <div className="max-w-5xl mx-auto px-4 pt-10 pb-16">
       <header className="mb-8">
-        <p className="text-xs uppercase tracking-wider text-muted-foreground">{year} · Community</p>
-        <h1 className="font-serif text-3xl font-bold tracking-tight">Community Picks</h1>
+        <p className="text-[10px] uppercase tracking-ticket text-muted-foreground">{year} · Community</p>
+        <h1 className="mt-2 font-display text-6xl md:text-7xl font-black uppercase leading-[0.85]">Community Picks</h1>
         <p className="mt-2 text-sm text-muted-foreground max-w-2xl">
           Choose one contender per category from the films <Link href={`/year/${year}`} className="text-accent hover:underline">Rich is considering for {year}</Link>.
           These are the community’s picks, not Rich’s nominations or winners. Only totals are shown.

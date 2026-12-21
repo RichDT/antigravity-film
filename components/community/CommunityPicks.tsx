@@ -1,4 +1,6 @@
 'use client';
+import { HexIcon } from '@/components/admit-one/hex-icon';
+import { groupIcon } from '@/components/person/group-icons';
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -63,12 +65,13 @@ export function CommunityPicks({ year, categories }: { year: number; categories:
         {categories.map(cat => {
           const total = cat.options.reduce((s, o) => s + (votes[o.considerationId] ?? 0), 0);
           return (
-            <section key={cat.categoryId} className="rounded-lg border border-border bg-card overflow-hidden">
-              <h2 className="px-3 py-2.5 border-b border-border font-serif text-sm font-semibold flex items-baseline justify-between gap-2">
-                {cat.name}
-                <span className="text-[11px] font-sans font-normal text-muted-foreground">{total} vote{total === 1 ? '' : 's'}</span>
+            <section key={cat.categoryId} className="stock rounded-[14px] overflow-hidden ring-2 ring-sky-400/70">
+              <h2 className="px-4 pt-3.5 pb-2.5 border-b-2 border-dashed border-sky-700/40 bg-sky-300/35 flex items-center gap-2.5">
+                <HexIcon icon={groupIcon(cat.group)} tone="sky" size="sm" />
+                <span className="font-display text-xl font-black uppercase leading-none flex-1 min-w-0">{cat.name}</span>
+                <span className="text-[10px] uppercase tracking-ticket font-normal text-muted-foreground tabular-nums shrink-0">{total} vote{total === 1 ? '' : 's'}</span>
               </h2>
-              <ul className="p-1.5">
+              <ul className="p-2">
                 {cat.options.map(opt => {
                   const v = votes[opt.considerationId] ?? 0;
                   const pct = total ? Math.round((v / total) * 100) : 0;
@@ -78,9 +81,9 @@ export function CommunityPicks({ year, categories }: { year: number; categories:
                   return (
                     <li key={opt.considerationId}>
                       <button onClick={() => pick(cat, opt)} aria-pressed={isMine}
-                        className={`relative w-full min-h-11 text-left rounded-md px-2.5 py-1.5 flex items-center gap-2.5 overflow-hidden transition-colors ${isMine ? 'ring-1 ring-accent' : 'hover:bg-secondary/40'}`}>
-                        <span aria-hidden className="absolute inset-y-0 left-0 bg-accent/10" style={{ width: `${pct}%` }} />
-                        <span className={`relative w-5 h-5 rounded-full border flex items-center justify-center flex-shrink-0 ${isMine ? 'bg-accent border-accent text-accent-foreground' : 'border-border'}`}>
+                        className={`relative w-full min-h-11 text-left rounded-md px-2.5 py-1.5 flex items-center gap-2.5 overflow-hidden transition-colors ${isMine ? 'ring-2 ring-primary' : 'hover:bg-secondary'}`}>
+                        <span aria-hidden className="absolute inset-y-0 left-0 bg-sky-500/15" style={{ width: `${pct}%` }} />
+                        <span className={`relative w-5 h-5 rounded-full border flex items-center justify-center flex-shrink-0 ${isMine ? 'bg-primary border-primary text-ink' : 'border-border'}`}>
                           {isMine && <Check className="w-3 h-3" />}
                         </span>
                         <span className="relative flex-1 min-w-0">

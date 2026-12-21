@@ -96,8 +96,8 @@ export function ImportPanel({ handle }: { handle: string }) {
 
   if (totals) {
     return (
-      <section className="mt-6 rounded-lg border border-border bg-card p-4 space-y-4">
-        <p className="flex items-center gap-2 font-medium"><CheckCircle2 className="w-5 h-5 text-emerald-400" /> Import finished</p>
+      <section className="mt-6 stock rounded-[14px] p-5 space-y-4">
+        <p className="flex items-center gap-2 font-medium"><CheckCircle2 className="w-5 h-5 text-emerald-700" /> Import finished</p>
         <ul className="text-sm space-y-1">
           <li>{n(totals.matched, 'film')} matched films already on Rich Picks{totals.created.length ? `; ${n(totals.created.length, 'film was', 'films were')} new to the site and added` : ''}.</li>
           <li>{n(totals.graded, 'grade')} saved{totals.gradesKept ? ` · ${totals.gradesKept.toLocaleString()} kept your existing Rich Picks grade` : ''}.</li>
@@ -110,7 +110,7 @@ export function ImportPanel({ handle }: { handle: string }) {
         {totals.created.length > 0 && <Details title={`${totals.created.length} films added to Rich Picks`} rows={totals.created.map(c => `${c.title}${c.year ? ` (${c.year})` : ''}`)} />}
         <p className="text-xs text-muted-foreground">You can change any grade or edit or delete any take from your account page or the film’s page.</p>
         <div className="flex gap-3">
-          <Link href="/account" className="h-10 px-4 inline-flex items-center rounded-md bg-accent text-accent-foreground text-sm font-semibold">See your films</Link>
+          <Link href="/account" className="h-10 px-4 inline-flex items-center rounded-md bg-primary text-ink text-sm font-semibold">See your films</Link>
           <button onClick={() => { setTotals(null); setParsed(null); }} className="h-10 px-4 rounded-md border border-border text-sm">Import another file</button>
         </div>
       </section>
@@ -119,19 +119,19 @@ export function ImportPanel({ handle }: { handle: string }) {
 
   return (
     <div className="mt-6 space-y-6">
-      <section className="rounded-lg border border-border bg-card p-4 space-y-4">
-        <p className="text-xs uppercase tracking-wide text-muted-foreground">1 · Where from?</p>
+      <section className="stock rounded-[14px] p-5 space-y-4">
+        <p className="text-[10px] uppercase tracking-ticket text-muted-foreground">1 · Where from?</p>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Import from">
           {SOURCES.map(s => (
             <button key={s.id} role="radio" aria-checked={source === s.id} disabled={busy}
               onClick={() => { setSource(s.id); setParsed(null); setError(''); }}
-              className={`h-10 px-4 rounded-full border text-sm ${source === s.id ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:text-foreground'}`}>
+              className={`h-10 px-4 rounded-[6px] border-2 text-sm ${source === s.id ? 'bg-primary text-ink border-primary' : 'border-dashed border-border text-muted-foreground hover:text-foreground'}`}>
               {s.name}
             </button>
           ))}
         </div>
         <p className="text-sm text-foreground/80 leading-relaxed">{src.how}</p>
-        <label className={`flex items-center justify-center gap-2 h-12 rounded-md border border-dashed border-border text-sm cursor-pointer hover:border-accent/60 ${busy ? 'opacity-50 pointer-events-none' : ''}`}>
+        <label className={`flex items-center justify-center gap-2 h-12 rounded-md border-2 border-dashed border-border text-sm cursor-pointer hover:border-ink/50 ${busy ? 'opacity-50 pointer-events-none' : ''}`}>
           {reading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
           {reading ? 'Reading…' : parsed ? `Read ${parsed.files.join(', ')} · choose again` : `Choose your ${src.name === 'Another site (CSV)' ? 'CSV' : src.name} file`}
           <input type="file" accept={src.accept} multiple className="sr-only" onChange={e => { void choose(e.target.files); e.target.value = ''; }} />
@@ -141,8 +141,8 @@ export function ImportPanel({ handle }: { handle: string }) {
 
       {parsed && (
         <>
-          <section className="rounded-lg border border-border bg-card p-4 space-y-2">
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">2 · What we found</p>
+          <section className="stock rounded-[14px] p-5 space-y-2">
+            <p className="text-[10px] uppercase tracking-ticket text-muted-foreground">2 · What we found</p>
             <p className="text-sm">
               {n(counts.films, 'film')} · {counts.rated.toLocaleString()} rated · {n(counts.reviews, 'review')} ·{' '}
               {counts.seen.toLocaleString()} seen · {counts.want.toLocaleString()} on your watchlist
@@ -151,9 +151,9 @@ export function ImportPanel({ handle }: { handle: string }) {
           </section>
 
           {counts.rated > 0 && (
-            <section className="rounded-lg border border-border bg-card p-4 space-y-3">
+            <section className="stock rounded-[14px] p-5 space-y-3">
               <div className="flex items-baseline justify-between gap-3">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">3 · Stars to grades</p>
+                <p className="text-[10px] uppercase tracking-ticket text-muted-foreground">3 · Stars to grades</p>
                 <button onClick={() => setMapping(DEFAULT_STAR_GRADES)} disabled={busy} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
                   <RotateCcw className="w-3 h-3" /> Reset
                 </button>
@@ -162,16 +162,16 @@ export function ImportPanel({ handle }: { handle: string }) {
                 Rich grades on letters, A+ to F-. Star sites tend to run generous, so by default five stars is an A rather than an A+.
                 Change any row to suit how you rate.{source !== 'letterboxd' ? ' Ten-point ratings count as half as many stars (a 9 is 4½ stars).' : ''}
               </p>
-              <ul className="divide-y divide-border/60">
+              <ul className="divide-y-2 divide-dotted divide-perforation">
                 {STAR_STEPS.map(s => {
                   const k = String(s); const g = mapping[k];
                   return (
                     <li key={k} className="flex items-center gap-3 py-2">
-                      <span className="w-24 text-primary tracking-wider" aria-label={`${s} stars`}>{starLabel(s)}</span>
+                      <span className="w-24 text-accent tracking-wider" aria-label={`${s} stars`}>{starLabel(s)}</span>
                       <span className="w-20 text-xs text-muted-foreground">{counts.byStars[k] ? n(counts.byStars[k], 'film') : '—'}</span>
                       <span className={`ml-auto w-14 text-center rounded text-xs font-bold py-1 ${getGradeColor(g)}`}>{g}</span>
                       <select value={g} disabled={busy} onChange={e => setMapping(m => ({ ...m, [k]: e.target.value }))}
-                        aria-label={`Grade for ${s} stars`} className="h-9 rounded-md border border-border bg-background px-2 text-sm">
+                        aria-label={`Grade for ${s} stars`} className="h-9 rounded-md border border-border bg-white/50 px-2 text-sm">
                         {GRADE_SCALE.map(x => <option key={x} value={x}>{x}</option>)}
                       </select>
                     </li>
@@ -185,7 +185,7 @@ export function ImportPanel({ handle }: { handle: string }) {
             </section>
           )}
 
-          <section className="rounded-lg border border-border bg-card p-4 space-y-3">
+          <section className="stock rounded-[14px] p-5 space-y-3">
             {counts.reviews > 0 && (
               <p className="text-sm text-foreground/80">
                 Your {counts.reviews === 1 ? 'review' : `${counts.reviews.toLocaleString()} reviews`} will be posted publicly as takes under <b>@{handle}</b>, at full length.
@@ -195,13 +195,13 @@ export function ImportPanel({ handle }: { handle: string }) {
             <p className="text-xs text-muted-foreground">Films Rich Picks doesn’t have yet are added to the site. Running the same import twice doesn’t duplicate anything.</p>
             {progress && (
               <div className="space-y-1">
-                <div className="h-2 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-accent transition-all" style={{ width: `${(progress.done / progress.total) * 100}%` }} /></div>
+                <div className="h-2 rounded-full bg-secondary overflow-hidden"><div className="h-full bg-primary transition-all" style={{ width: `${(progress.done / progress.total) * 100}%` }} /></div>
                 <p className="text-xs text-muted-foreground">{progress.done.toLocaleString()} of {progress.total.toLocaleString()} films…</p>
               </div>
             )}
             {error && progress === null && totals === null && parsed && <p className="text-sm text-destructive">{error}</p>}
             <button onClick={run} disabled={busy}
-              className="h-11 px-5 rounded-md bg-accent text-accent-foreground text-sm font-semibold disabled:opacity-40 inline-flex items-center gap-2">
+              className="h-11 px-5 rounded-md bg-primary text-ink text-sm font-semibold disabled:opacity-40 inline-flex items-center gap-2">
               {progress && <Loader2 className="w-4 h-4 animate-spin" />} Import {n(counts.films, 'film')}
             </button>
           </section>

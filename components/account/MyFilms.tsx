@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { takeMax } from '@/lib/community';
 import { GradePicker, GradeHexLarge } from '@/components/community/GradePicker';
 import { CalendarLinks } from '@/components/account/CalendarLinks';
+import { HexIcon } from '@/components/admit-one/hex-icon';
 
 type FilmInfo = { title: string; release_year: number | null; us_release_date: string | null; release_venue: string | null; trailer_url: string | null };
 type Seen = { film_id: number; film: FilmInfo | null; grade: string | null; take: { id: number; body: string; hidden: boolean; imported_from: string | null } | null; at: string };
@@ -63,23 +64,23 @@ export function MyFilms({ handle }: { handle: string }) {
 
   return (
     <>
-      <section className="rounded-lg border border-border bg-card p-4" aria-labelledby="seen-heading">
-        <h2 id="seen-heading" className="font-serif text-xl font-bold flex items-center gap-2">
-          <CheckCircle2 className="w-5 h-5 text-accent" /> Films you’ve seen{seen?.length ? <span className="text-sm font-sans font-normal text-muted-foreground">· {seen.length}</span> : null}
+      <section className="stock rounded-[14px] p-5" aria-labelledby="seen-heading">
+        <h2 id="seen-heading" className="font-display text-2xl font-black uppercase leading-none flex items-center gap-2.5">
+          <HexIcon icon={CheckCircle2} size="sm" /> Films you’ve seen{seen?.length ? <span className="font-mono text-xs font-normal normal-case text-muted-foreground tabular-nums">{seen.length}</span> : null}
         </h2>
         <p className="mt-1 text-xs text-muted-foreground">Your grades and takes. Adjust any of them here.</p>
         {seen === null ? <p className="mt-4 text-sm text-muted-foreground">Loading…</p>
           : seen.length === 0 ? <p className="mt-4 text-sm text-muted-foreground">When you mark a film as seen, or grade it, it appears here.</p>
-          : <ul className="mt-3 divide-y divide-border/60">{seen.map(s => <SeenRow key={s.film_id} item={s} userId={userId} onSaved={load} />)}</ul>}
+          : <ul className="mt-3 divide-y-2 divide-dotted divide-perforation">{seen.map(s => <SeenRow key={s.film_id} item={s} userId={userId} onSaved={load} />)}</ul>}
       </section>
 
-      <section className="rounded-lg border border-border bg-card p-4" aria-labelledby="want-heading">
+      <section className="stock rounded-[14px] p-5" aria-labelledby="want-heading">
         <div className="flex items-center gap-2">
-          <h2 id="want-heading" className="font-serif text-xl font-bold flex items-center gap-2">
-            <Bookmark className="w-5 h-5 text-accent" /> Want to see{want?.length ? <span className="text-sm font-sans font-normal text-muted-foreground">· {want.length}</span> : null}
+          <h2 id="want-heading" className="font-display text-2xl font-black uppercase leading-none flex items-center gap-2.5">
+            <HexIcon icon={Bookmark} size="sm" /> Want to see{want?.length ? <span className="font-mono text-xs font-normal normal-case text-muted-foreground tabular-nums">{want.length}</span> : null}
           </h2>
           {handle && (
-            <button onClick={share} className="ml-auto inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-border text-xs text-muted-foreground hover:text-foreground hover:border-foreground/40">
+            <button onClick={share} className="ml-auto inline-flex items-center gap-1.5 h-8 px-3 rounded-[6px] border-2 border-dashed border-border text-[10px] uppercase tracking-ticket text-muted-foreground hover:text-foreground hover:border-foreground/40">
               <Share2 className="w-3.5 h-3.5" /> {copied ? 'Link copied' : 'Share list'}
             </button>
           )}
@@ -88,11 +89,11 @@ export function MyFilms({ handle }: { handle: string }) {
         {want === null ? <p className="mt-4 text-sm text-muted-foreground">Loading…</p>
           : want.length === 0 ? <p className="mt-4 text-sm text-muted-foreground">Tap “Want to see” on any film to add it here.</p>
           : (
-            <ul className="mt-3 divide-y divide-border/60">
+            <ul className="mt-3 divide-y-2 divide-dotted divide-perforation">
               {want.map(w => (
                 <li key={w.film_id} className="py-3 space-y-2">
                   <div>
-                    <Link href={`/film/${w.film_id}`} className="font-medium hover:text-accent leading-snug">{w.film?.title ?? 'Film'}</Link>
+                    <Link href={`/film/${w.film_id}`} className="font-semibold hover:text-accent leading-snug">{w.film?.title ?? 'Film'}</Link>
                     <p className="text-[11px] text-muted-foreground mt-0.5">
                       {w.film?.us_release_date ? formatDate(w.film.us_release_date) : 'Date TBA'}{w.film?.release_venue ? ` · ${w.film.release_venue}` : ''}
                       {w.film?.trailer_url && <> · <a href={w.film.trailer_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 hover:text-accent"><Play className="w-2.5 h-2.5" fill="currentColor" />Trailer</a></>}
@@ -139,11 +140,11 @@ function SeenRow({ item, userId, onSaved }: { item: Seen; userId: string | null;
     <li className="py-3">
       <div className="flex items-start gap-3">
         {item.grade ? <GradeHexLarge grade={item.grade} className="w-10 h-11 shrink-0" />
-          : <div className="w-10 h-11 shrink-0 clip-hexagon bg-secondary flex items-center justify-center text-[10px] text-muted-foreground">–</div>}
+          : <div className="w-10 h-11 shrink-0 clip-hexagon bg-muted flex items-center justify-center text-[10px] text-muted-foreground">–</div>}
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
-            <Link href={`/film/${item.film_id}`} className="font-medium hover:text-accent leading-snug">{item.film?.title ?? 'Film'}</Link>
-            {item.film?.release_year && <span className="text-xs text-accent font-serif">{item.film.release_year}</span>}
+            <Link href={`/film/${item.film_id}`} className="font-semibold hover:text-accent leading-snug">{item.film?.title ?? 'Film'}</Link>
+            {item.film?.release_year && <span className="font-display text-base font-black text-ink-muted leading-none">{item.film.release_year}</span>}
             {!open && (
               <button onClick={() => setOpen(true)} className="ml-auto touch-target inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
                 <Pencil className="w-3.5 h-3.5" /> {item.grade || item.take ? 'Edit' : 'Grade it'}
@@ -164,13 +165,13 @@ function SeenRow({ item, userId, onSaved }: { item: Seen; userId: string | null;
           <div>
             <textarea value={take} onChange={e => setTake(e.target.value.slice(0, maxLen))} rows={item.take?.imported_from ? 6 : 3} maxLength={maxLen}
               placeholder="Your take (optional, 280 characters)…" aria-label="Your take"
-              className="w-full rounded-md bg-background border border-border px-2.5 py-2 text-base sm:text-sm focus:outline-none focus:border-accent/60 placeholder:text-muted-foreground/60" />
+              className="w-full rounded-md bg-white/50 border border-border px-2.5 py-2 text-base sm:text-sm focus:outline-none focus:border-accent/60 placeholder:text-muted-foreground/60" />
             <p className="text-[11px] text-muted-foreground">{item.take?.imported_from ? 'Imported review, kept at full length' : `${maxLen - take.length} characters left`} · shown publicly with your handle</p>
           </div>
           {error && <p className="text-sm text-destructive">{error}</p>}
           <div className="flex justify-end gap-2">
             <button onClick={() => { setOpen(false); setGrade(item.grade); setTake(item.take?.body ?? ''); setError(''); }} className="h-9 px-3 rounded-md text-xs text-muted-foreground hover:text-foreground">Cancel</button>
-            <button onClick={save} disabled={busy} className="h-9 px-4 rounded-md bg-accent text-accent-foreground text-xs font-semibold disabled:opacity-40 inline-flex items-center gap-1.5">
+            <button onClick={save} disabled={busy} className="h-9 px-4 rounded-md bg-primary text-ink text-xs font-semibold disabled:opacity-40 inline-flex items-center gap-1.5">
               {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Save
             </button>
           </div>

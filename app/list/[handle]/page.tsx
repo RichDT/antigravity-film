@@ -45,15 +45,15 @@ export default async function WantListPage(props: Props) {
 
   return (
     <div className="max-w-2xl mx-auto px-4 pt-12 pb-16">
-      <p className="text-xs uppercase tracking-wide text-muted-foreground flex items-center gap-1.5"><Bookmark className="w-3.5 h-3.5" /> Want-to-see list</p>
-      <h1 className="mt-1 font-serif text-3xl font-bold tracking-tight">@{handle} <span className="text-accent">wants to see</span></h1>
+      <p className="text-[10px] uppercase tracking-ticket text-muted-foreground flex items-center gap-1.5"><Bookmark className="w-3.5 h-3.5" /> Want-to-see list</p>
+      <h1 className="mt-2 font-display text-5xl md:text-6xl font-black uppercase leading-[0.85] break-words">@{handle} <span className="text-primary">wants to see</span></h1>
       <p className="mt-1 text-sm text-muted-foreground">{films.length} {films.length === 1 ? 'film' : 'films'} from the Rich Picks Anticipation Board.</p>
 
-      <ul className="mt-5 rounded-lg border border-border bg-card divide-y divide-border/50">
+      <ul className="mt-6 stock rounded-[14px] overflow-hidden divide-y-2 divide-dotted divide-perforation">
         {films.map(film => (
-          <li key={film.film_id} className="px-3 py-3 space-y-2">
+          <li key={film.film_id} className="px-5 py-3.5 space-y-2">
             <div>
-              <Link href={`/film/${film.film_id}`} className="font-medium text-foreground hover:text-accent leading-snug">{film.title}</Link>
+              <Link href={`/film/${film.film_id}`} className="font-semibold text-foreground hover:text-accent leading-snug">{film.title}</Link>
               <p className="text-[11px] text-muted-foreground mt-0.5">
                 {film.us_release_date ? formatDate(film.us_release_date) : 'Date TBA'}{film.release_venue ? ` · ${film.release_venue}` : ''}
                 {film.trailer_url && <> · <a href={film.trailer_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 hover:text-accent"><Play className="w-2.5 h-2.5" fill="currentColor" />Trailer</a></>}
@@ -70,10 +70,10 @@ export default async function WantListPage(props: Props) {
       ) : user ? (
         <p className="mt-6 text-sm text-muted-foreground"><Link href="/account" className="text-accent hover:underline">Your own list</Link> is on your account page.</p>
       ) : (
-      <div className="mt-6 rounded-lg border border-border bg-secondary/30 p-4 text-sm">
-        <p className="font-medium">Make your own list</p>
+      <div className="mt-6 rounded-[14px] border-2 border-dashed border-primary/60 p-5 text-sm">
+        <p className="font-display text-2xl font-black uppercase leading-none">Make your own list</p>
         <p className="mt-1 text-muted-foreground text-xs">Sign in with Google or an email link to keep a want-to-see list, grade what you’ve seen on Rich’s A+–F scale, and share your take.</p>
-        <Link href={`/signin?next=/account`} className="mt-3 inline-flex h-10 items-center px-4 rounded-md bg-accent text-accent-foreground text-xs font-semibold">Sign in</Link>
+        <Link href={`/signin?next=/account`} className="mt-3 inline-flex h-10 items-center px-4 rounded-md bg-primary text-ink text-xs font-semibold uppercase tracking-ticket">Sign in</Link>
       </div>
       )}
     </div>
