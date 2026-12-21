@@ -118,13 +118,24 @@ const COUNTRY_NORM: Record<string, string> = {
 
 function parseBirthPlace(raw: string | undefined): { city?: string; state?: string; country?: string } | null {
   if (!raw) return null;
+  // Editors' comments must go first: their commas otherwise split into city/state/country (2026-12-21 cleanup)
   const clean = raw
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<!--[\s\S]*$/, ' ')
     .replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, '')
     .replace(/<ref[^>]*\/>/gi, '')
+    .replace(/<ref[\s\S]*$/i, '')
     .replace(/\[\[(?:[^\]|]*\|)?([^\]]+)\]\]/g, '$1')
     .replace(/\{\{[^}]*\}\}/g, '')
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<\/?small>/gi, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/[{}[\]]/g, '')
     .replace(/\n/g, ' ')
     .replace(/\s+/g, ' ')
+    .replace(/\s*,\s*\)/g, ')')
+    .trim()
+    .replace(/^,|,$/g, '')
     .trim();
 
   if (!clean) return null;
