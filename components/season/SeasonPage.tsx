@@ -34,7 +34,7 @@ function Group({ title, hint, icon: Icon, films, season }: { title: string; hint
     <section className="min-w-0">
       <div className="flex items-baseline gap-2 border-b border-border/70 pb-1.5">
         <Icon className="w-4 h-4 text-muted-foreground translate-y-0.5" />
-        <h2 className="font-serif text-xl font-semibold">{title}</h2>
+        <h2 className="font-display text-3xl font-black uppercase leading-none">{title}</h2>
         <span className="text-xs text-muted-foreground">{films.length}</span>
         <span className="ml-auto text-[11px] text-muted-foreground/80">{hint}</span>
       </div>
@@ -70,7 +70,7 @@ export function SeasonPage({ year, currentYear, films }: { year: number; current
         <Link href="/" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1"><ArrowLeft className="w-3 h-3" />Rich Picks</Link>
         <div className="mt-4 flex items-end gap-6 flex-wrap">
           <div>
-            <h1 className="font-serif text-4xl font-bold tracking-tight">The {y} season</h1>
+            <h1 className="font-display text-6xl md:text-7xl font-black uppercase leading-[0.85]">The {y} season</h1>
             <p className="mt-2 text-sm text-muted-foreground max-w-2xl">Every {y} film in contention: the ones Rich has graded and the ones he’s still waiting to see. U.S. release dates.</p>
           </div>
           <div className="ml-auto flex gap-2">

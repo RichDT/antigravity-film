@@ -86,9 +86,9 @@ function buildCards(films: AnticipationFilm[]): { cards: Card[]; filled: boolean
 
 // Where and when, as a plain line (the same treatment as the Still to see list) — not a chip, since it isn't a control
 const KIND_STYLE: Record<Kind, { icon: React.ElementType; tone: string }> = {
-  preview:   { icon: Ticket,       tone: 'text-accent' },
+  preview:   { icon: Ticket,       tone: 'text-amber-800' },
   release:   { icon: CalendarDays, tone: 'text-foreground/80' },
-  streaming: { icon: Tv,           tone: 'text-sky-300' },
+  streaming: { icon: Tv,           tone: 'text-sky-700' },
   upcoming:  { icon: CalendarDays, tone: 'text-muted-foreground' },
 };
 
@@ -140,7 +140,7 @@ export function ThisWeekStrip({ films, boardAnchor = '#anticipation-board', boar
     <section aria-labelledby="this-week-heading" className="w-full min-w-0">
       <div className="flex items-end gap-3 mb-3">
         <div className="min-w-0 flex-1">
-          <h2 id="this-week-heading" className="font-serif text-xl font-semibold leading-tight whitespace-nowrap">Opening this week</h2>
+          <h2 id="this-week-heading" className="font-display text-3xl font-black uppercase leading-none whitespace-nowrap">Opening this week</h2>
           {/* on phones the season link shares the date line, so the title keeps the full width */}
           <div className="mt-0.5 flex items-baseline gap-3">
             <p className="text-xs text-muted-foreground min-w-0">
@@ -173,9 +173,9 @@ export function ThisWeekStrip({ films, boardAnchor = '#anticipation-board', boar
           const KindIcon = style.icon;
           const rich = film.pedigree.length > 0;
           return (
-            <li key={`${kind}-${film.film_id}`} className="snap-start shrink-0 w-[220px] rounded-lg border border-border bg-card p-3 flex flex-col">
+            <li key={`${kind}-${film.film_id}`} className="stock snap-start shrink-0 w-[220px] rounded-[12px] p-3 flex flex-col">
               <div className="flex items-start gap-2">
-                <Link href={`/film/${film.film_id}`} className="flex-1 min-w-0 font-serif text-base font-semibold leading-snug text-foreground hover:text-accent line-clamp-2">
+                <Link href={`/film/${film.film_id}`} className="flex-1 min-w-0 font-display text-xl font-black uppercase leading-[0.95] text-foreground hover:opacity-75 line-clamp-2">
                   {film.title}
                 </Link>
                 {rich && <span className="mt-0.5 shrink-0"><PedigreeBadge pedigree={film.pedigree} size="md" /></span>}

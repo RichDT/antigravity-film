@@ -22,11 +22,20 @@ const gv = (g: string) => !g || g === "-" ? 0 : g.includes("//") ? g.split("//")
 const gradeColor = (g: string) => ({ A: "bg-emerald-600 text-white", B: "bg-sky-600 text-white", C: "bg-amber-500 text-black", D: "bg-orange-600 text-white", F: "bg-red-600 text-white" } as Record<string, string>)[g?.[0]] ?? "bg-muted text-muted-foreground";
 
 export function GradeHex({ grade, size = "sm" }: { grade: string; size?: "sm" | "lg" }) {
-  const cls = size === "lg" ? "w-11 h-12 text-[15px]" : "w-7 h-8 text-[10px]";
-  const split = grade?.includes("//");
+  const box = size === "lg" ? "w-12 h-12" : "w-8 h-8";
+  const parts = grade?.split(/\/+/).map(g => g.trim()).filter(Boolean) ?? [];
+  const dash = (g: string) => g.replace(/-/g, "–");
   return (
-    <div className={`${cls} clip-hexagon flex items-center justify-center shrink-0 font-bold font-serif ${gradeColor(grade)}`}>
-      {split ? <span className={`flex flex-col items-center leading-none ${size === "lg" ? "text-[11px]" : "text-[8px]"}`}>{grade.split("//")[0]}<span className="w-4 h-px bg-current opacity-80 my-[1px]" />{grade.split("//")[1]}</span> : grade || "–"}
+    <div className={`${box} stock @container relative shrink-0 rounded-[5px] font-display font-black text-ink`}>
+      {parts.length < 2 ? (
+        <span className={`absolute inset-0 flex items-center justify-center leading-none ${size === "lg" ? "text-[1.6rem]" : "text-[1.05rem]"}`}>{parts[0] ? dash(parts[0]) : "–"}</span>
+      ) : (
+        <span role="img" aria-label={`Grade: ${parts.join(" / ")}`} className="absolute inset-[3px]">
+          <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full"><line x1="6" y1="94" x2="94" y2="6" stroke="currentColor" strokeOpacity="0.5" strokeWidth="1.5" vectorEffect="non-scaling-stroke" /></svg>
+          <span aria-hidden className="absolute left-0 top-0 text-[52cqw] leading-[0.8]">{dash(parts[0])}</span>
+          <span aria-hidden className="absolute right-0 bottom-0 text-[52cqw] leading-[0.8]">{dash(parts[1])}</span>
+        </span>
+      )}
     </div>
   );
 }
@@ -36,8 +45,8 @@ function SectionHead({ title, sub, right, icon }: { title: string; sub?: React.R
   return (
     <div className="flex items-end gap-3 mb-3">
       <div className="min-w-0">
-        <h2 className="font-serif text-xl font-semibold leading-tight flex items-center gap-2">{icon}{title}</h2>
-        {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
+        <h2 className="font-display text-3xl font-black uppercase leading-none flex items-center gap-2">{icon}{title}</h2>
+        {sub && <p className="text-xs text-muted-foreground mt-1.5">{sub}</p>}
       </div>
       {right && <div className="ml-auto shrink-0 text-xs">{right}</div>}
     </div>
@@ -176,6 +185,8 @@ type Props = {
   peers: PeerWin[];
   preTop: PreTop[];
   rpNoms: RpNominee[];
+  /** This year's No. 1 so far as an Admit One ticket (built on the server). */
+  hero?: React.ReactNode;
 };
 type TopItem = { key: string | number; film: string; filmId: number | null; grade: string; wins: number; noms: number; rank: number };
 type Metric = "graded" | "aCount" | "nominated" | "awarded" | "dominance";
@@ -280,12 +291,12 @@ export default function YearLens(p: Props) {
 
   const yearSearch = { onYear: (y: number) => { setSelected(y); setHover(null); }, minYear: asc[0].yr, maxYear: anticipationYear };
   const scrubber = (
-    <div className="sticky top-14 z-30 -mx-4 px-4 pt-3 pb-2 bg-background/95 backdrop-blur border-b border-border/60">
+    <div className="sticky top-14 z-30 -mx-4 px-4 pt-3 pb-2 bg-background/95 backdrop-blur border-b border-dashed border-border">
       {tall && (
         <div className="flex items-center gap-1 text-[11px] mb-9">
           <span className="text-muted-foreground mr-1">Bars show</span>
           {METRICS.map(([k, l, t]) => (
-            <button key={k} title={t} onClick={() => setMetric(k)} className={`px-2.5 py-0.5 rounded-full border ${metric === k ? "border-accent text-accent bg-accent/10" : "border-border text-muted-foreground hover:text-foreground"}`}>{l}</button>
+            <button key={k} title={t} onClick={() => setMetric(k)} className={`px-2.5 py-0.5 rounded-full border uppercase tracking-[0.12em] text-[10px] ${metric === k ? "border-accent text-accent bg-accent/10" : "border-border text-muted-foreground hover:text-foreground"}`}>{l}</button>
           ))}
         </div>
       )}
@@ -299,7 +310,7 @@ export default function YearLens(p: Props) {
             return (
               <div className="absolute -top-9 z-10 pointer-events-none transition-[left] duration-75" style={{ left: `${l}%`, transform: `translateX(${l > 85 ? "-92%" : l < 12 ? "-8%" : "-50%"})` }}>
                 <div className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] shadow-lg border ${hover !== null && hover !== selected ? "bg-secondary border-foreground/25" : "bg-card border-accent/60"}`}>
-                  <span className={`font-serif font-bold text-[13px] mr-1.5 ${hover !== null && hover !== selected ? "text-foreground" : "text-accent"}`}>{x.yr}</span>
+                  <span className={`font-display font-black text-[15px] mr-1.5 ${hover !== null && hover !== selected ? "text-foreground" : "text-accent"}`}>{x.yr}</span>
                   <span className="text-muted-foreground">{labelFor(x)}{tall ? ` · ${metricText(x)}` : ""}</span>
                 </div>
               </div>
@@ -343,7 +354,7 @@ export default function YearLens(p: Props) {
   // ── stage pieces ──
   const stageHead = (
     <div className="flex items-center gap-5 mb-6">
-      <h2 className="font-serif text-3xl font-bold leading-none">{shown}</h2>
+      <h2 className="font-display text-5xl font-black leading-none">{shown}</h2>
       <StageTrack stage={st} />
       <div className="ml-auto flex items-center gap-4 text-xs">
         {hover !== null && hover !== selected
@@ -366,7 +377,7 @@ export default function YearLens(p: Props) {
       <ol className={cols === 2 ? "grid grid-cols-2 grid-rows-5 grid-flow-col gap-x-8 gap-y-2.5" : "space-y-2.5"}>
         {preTop.filter(t => t.yr === shown).map((t, i) => (
           <li key={t.film_id} className="flex items-center gap-2.5">
-            <span className="w-5 h-5 shrink-0 flex items-center justify-center rounded text-[10px] font-bold bg-muted/60 text-muted-foreground">{i + 1}</span>
+            <span className="w-5 h-5 shrink-0 flex items-center justify-center rounded-sm text-[11px] font-medium tabular-nums border border-dotted border-foreground/35 text-muted-foreground">{i + 1}</span>
             <Link href={`/film/${t.film_id}`} className="text-sm font-medium hover:text-accent">{t.title}</Link>
             <span className="text-[10px] text-muted-foreground">{t.wins ? `${t.wins} ${t.wins === 1 ? "win" : "wins"} · ` : ""}{t.noms} {t.noms === 1 ? "nomination" : "nominations"}</span>
           </li>
@@ -380,10 +391,10 @@ export default function YearLens(p: Props) {
       <ol className={cols === 2 ? "grid grid-cols-2 grid-rows-5 grid-flow-col gap-x-8 gap-y-2.5" : "space-y-2.5"}>
         {top.map(it => (
           <li key={it.key} className="group flex items-center gap-2.5 min-w-0">
-            <span className={`w-5 h-5 shrink-0 flex items-center justify-center rounded text-[10px] font-bold ${open ? "border border-dashed border-sky-500/50 text-sky-300" : "bg-muted/60 text-muted-foreground"}`}>{it.rank}</span>
+            <span className={`w-5 h-5 shrink-0 flex items-center justify-center rounded-sm text-[11px] font-medium tabular-nums ${open ? "border border-dashed border-sky-500/50 text-sky-300" : "border border-dotted border-foreground/35 text-muted-foreground"}`}>{it.rank}</span>
             <GradeHex grade={it.grade} />
             <div className="min-w-0 flex items-baseline gap-2 flex-wrap">
-              {it.filmId ? <Link href={`/film/${it.filmId}`} className="font-medium text-sm hover:text-accent">{it.film}</Link> : <span className="font-medium text-sm">{it.film}</span>}
+              {it.filmId ? <Link href={`/film/${it.filmId}`} className="font-medium text-sm hover:text-accent underline-offset-2 hover:underline">{it.film}</Link> : <span className="font-medium text-sm">{it.film}</span>}
               <span className="text-[10px] text-muted-foreground">{subtitle(it)}</span>
             </div>
             {it.filmId && <FilmStatusIcons filmId={it.filmId} title={it.film} quiet className="ml-auto" />}
@@ -396,25 +407,25 @@ export default function YearLens(p: Props) {
   const nominees = rpNoms.filter(n => n.yr === shown);
   const leader = top[0];
   const pickBlock = shown >= RP_START && (
-    <div className={`rounded-xl p-5 ${s.rp_bp ? "border border-primary/40 bg-card/90" : "border border-dashed border-sky-500/40 bg-sky-500/[0.04]"}`}>
-      <p className={`text-[11px] uppercase tracking-[0.1em] mb-2 flex items-center gap-1.5 ${s.rp_bp ? "text-primary" : "text-sky-300"}`}><Trophy className="w-3.5 h-3.5" />Rich’s Best Picture</p>
+    <div className={`p-5 ${s.rp_bp ? "stock rounded-[14px]" : "rounded-[14px] border-2 border-dashed border-sky-500/40 bg-sky-500/[0.04]"}`}>
+      <p className={`text-[11px] uppercase tracking-ticket mb-3 flex items-center gap-1.5 ${s.rp_bp ? "text-ink-muted" : "text-sky-300"}`}><Trophy className="w-3.5 h-3.5" />Rich’s Best Picture</p>
       {s.rp_bp ? (() => {
         const g = top.find(t => t.film === s.rp_bp)?.grade;
         return (
           <div className="flex items-center gap-3">
             {g && <GradeHex grade={g} size="lg" />}
-            <Link href={`/film/${s.rp_bp_id}`} className="font-serif text-2xl font-semibold leading-tight hover:text-accent">{s.rp_bp}</Link>
+            <Link href={`/film/${s.rp_bp_id}`} className="font-display text-4xl font-black uppercase leading-[0.9] text-balance hover:opacity-75">{s.rp_bp}</Link>
           </div>
         );
       })() : nominees.length ? (
         <div>
-          <p className="font-serif text-lg text-foreground/85">Winner still to come</p>
+          <p className="font-display text-2xl font-black uppercase text-foreground/85">Winner still to come</p>
           <p className="text-xs text-muted-foreground mt-1 mb-2">The nominees:</p>
           <ul className="space-y-1">{nominees.map(n => <li key={n.film_id}><Link href={`/film/${n.film_id}`} className="text-sm hover:text-accent">{n.title}</Link></li>)}</ul>
         </div>
       ) : (
         <div>
-          <p className="font-serif text-lg text-foreground/85">Not yet named</p>
+          <p className="font-display text-2xl font-black uppercase text-foreground/85">Not yet named</p>
           {leader && <p className="text-xs text-muted-foreground mt-1">Highest graded so far: <Link href={`/film/${leader.filmId}`} className="text-foreground hover:text-accent">{leader.film}</Link></p>}
         </div>
       )}
@@ -427,15 +438,15 @@ export default function YearLens(p: Props) {
     const agree = (w: PeerWin) => s.rp_bp && w.title === s.rp_bp;
     if (layout === "chips") return (
       <div className="flex items-baseline gap-x-4 gap-y-1.5 flex-wrap text-xs text-muted-foreground">
-        <span className="uppercase tracking-[0.1em] text-[10px]">{title}</span>
+        <span className="uppercase tracking-ticket text-[10px]">{title}</span>
         {empty ? <span>None announced yet</span> : peerList.map(w => (
           <span key={w.org + w.cat + w.film_id} className="whitespace-nowrap">{ORG_LABEL[w.org] ?? w.org}{peerCat(w.org, w.cat) ? ` (${peerCat(w.org, w.cat)})` : ""} · <Link href={`/film/${w.film_id}`} className={agree(w) ? "text-primary hover:underline" : "text-foreground/80 hover:text-accent"}>{w.title}</Link></span>
         ))}
       </div>
     );
     return (
-      <div className={shown < RP_START ? "rounded-xl border border-border bg-card/80 p-5" : "px-1"}>
-        <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground mb-2">{title}</p>
+      <div className={shown < RP_START ? "rounded-[14px] border border-dashed border-border p-5" : "px-1"}>
+        <p className="text-[11px] uppercase tracking-ticket text-muted-foreground mb-2">{title}</p>
         {empty ? <p className="text-xs text-muted-foreground">None announced yet for {shown}.</p> : (
           <ul className="space-y-1">
             {peerList.map(w => (
@@ -464,7 +475,7 @@ export default function YearLens(p: Props) {
       <div>
         <div className="grid grid-cols-3 gap-2 text-center">
           {cells.map(x => {
-            const body = <><p className={`font-serif text-xl font-bold ${x.blue ? "text-sky-300" : ""}`}>{x.n}</p><p className="text-[10px] leading-tight text-muted-foreground">{x.l}</p></>;
+            const body = <><p className={`font-display text-3xl font-black ${x.blue ? "text-sky-300" : ""}`}>{x.n}</p><p className="text-[10px] uppercase tracking-[0.14em] leading-tight text-muted-foreground">{x.l}</p></>;
             return x.m && tall && st === "decided"
               ? <button key={x.l} onClick={() => setMetric(x.m!)} title="Chart this across every year" className="rounded-lg py-1.5 hover:bg-secondary/60 transition-colors">{body}</button>
               : <div key={x.l} className="py-1.5">{body}</div>;
@@ -486,7 +497,7 @@ export default function YearLens(p: Props) {
   const header = (
     <div className="mb-8 flex items-end gap-8">
       <div>
-        <h1 className="font-serif text-5xl font-bold tracking-tight leading-none">Rich<span className="text-accent"> Picks</span></h1>
+        <h1 className="font-display text-7xl font-black uppercase leading-[0.85]">Rich<span className="text-primary"> Picks</span></h1>
         <p className="mt-3 text-base text-muted-foreground max-w-2xl">Rich’s picks for the best in film every year since 2005, alongside the major awards back to {asc[0].yr}. <Link href="/about" className="ml-1 inline-flex items-center gap-0.5 whitespace-nowrap text-xs text-muted-foreground/80 hover:text-accent transition-colors">More about the site<ChevronRight className="w-3 h-3" /></Link></p>
       </div>
       <HomeSearch className="ml-auto w-80 mb-1" {...yearSearch} placeholder="Search films, people or a year" />
@@ -520,7 +531,7 @@ export default function YearLens(p: Props) {
   const scrubLabel = (
     <div className="absolute top-0.5 z-10 pointer-events-none" style={{ left: `${pos(shown)}%`, transform: `translateX(${pos(shown) > 80 ? "-90%" : pos(shown) < 20 ? "-10%" : "-50%"})` }}>
       <div className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] border shadow ${hover !== null && hover !== selected ? "bg-secondary border-foreground/25" : "bg-card border-accent/60"}`}>
-        <span className={`font-serif font-bold mr-1 ${hover !== null && hover !== selected ? "text-foreground" : "text-accent"}`}>{shown}</span>
+        <span className={`font-display font-black mr-1 ${hover !== null && hover !== selected ? "text-foreground" : "text-accent"}`}>{shown}</span>
         <span className="text-muted-foreground">{labelFor(byYear.get(shown)!)}</span>
       </div>
     </div>
@@ -602,7 +613,7 @@ export default function YearLens(p: Props) {
   const swipeBars = (
     <div className="relative">
       <div className="text-center mb-1">
-        <span className="font-serif text-2xl font-bold">{selected}</span>
+        <span className="font-display text-3xl font-black">{selected}</span>
         <span className="ml-2 text-[11px] text-muted-foreground">{labelFor(byYear.get(selected)!)}</span>
       </div>
       <div className="relative">
@@ -642,14 +653,14 @@ export default function YearLens(p: Props) {
   const mobileStageHead = (
     <div className="flex items-center gap-3 mb-4">
       {/* on phones the timeline already names the year */}
-      <h2 className="hidden md:block font-serif text-2xl font-bold leading-none">{shown}</h2>
+      <h2 className="hidden md:block font-display text-4xl font-black leading-none">{shown}</h2>
       <div className="md:hidden">{compactStage}</div>
       <div className="hidden md:block flex-1 min-w-0"><StageTrack stage={st} wide /></div>
       <Link href={`/year/${shown}`} className="ml-auto text-xs text-accent inline-flex items-center gap-0.5">{shown} page <ChevronRight className="w-3 h-3" /></Link>
     </div>
   );
   const stillPanel = (full: boolean) => open && still.length > 0 && (
-    <div className={full ? "" : "rounded-xl border border-sky-500/25 bg-sky-500/[0.03] p-4"}>
+    <div className={full ? "" : "rounded-[14px] border-2 border-dashed border-sky-500/35 bg-sky-500/[0.04] p-4"}>
       {!full && <SectionHead title="Still to see" icon={<Eye className="w-4 h-4 text-sky-400" />} sub={`Pending ${shown} films · most festival honors first`} />}
       <div className="flex flex-wrap gap-1.5 mb-2">
         {([{ key: "all", label: "All" }, ...GROUPS] as { key: GroupKey | "all"; label: string }[]).map(g => {
@@ -659,7 +670,7 @@ export default function YearLens(p: Props) {
         })}
       </div>
       <ul className="divide-y divide-border/40">{still.filter(f => filter === "all" || groupOf(f, today) === filter).slice(0, 12).map(f => <StillRow key={f.film_id} f={f} links />)}</ul>
-      <Link href="/season" className="mt-3 pt-3 border-t border-sky-500/20 flex items-center justify-center gap-1 text-xs text-accent">The full {shown} season <ChevronRight className="w-3 h-3" /></Link>
+      <Link href="/season" className="mt-3 pt-3 border-t border-dashed border-sky-500/30 flex items-center justify-center gap-1 text-xs text-accent">The full {shown} season <ChevronRight className="w-3 h-3" /></Link>
     </div>
   );
   const picksPanel = (
@@ -670,10 +681,10 @@ export default function YearLens(p: Props) {
   );
   const tabs = (
     <div>
-      <div className="flex rounded-lg border border-border bg-card/60 p-1 mb-4 text-[12px]" role="tablist">
+      <div className="flex rounded-full border border-border p-1 mb-4 text-[12px]" role="tablist">
         {([["top", shown < RP_START ? "Most honored" : open ? "Top 10 so far" : "Top 10"], ["picks", shown < RP_START ? "Best Picture" : "Picks & awards"], ["still", open ? `Still to see` : ""]] as ["top" | "picks" | "still", string][]).filter(([, l]) => l).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={`touch-target flex-1 rounded-md py-2 ${tab === k ? (k === "still" ? "bg-sky-500/15 text-sky-200" : "bg-secondary text-foreground") : "text-muted-foreground"}`}>
+            className={`touch-target flex-1 rounded-full py-2 ${tab === k ? (k === "still" ? "bg-sky-500/15 text-sky-200" : "bg-secondary text-foreground") : "text-muted-foreground"}`}>
             {k === "still" && <Eye className="inline w-3.5 h-3.5 mr-1 -translate-y-px text-sky-400" />}{l}
           </button>
         ))}
@@ -688,8 +699,8 @@ export default function YearLens(p: Props) {
   // Section heading for the timeline and the year below it, styled like "Opening this week"
   const lensHeading = (hint: string) => (
     <div className="mb-3">
-      <h2 className="font-serif text-xl font-semibold leading-tight">Year by year</h2>
-      <p className="text-xs text-muted-foreground mt-0.5">Every year since {asc[0].yr} · {hint}</p>
+      <h2 className="font-display text-3xl font-black uppercase leading-none">Year by year</h2>
+      <p className="text-xs text-muted-foreground mt-1.5">Every year since {asc[0].yr} · {hint}</p>
     </div>
   );
 
@@ -699,18 +710,19 @@ export default function YearLens(p: Props) {
       <div className="px-4 md:px-8 pt-10 md:pt-14">
         <div className="md:flex md:items-end md:gap-6">
           <div className="min-w-0">
-            <h1 className="font-serif text-4xl md:text-5xl font-bold tracking-tight leading-none">Rich<span className="text-accent"> Picks</span></h1>
+            <h1 className="font-display text-6xl md:text-7xl font-black uppercase leading-[0.85]">Rich<span className="text-primary"> Picks</span></h1>
             <p className="mt-3 text-sm md:text-base text-muted-foreground">Rich’s picks for the best in film every year since 2005, alongside the major awards back to {asc[0].yr}. <Link href="/about" className="ml-1 inline-flex items-center gap-0.5 whitespace-nowrap text-xs text-muted-foreground/80 hover:text-accent transition-colors">More about the site<ChevronRight className="w-3 h-3" /></Link></p>
           </div>
           <HomeSearch className="mt-4 md:mt-0 md:ml-auto md:w-72 md:shrink-0" {...yearSearch} placeholder="Search films, people or a year" />
         </div>
       </div>
+      {p.hero && <div className="px-4 md:px-8 mt-7">{p.hero}</div>}
       <div className="px-6 md:px-8 mt-7"><ThisWeekStrip films={anticipationFilms} boardAnchor="/season" boardLabel={`Full ${anticipationYear} season`} /></div>
 
       <div className="px-6 mt-8 md:hidden">{lensHeading("swipe to change years")}</div>
       <div className="px-8 mt-8 hidden md:block">{lensHeading("drag across the bars to change years")}</div>
       {/* timeline: sticky under the site header */}
-      <div className="sticky top-14 z-30 px-4 md:px-8 pt-2 pb-2 bg-background/95 backdrop-blur border-y border-border/60">
+      <div className="sticky top-14 z-30 px-4 md:px-8 pt-2 pb-2 bg-background/95 backdrop-blur border-y border-dashed border-border">
         {/* phones */}
         <div className="md:hidden">
           {swipeBars}
@@ -752,6 +764,7 @@ export default function YearLens(p: Props) {
       <div className="hidden lg:block">
         <div className="max-w-[1240px] mx-auto px-12 pt-20 pb-28">
           {header}
+          {p.hero && <div className="mb-14">{p.hero}</div>}
           <div className="mb-10"><ThisWeekStrip films={anticipationFilms} boardAnchor="/season" boardLabel={`Full ${anticipationYear} season`} /></div>
           {lensHeading("hover to preview a year, click to keep it")}
           {scrubber}
@@ -765,7 +778,7 @@ export default function YearLens(p: Props) {
                 {peersBlock("stack")}
               </div>
               {open && still.length > 0 && (
-                <div className="rounded-xl border border-sky-500/25 bg-sky-500/[0.03] p-4 min-w-0">
+                <div className="rounded-[14px] border-2 border-dashed border-sky-500/35 bg-sky-500/[0.04] p-4 min-w-0">
                   <SectionHead title="Still to see" icon={<Eye className="w-4 h-4 text-sky-400" />} sub={`Pending ${shown} films · most festival honors first`} />
                   <div className="flex flex-wrap gap-1 mb-2">
                     {([{ key: "all", label: "All" }, ...GROUPS] as { key: GroupKey | "all"; label: string }[]).map(g => {
@@ -777,7 +790,7 @@ export default function YearLens(p: Props) {
                   <ul className="divide-y divide-border/40 max-h-[520px] overflow-y-auto pr-1">
                     {still.filter(f => filter === "all" || groupOf(f, today) === filter).map(f => <StillRow key={f.film_id} f={f} links />)}
                   </ul>
-                  <Link href="/season" className="mt-3 pt-3 border-t border-sky-500/20 flex items-center justify-center gap-1 text-xs text-accent hover:underline">The full {shown} season: seen and still to see <ChevronRight className="w-3 h-3" /></Link>
+                  <Link href="/season" className="mt-3 pt-3 border-t border-dashed border-sky-500/30 flex items-center justify-center gap-1 text-xs text-accent hover:underline">The full {shown} season: seen and still to see <ChevronRight className="w-3 h-3" /></Link>
                 </div>
               )}
             </div>
