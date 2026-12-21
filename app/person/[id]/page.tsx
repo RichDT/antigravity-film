@@ -523,7 +523,7 @@ export default async function PersonPage(props: Props) {
 
                 {/* at a glance */}
                 <dl className="mt-5 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:justify-start">
-                  <StatCard label="Rich Picks wins" value={totalWins} sub={`of ${totalNoms} ${totalNoms === 1 ? "nomination" : "nominations"}`} />
+                  <StatCard label="Rich Picks wins" value={totalWins} sub={totalNoms ? `of ${totalNoms} ${totalNoms === 1 ? "nomination" : "nominations"}` : "not yet nominated"} />
                   <StatCard label="Other awards won" value={externalWins} sub="across all bodies" />
                   {span && <StatCard label="Honored" value={span[0] === span[1] ? String(span[0]) : `${span[0]}–${String(span[1]).slice(2)}`} sub={`${nominations.length} ${nominations.length === 1 ? "nomination" : "nominations"} in all`} />}
                 </dl>
