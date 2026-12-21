@@ -1,4 +1,5 @@
 'use client'
+import { gradeStock } from '@/lib/grade-tints'
 
 import { useRef, useState, useEffect } from 'react'
 import Link from 'next/link'
@@ -153,7 +154,7 @@ function DownloadCard({ film, format = 'story' }: { film: FilmShareData; format?
           <span style={{ position: 'absolute', top: -38, right: -78, width: 72, height: 72, borderRadius: '50%', background: INK }} />
         </div>
 
-        <div style={{ height: F.stub, padding: '0 72px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ height: F.stub, padding: '0 72px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: gradeStock(film.grade), borderRadius: '0 0 22px 22px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 28 }}>
             <small style={{ fontFamily: MONO, fontWeight: 500, fontSize: 20, letterSpacing: '.3em', writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>GRADE</small>
             <CardGrade grade={film.grade} maxWidth={430} maxSize={F.stub - 60} />

@@ -628,6 +628,7 @@ export default async function FilmPage(props: Props) {
 
         {/* The film as a ticket: the same card the review is shared as */}
         <Ticket
+          grade={grade}
           className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-700"
           stub={
             <>

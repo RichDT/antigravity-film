@@ -17,6 +17,7 @@ import { FestivalBadge, groupBySource, ReleaseLine } from "@/components/Anticipa
 import type { AnticipationFilm } from "@/lib/awards";
 import type { YearSummary, PeerWin, PreTop, RpNominee } from "@/lib/home-data";
 import { rankYear, gv, type TopItem, type TicketInfo } from "@/lib/home-rank";
+import { gradeSquareBackground } from "@/lib/grade-tints";
 import { HeroCarousel, MiniTicket, type TicketFilm } from "@/components/home/HeroTicket";
 
 // ── shared helpers ───────────────────────────────────────────────────────
@@ -33,7 +34,7 @@ export function GradeHex({ grade, size = "sm" }: { grade: string; size?: "sm" | 
   const box = size === "lg" ? "w-12 h-12" : "w-9 h-9";
   const parts = gradeParts(grade);
   return (
-    <div className={`${box} stock relative shrink-0 rounded-[5px] font-display font-black text-ink`}>
+    <div style={{ background: gradeSquareBackground(grade) }} className={`${box} stock relative shrink-0 rounded-[5px] font-display font-black text-ink`}>
       {parts.length < 2 ? (
         <span className={`absolute inset-0 flex items-center justify-center leading-none ${size === "lg" ? "text-[1.6rem]" : "text-[1.15rem]"}`}>{parts[0] ? displayGrade(parts[0]) : "–"}</span>
       ) : (

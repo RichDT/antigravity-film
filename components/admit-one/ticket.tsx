@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { cn } from '@/lib/utils'
+import { gradeStock } from '@/lib/grade-tints'
 
 // ── Admit One parts ──────────────────────────────────────────────────────────
 // Rose ticket stock on oxblood, from the original share card. A `stock` surface
@@ -38,11 +39,14 @@ export function Perforation({ className }: { className?: string }) {
 }
 
 /** The full ticket: main body and a tear-off stub (right on wide screens, below on phones). */
-export function Ticket({ children, stub, className }: { children: React.ReactNode; stub: React.ReactNode; className?: string }) {
+export function Ticket({ children, stub, className, grade }: { children: React.ReactNode; stub: React.ReactNode; className?: string; grade?: string | null }) {
+  const tint = gradeStock(grade)
   return (
     <article className={cn('stock flex flex-col rounded-[22px] md:flex-row', className)}>
       <div className="flex min-w-0 flex-1 flex-col gap-6 p-6 md:p-10">{children}</div>
-      <div className="relative flex flex-col justify-between gap-6 border-t-2 border-dashed border-perforation p-6 md:w-80 md:border-t-0 md:border-l-2 md:p-10">
+      {/* the stub prints on the grade's colour of stock, when grade colours are on (lib/grade-tints.ts) */}
+      <div style={tint ? { backgroundColor: tint } : undefined}
+        className="relative flex flex-col justify-between gap-6 rounded-b-[22px] border-t-2 border-dashed border-perforation p-6 md:w-80 md:rounded-bl-none md:rounded-r-[22px] md:border-t-0 md:border-l-2 md:p-10">
         {/* notches: left/right on phones (perforation across), top/bottom on wide screens (perforation down) */}
         <span aria-hidden className="pointer-events-none absolute -left-3.5 -top-3.5 size-7 rounded-full bg-background md:-top-3.5 md:-left-3.5" />
         <span aria-hidden className="pointer-events-none absolute -right-3.5 -top-3.5 size-7 rounded-full bg-background md:right-auto md:top-auto md:-bottom-3.5 md:-left-3.5" />

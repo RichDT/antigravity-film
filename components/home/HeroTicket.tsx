@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { Ticket, TicketLabel, TicketRows, GradeMark, GradeLine, Notches, pillClass } from "@/components/admit-one/ticket";
 import type { TicketInfo } from "@/lib/home-rank";
+import { gradeStock } from "@/lib/grade-tints";
 
 export type TicketFilm = { filmId: number; title: string; year: number; grade: string; rank?: number; stats?: { label: string; text: string } | null } & TicketInfo;
 
@@ -26,6 +27,7 @@ function HeroTicket({ f, live }: { f: TicketFilm; live: boolean }) {
   if (f.stats) rows.push({ label: f.stats.label, value: f.stats.text });
   return (
     <Ticket
+      grade={f.grade}
       className="h-full"
       stub={
         <>
@@ -150,7 +152,7 @@ export function MiniTicket({ f, label = "Admit one" }: { f: TicketFilm; label?: 
         {f.quote && <p className="line-clamp-3 text-[11px] leading-relaxed">“{f.quote}”</p>}
       </div>
       <div aria-hidden className="relative h-0 border-t-2 border-dashed border-perforation"><Notches size="sm" /></div>
-      <div className="flex items-center justify-between gap-3 px-5 py-4">
+      <div style={gradeStock(f.grade) ? { backgroundColor: gradeStock(f.grade) } : undefined} className="flex items-center justify-between gap-3 rounded-b-[14px] px-5 py-4">
         <div className="flex items-center gap-2.5">
           <TicketLabel as="span" className="text-[9px] [writing-mode:vertical-rl] rotate-180">Grade</TicketLabel>
           <GradeLine grade={f.grade} className="text-6xl" />
