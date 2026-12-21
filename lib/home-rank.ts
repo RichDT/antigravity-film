@@ -22,4 +22,4 @@ export function rankYear(year: number, { rawFilmsData, dbStats, filmIdMap, dbFil
 }
 
 /** Credits and a short quote from the review, for drawing a film as a ticket. */
-export type TicketInfo = { directors: string[]; writers: string[]; quote: string | null };
+export type TicketInfo = { directors: string[]; writers: string[]; quote: string | null; consideredIn?: string[] };

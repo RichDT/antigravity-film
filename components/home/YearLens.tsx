@@ -21,6 +21,14 @@ import { HeroCarousel, MiniTicket, type TicketFilm } from "@/components/home/Her
 
 // ── shared helpers ───────────────────────────────────────────────────────
 
+/** "11, including Live-Action Feature, Directing & Editing": the count, then the most prominent categories. */
+function considerationLine(n: number, cats?: string[]) {
+  if (!cats?.length) return String(n);
+  const top = cats.slice(0, 3);
+  const list = top.length === 1 ? top[0] : `${top.slice(0, -1).join(", ")} & ${top[top.length - 1]}`;
+  return n <= top.length ? (n === 1 ? list : `${n}: ${list}`) : `${n}, including ${list}`;
+}
+
 export function GradeHex({ grade, size = "sm" }: { grade: string; size?: "sm" | "lg" }) {
   const box = size === "lg" ? "w-12 h-12" : "w-9 h-9";
   const parts = gradeParts(grade);
@@ -30,7 +38,7 @@ export function GradeHex({ grade, size = "sm" }: { grade: string; size?: "sm" | 
         <span className={`absolute inset-0 flex items-center justify-center leading-none ${size === "lg" ? "text-[1.6rem]" : "text-[1.15rem]"}`}>{parts[0] ? displayGrade(parts[0]) : "–"}</span>
       ) : (
         <span role="img" aria-label={`Grade: ${parts.join(" / ")}`} className="absolute inset-[2px]">
-          <SplitGrade parts={parts} margin={6} stroke={1.25} />
+          <SplitGrade parts={parts} margin={6} stroke={2.25} />
         </span>
       )}
     </div>
@@ -223,7 +231,7 @@ export default function YearLens(p: Props) {
       // nominations and wins are the ballot; considerations are their own record, never called nominations
       const stats = it.wins ? { label: "Ballot", text: `${it.wins} ${it.wins === 1 ? "win" : "wins"} · ${it.noms} ${it.noms === 1 ? "nomination" : "nominations"}` }
         : it.noms ? { label: "Ballot", text: `${it.noms} ${it.noms === 1 ? "nomination" : "nominations"}` }
-        : n ? { label: "Consid.", text: `${n} ${n === 1 ? "consideration" : "considerations"}` } : null;
+        : n ? { label: "Consid.", text: considerationLine(n, p.tickets[it.filmId!]?.consideredIn) } : null;
       return asTicket(it.filmId!, it.film, y, it.grade, { rank: it.rank, stats });
     });
   }, [topTen, anticipationYear, considerationCounts, p.tickets]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -271,6 +279,12 @@ export default function YearLens(p: Props) {
     return y.wins ? y.topWins / y.wins : 0;
   };
   const maxV = Math.max(1, ...asc.map(metricVal));
+  // desktop histogram: bar area height, and how far above it the label's pointer reaches to meet the label
+  const DESK_H = 96, POINTER_REACH = 4;
+  const deskBarH = (x: YearSummary) => {
+    const v = metricVal(x), max = tall ? 88 : 52;
+    return x.yr < RP_START ? 12 : Math.max(6, Math.round(max * (metric === "graded" ? Math.sqrt(v / maxV) : v / maxV)));
+  };
   const pos = (yr: number) => ((yr - asc[0].yr + 0.5) / asc.length) * 100;
   const tall = true;
   const labelParts = (x: YearSummary): { title: string; note?: string } => {
@@ -326,13 +340,15 @@ export default function YearLens(p: Props) {
               </div>
             );
           })()}
-          <div className={`relative flex items-end gap-[2px] ${tall ? "h-24" : "h-14"}`} onMouseLeave={() => setHover(null)}>
-            <span className="absolute bottom-0 top-0 border-l border-dashed border-primary/50 pointer-events-none" style={{ left: `${((RP_START - asc[0].yr) / asc.length) * 100}%` }} />
+          <div className="relative flex items-end gap-[2px]" style={{ height: DESK_H }} onMouseLeave={() => setHover(null)}>
+            {/* 2005, when Rich Picks begins: kept short of the top so it never meets the label */}
+            <span className="absolute bottom-0 top-6 border-l border-dashed border-primary/40 pointer-events-none" style={{ left: `${((RP_START - asc[0].yr) / asc.length) * 100}%` }} />
+            {/* the label's pointer: a solid line from the label down to the top of the bar it describes */}
+            <span aria-hidden className={`absolute w-px -translate-x-1/2 pointer-events-none z-10 ${hover !== null && hover !== selected ? "bg-foreground/60" : "bg-accent"}`}
+              style={{ left: `${pos(shown)}%`, top: -POINTER_REACH, height: Math.max(0, DESK_H - deskBarH(byYear.get(shown)!)) + POINTER_REACH }} />
             {asc.map(x => {
               const xs = stageOf(x), sel = x.yr === selected, hov = x.yr === hover;
-              const v = metricVal(x);
-              const max = tall ? 88 : 52;
-              const h = x.yr < RP_START ? 12 : Math.max(6, Math.round(max * (metric === "graded" ? Math.sqrt(v / maxV) : v / maxV)));
+              const h = deskBarH(x);
               const tone = sel ? "bg-accent" : hov ? "bg-accent/60" : isOpen(xs) ? "bg-sky-400/70" : x.yr < RP_START ? "bg-border/70" : "bg-primary/45";
               return (
                 <button key={x.yr} onMouseEnter={() => setHover(x.yr)} onFocus={() => setHover(x.yr)} onClick={() => { setSelected(x.yr); setHover(null); }}

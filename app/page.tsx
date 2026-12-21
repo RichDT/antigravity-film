@@ -14,6 +14,6 @@ export default async function Page() {
   const prevLeader = rankYear(year - 1, data, 1)[0];
   if (prevLeader?.filmId) ids.add(prevLeader.filmId);
   for (const s of data.summaries) if (s.rp_bp_id) ids.add(s.rp_bp_id);
-  const tickets = await loadTickets([...ids]);
+  const tickets = await loadTickets([...ids], year);
   return <YearLens {...data} tickets={tickets} />;
 }

@@ -97,19 +97,36 @@ export async function loadSeason(year: number): Promise<SeasonFilm[]> {
 }
 
 /** Credits and a quote for each film to be drawn as a ticket (the homepage hero and Rich's Best Picture). */
-export async function loadTickets(ids: number[]): Promise<Record<number, TicketInfo>> {
+// Rich Picks categories in the usual order of prominence, for naming a film's leading considerations
+const CATEGORY_PROMINENCE = [
+  'Live-Action Feature', 'Animated Feature', 'International Feature', 'Documentary', 'Directing',
+  'Actor in a Leading Role', 'Actress in a Leading Role', 'Actor in a Supporting Role', 'Actress in a Supporting Role',
+  'Screenplay (Original)', 'Screenplay (Adapted)', 'Cinematography', 'Editing', 'Original Score', 'Original Song',
+  'Art Direction', 'Costuming', 'Make-Up & Hairstyling', 'Sound Mixing', 'Sound Editing', 'Effects',
+];
+
+/** Credits and a quote for each film to be drawn as a ticket (the homepage hero and Rich's Best Picture);
+ *  with `considerationYear`, also the categories Rich is considering each film in that year, most prominent first. */
+export async function loadTickets(ids: number[], considerationYear?: number): Promise<Record<number, TicketInfo>> {
   const out: Record<number, TicketInfo> = {};
   if (!ids.length) return out;
   for (const id of ids) out[id] = { directors: [], writers: [], quote: null };
-  const [crew, reviews] = await Promise.all([
+  const [crew, reviews, considered] = await Promise.all([
     query(`SELECT fc.film_id, fc.crew_role, p.name FROM film_crew fc JOIN people p USING (person_id)
            WHERE fc.film_id = ANY($1::int[]) AND fc.crew_role IN ('Director', 'Writer') ORDER BY fc.film_id, fc.crew_role, p.person_id`, [ids]),
     query(`SELECT film_id, left(review_text, 400) AS t FROM reviews WHERE film_id = ANY($1::int[])`, [ids]),
+    considerationYear
+      ? query(`SELECT DISTINCT c.film_id, cat.name FROM considerations c JOIN categories cat USING (category_id)
+               WHERE c.film_id = ANY($1::int[]) AND c.year = $2`, [ids, considerationYear])
+      : Promise.resolve({ rows: [] as any[] }),
   ]);
   for (const r of crew.rows) (r.crew_role === 'Director' ? out[r.film_id].directors : out[r.film_id].writers).push(r.name);
   for (const r of reviews.rows) {
     const text = String(r.t || '').replace(/\*([^*]+)\*/g, '$1').replace(/\s+/g, ' ').trim();
     if (text) out[r.film_id].quote = text.length > 220 ? text.slice(0, 220).replace(/\s\S*$/, '') + '…' : text;
   }
+  const rank = (n: string) => { const i = CATEGORY_PROMINENCE.indexOf(n); return i < 0 ? 99 : i; };
+  for (const r of considered.rows) (out[r.film_id].consideredIn ??= []).push(r.name);
+  for (const t of Object.values(out)) t.consideredIn?.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   return out;
 }
