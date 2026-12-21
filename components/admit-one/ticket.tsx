@@ -1,0 +1,168 @@
+import Link from 'next/link'
+import Image from 'next/image'
+import { cn } from '@/lib/utils'
+
+// ── Admit One parts ──────────────────────────────────────────────────────────
+// Rose ticket stock on oxblood, from the original share card. A `stock` surface
+// re-points the shared colour tokens (see globals.css), so anything placed on a
+// ticket — names, badges, guild lists — prints in oxblood ink without changes.
+
+/** Punched half-circles where a ticket's perforation meets its edge. */
+export function Notches({ size = 'lg', axis = 'x' }: { size?: 'sm' | 'lg'; axis?: 'x' | 'y' }) {
+  const d = size === 'lg' ? 'size-7' : 'size-4'
+  // axis x: the perforation runs across the ticket (notches on its left and right ends)
+  // axis y: it runs down the ticket (notches on its top and bottom ends)
+  const pos =
+    axis === 'x'
+      ? size === 'lg'
+        ? ['-left-3.5 -top-3.5', '-right-3.5 -top-3.5']
+        : ['-left-2 -top-2', '-right-2 -top-2']
+      : size === 'lg'
+        ? ['-top-3.5 -left-3.5', '-bottom-3.5 -left-3.5']
+        : ['-top-2 -left-2', '-bottom-2 -left-2']
+  return (
+    <>
+      <span aria-hidden className={cn('pointer-events-none absolute rounded-full bg-background', d, pos[0])} />
+      <span aria-hidden className={cn('pointer-events-none absolute rounded-full bg-background', d, pos[1])} />
+    </>
+  )
+}
+
+/** A dashed perforation across a ticket, with notches at both edges. */
+export function Perforation({ className }: { className?: string }) {
+  return (
+    <div aria-hidden className={cn('relative h-0 border-t-2 border-dashed border-perforation', className)}>
+      <Notches axis="x" />
+    </div>
+  )
+}
+
+/** The full ticket: main body and a tear-off stub (right on wide screens, below on phones). */
+export function Ticket({ children, stub, className }: { children: React.ReactNode; stub: React.ReactNode; className?: string }) {
+  return (
+    <article className={cn('stock flex flex-col rounded-[22px] md:flex-row', className)}>
+      <div className="flex min-w-0 flex-1 flex-col gap-6 p-6 md:p-10">{children}</div>
+      <div className="relative flex flex-col justify-between gap-6 border-t-2 border-dashed border-perforation p-6 md:w-80 md:border-t-0 md:border-l-2 md:p-10">
+        {/* notches: left/right on phones (perforation across), top/bottom on wide screens (perforation down) */}
+        <span aria-hidden className="pointer-events-none absolute -left-3.5 -top-3.5 size-7 rounded-full bg-background md:-top-3.5 md:-left-3.5" />
+        <span aria-hidden className="pointer-events-none absolute -right-3.5 -top-3.5 size-7 rounded-full bg-background md:right-auto md:top-auto md:-bottom-3.5 md:-left-3.5" />
+        {stub}
+      </div>
+    </article>
+  )
+}
+
+export function TicketLabel({ children, className, as: As = 'p' }: { children: React.ReactNode; className?: string; as?: 'p' | 'span' | 'dt' }) {
+  return <As className={cn('text-xs uppercase tracking-ticket text-ink-muted', className)}>{children}</As>
+}
+
+/** Dotted rows of ticket details: Dir. / Wri. / Rank … */
+export function TicketRows({ rows, className }: { rows: { label: string; value: React.ReactNode }[]; className?: string }) {
+  if (!rows.length) return null
+  return (
+    <dl className={cn('flex flex-col text-sm', className)}>
+      {rows.map((r) => (
+        <div key={r.label} className="flex items-baseline gap-4 border-b-2 border-dotted border-perforation py-2">
+          <dt className="w-20 shrink-0 text-xs uppercase tracking-[0.18em] text-ink-muted">{r.label}</dt>
+          <dd className="min-w-0 flex-1">{r.value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+// ── Grades ───────────────────────────────────────────────────────────────────
+
+export function gradeParts(grade: string | null | undefined): string[] {
+  if (!grade) return []
+  return grade.split(/\/+/).map((g) => g.trim()).filter(Boolean)
+}
+
+/** "A-" → "A–": the card sets minus signs as en dashes. */
+export function displayGrade(g: string) {
+  return g.replace(/-/g, '–')
+}
+
+/**
+ * The grade as the card prints it. A split grade (e.g. A//A-) is never shrunk onto
+ * one line: a diagonal halves the grade's square, the first grade sits above it
+ * at top left and the second below it at bottom right.
+ * `className` sizes it: give a font size for a single grade, and a width for a split
+ * one (the split fills a square of that width).
+ */
+export function GradeMark({ grade, className, splitClassName }: { grade: string | null | undefined; className?: string; splitClassName?: string }) {
+  const parts = gradeParts(grade)
+  if (parts.length < 2) {
+    return (
+      <p className={cn('font-display font-black leading-[0.85] whitespace-nowrap', className)}>
+        <span className="sr-only">Grade: </span>
+        {parts[0] ? displayGrade(parts[0]) : '—'}
+      </p>
+    )
+  }
+  return (
+    <div
+      role="img"
+      aria-label={`Grade: ${parts.join(' / ')}`}
+      className={cn('@container relative aspect-square font-display font-black', splitClassName)}
+    >
+      <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
+        <line x1="4" y1="96" x2="96" y2="4" stroke="currentColor" strokeOpacity="0.55" strokeWidth="2.5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <span aria-hidden className="absolute left-0 top-0 text-[56cqw] leading-[0.78]">{displayGrade(parts[0])}</span>
+      <span aria-hidden className="absolute bottom-0 right-0 text-[56cqw] leading-[0.78]">{displayGrade(parts[1])}</span>
+    </div>
+  )
+}
+
+// ── Headings, links, logo ────────────────────────────────────────────────────
+
+export function SectionHeading({ kicker, title, action, id }: { kicker?: string; title: string; action?: React.ReactNode; id?: string }) {
+  return (
+    <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+      <div className="flex min-w-0 flex-col gap-1">
+        {kicker ? <p className="text-xs uppercase tracking-ticket text-muted-foreground">{kicker}</p> : null}
+        <h2 id={id} className="font-display text-4xl font-black uppercase leading-none text-balance md:text-5xl">{title}</h2>
+      </div>
+      {action}
+    </div>
+  )
+}
+
+/** A heading followed by a dashed rule to the edge, for groups within a section. */
+export function RuleHeading({ children, className, as: As = 'h3' }: { children: React.ReactNode; className?: string; as?: 'h2' | 'h3' }) {
+  return (
+    <As className={cn('flex items-center gap-4 font-display text-3xl font-black uppercase leading-none', className)}>
+      {children}
+      <span aria-hidden className="h-px flex-1 border-t border-dashed border-foreground/35" />
+    </As>
+  )
+}
+
+const pillBase = 'inline-flex w-fit items-center gap-1.5 rounded-full border px-4 py-2 text-xs uppercase tracking-ticket transition-colors touch-target'
+
+/** Outlined pill; `onStock` for use on a ticket. */
+export function PillLink({ href, children, onStock, external }: { href: string; children: React.ReactNode; onStock?: boolean; external?: boolean }) {
+  const cls = cn(
+    pillBase,
+    onStock
+      ? 'border-ink text-ink hover:bg-ink hover:text-stock'
+      : 'border-foreground/60 text-foreground hover:bg-foreground hover:text-background',
+  )
+  if (external) return <a href={href} target="_blank" rel="noreferrer" className={cls}>{children}</a>
+  return <Link href={href} className={cls}>{children}</Link>
+}
+
+export function pillClass(onStock?: boolean) {
+  return cn(
+    pillBase,
+    onStock
+      ? 'border-ink text-ink hover:bg-ink hover:text-stock'
+      : 'border-foreground/60 text-foreground hover:bg-foreground hover:text-background',
+  )
+}
+
+/** The gold hexagon RP mark (the site's logo, as in the favicon). */
+export function HexMark({ className }: { className?: string }) {
+  return <Image src="/brand/hex-mark.svg" alt="" width={392} height={448} priority className={cn('h-9 w-auto', className)} />
+}

@@ -3,120 +3,87 @@
 
 @custom-variant dark (&:is(.dark *));
 
-:root {
-  /* Warm Muted Brown Theme - based on #654F4F */
-  --background: #4a3b3b;
-  --foreground: #f5f0eb;
-  --card: #3d3232;
-  --card-foreground: #f5f0eb;
-  --popover: #433636;
-  --popover-foreground: #f5f0eb;
-  
-  /* Oscar Gold as primary */
-  --primary: #d4af37;
-  --primary-foreground: #2a2222;
-  
-  /* Muted warm tones */
-  --secondary: #5c4a4a;
-  --secondary-foreground: #ebe5df;
-  --muted: #6b5858;
-  --muted-foreground: #b8a8a0;
-  
-  /* Accent - warm gold */
-  --accent: #c9a227;
-  --accent-foreground: #2a2222;
+/* ── Admit One ───────────────────────────────────────────────────────────────
+   Oxblood house lights and rose ticket stock, from the original share card.
+   Accents are the classic site's exact hues: Oscar gold, accent gold, rose gold,
+   and sky blue for considerations (Tailwind sky-300/400/500, used directly).
+   Ticket surfaces use the stock/ink pair; the older card/foreground pair stays
+   oxblood-on-oxblood so pages not yet restyled remain readable. */
+:root, .dark {
+  --ink: #3a1418;
+  --stock: #f2dccf;
+  --ink-muted: #8c5f58;
+  --perforation: rgb(58 20 24 / 0.35);
+  --perforation-strong: rgb(58 20 24 / 0.45);
 
-  /* Rose gold — used for slant-win badges */
+  --background: #3a1418;
+  --foreground: #f2dccf;
+  --card: #4b1f24;
+  --card-foreground: #f2dccf;
+  --popover: #4b1f24;
+  --popover-foreground: #f2dccf;
+
+  /* Oscar gold as primary, accent gold as accent (classic hues) */
+  --primary: #d4af37;
+  --primary-foreground: #3a1418;
+  --secondary: #4b1f24;
+  --secondary-foreground: #f2dccf;
+  --muted: #5a272c;
+  --muted-foreground: #c9a397;
+  --accent: #c9a227;
+  --accent-foreground: #3a1418;
+
+  /* Rose gold: wins in another category */
   --rose-gold: #c47a6a;
   --rose-gold-foreground: #2a1e1e;
 
-  --destructive: #a33;
-  --destructive-foreground: #f5f0eb;
+  --destructive: #b4332e;
+  --destructive-foreground: #f2dccf;
 
-  --border: #7a6262;
-  --input: #544444;
-  --ring: #d4af37;
-  
-  /* Hexagon colors */
+  --border: rgb(242 220 207 / 0.22);
+  --input: rgb(242 220 207 / 0.3);
+  --ring: #f2dccf;
+
   --hex-desaturated: #6b5858;
   --hex-saturated: #d4af37;
   --hex-glow: #e8c84a;
-  
-  /* Letter grade colors (F- to A+) */
+
   --grade-f: #dc2626;
   --grade-d: #ea580c;
   --grade-c: #d97706;
   --grade-b: #0284c7;
   --grade-a: #059669;
-  
+
   --chart-1: #d4af37;
   --chart-2: #b8962e;
   --chart-3: #9c7d25;
   --chart-4: #80641c;
   --chart-5: #654b13;
-  
+
   --radius: 0.5rem;
-  
-  --sidebar: #433636;
-  --sidebar-foreground: #f5f0eb;
-  --sidebar-primary: #d4af37;
-  --sidebar-primary-foreground: #2a2222;
-  --sidebar-accent: #544444;
-  --sidebar-accent-foreground: #f5f0eb;
-  --sidebar-border: #7a6262;
-  --sidebar-ring: #d4af37;
-}
 
-.dark {
-  --background: #4a3b3b;
-  --foreground: #f5f0eb;
-  --card: #3d3232;
-  --card-foreground: #f5f0eb;
-  --popover: #433636;
-  --popover-foreground: #f5f0eb;
-  --primary: #d4af37;
-  --primary-foreground: #2a2222;
-  --secondary: #5c4a4a;
-  --secondary-foreground: #ebe5df;
-  --muted: #6b5858;
-  --muted-foreground: #b8a8a0;
-  --accent: #c9a227;
-  --accent-foreground: #2a2222;
-  --rose-gold: #c47a6a;
-  --rose-gold-foreground: #2a1e1e;
-  --destructive: #a33;
-  --destructive-foreground: #f5f0eb;
-  --border: #7a6262;
-  --input: #544444;
-  --ring: #d4af37;
-  --hex-desaturated: #6b5858;
-  --hex-saturated: #d4af37;
-  --hex-glow: #e8c84a;
-  --grade-f: #dc2626;
-  --grade-d: #ea580c;
-  --grade-c: #d97706;
-  --grade-b: #0284c7;
-  --grade-a: #059669;
-  --chart-1: #d4af37;
-  --chart-2: #b8962e;
-  --chart-3: #9c7d25;
-  --chart-4: #80641c;
-  --chart-5: #654b13;
-  --sidebar: #433636;
-  --sidebar-foreground: #f5f0eb;
+  --sidebar: #4b1f24;
+  --sidebar-foreground: #f2dccf;
   --sidebar-primary: #d4af37;
-  --sidebar-primary-foreground: #2a2222;
-  --sidebar-accent: #544444;
-  --sidebar-accent-foreground: #f5f0eb;
-  --sidebar-border: #7a6262;
+  --sidebar-primary-foreground: #3a1418;
+  --sidebar-accent: #5a272c;
+  --sidebar-accent-foreground: #f2dccf;
+  --sidebar-border: rgb(242 220 207 / 0.22);
   --sidebar-ring: #d4af37;
 }
 
 @theme inline {
-  --font-sans: 'Inter', 'Inter Fallback', system-ui, sans-serif;
-  --font-serif: 'Playfair Display', 'Playfair Display Fallback', Georgia, serif;
-  --font-mono: 'Geist Mono', 'Geist Mono Fallback', monospace;
-  --font-reading: var(--font-newsreader), Georgia, serif;
+  --font-sans: var(--font-plex-mono), ui-monospace, monospace;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  /* Pages not yet restyled used a serif for headings; they get the display face */
+  --font-serif: var(--font-big-shoulders), Impact, sans-serif;
+  /* Reviews read in the design's monospace for now (Rich, 2026-12-20) */
+  --font-reading: var(--font-plex-mono), ui-monospace, monospace;
+  --color-ink: var(--ink);
+  --color-stock: var(--stock);
+  --color-ink-muted: var(--ink-muted);
+  --color-perforation: var(--perforation);
+  --color-rose-gold: var(--rose-gold);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -244,4 +211,36 @@ html {
   .text-\[9px\] { font-size: 11px; }
   .text-\[8px\] { font-size: 10px; }
   .text-\[6\.5px\] { font-size: 8px; }
+}
+
+/* ── Admit One utilities ───────────────────────────────────────────────────── */
+@utility tracking-ticket {
+  letter-spacing: 0.28em;
+}
+/* The card's display cut: Big Shoulders at its largest optical size */
+@utility font-display {
+  font-family: var(--font-big-shoulders), Impact, sans-serif;
+  font-variation-settings: "opsz" 72;
+}
+::selection {
+  background: var(--stock);
+  color: var(--ink);
+}
+
+/* Ticket stock: rose paper printed in oxblood ink. Re-points the shared tokens so
+   everything inside (names, links, award badges, guild lists) prints in ink.
+   Popovers render outside the ticket, so they keep the house colours. */
+.stock {
+  --foreground: var(--ink);
+  --card: var(--stock);
+  --card-foreground: var(--ink);
+  --muted-foreground: #7a4b45;
+  --secondary: rgb(58 20 24 / 0.07);
+  --secondary-foreground: var(--ink);
+  --muted: rgb(58 20 24 / 0.1);
+  --border: rgb(58 20 24 / 0.22);
+  --input: rgb(58 20 24 / 0.3);
+  --ring: var(--ink);
+  background-color: var(--stock);
+  color: var(--ink);
 }

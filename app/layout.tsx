@@ -1,26 +1,25 @@
 import type { Metadata, Viewport } from 'next'
-import { Playfair_Display, Inter, Newsreader } from 'next/font/google'
+import { Big_Shoulders, IBM_Plex_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
-import { SiteHeader } from '@/components/site-header'
+import { SiteHeader, SiteFooter } from '@/components/site-header'
 import { ServicePauseBanner } from '@/components/ServicePauseBanner'
 import './globals.css'
 
-const playfair = Playfair_Display({
-  subsets: ["latin"],
-  variable: '--font-playfair',
+// Admit One type, as on the original share card: Big Shoulders at its display
+// optical size for titles and grades, IBM Plex Mono for everything else.
+const bigShoulders = Big_Shoulders({
+  subsets: ["latin", "latin-ext"],
+  weight: 'variable',
+  axes: ['opsz'],
+  variable: '--font-big-shoulders',
   display: 'swap',
 });
 
-// Long-form reading serif (Rich's reviews)
-const newsreader = Newsreader({
-  subsets: ["latin"],
-  variable: '--font-newsreader',
-  display: 'swap',
-});
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: '--font-inter',
+const plexMono = IBM_Plex_Mono({
+  subsets: ["latin", "latin-ext"],
+  weight: ['400', '500', '600'],
+  style: ['normal', 'italic'],
+  variable: '--font-plex-mono',
   display: 'swap',
 });
 
@@ -48,7 +47,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#0a0a0b',
+  themeColor: '#3a1418',
 }
 
 export default function RootLayout({
@@ -58,13 +57,14 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className={`${playfair.variable} ${inter.variable} ${newsreader.variable} font-sans antialiased`}>
+      <body className={`${bigShoulders.variable} ${plexMono.variable} font-sans antialiased`}>
         <div className="relative flex min-h-screen flex-col">
           <SiteHeader />
           <ServicePauseBanner />
           <main className="flex-1">
             {children}
           </main>
+          <SiteFooter />
         </div>
         <Analytics />
       </body>

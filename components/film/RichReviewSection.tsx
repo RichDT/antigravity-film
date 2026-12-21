@@ -2,7 +2,7 @@
 
 import React, { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { PenLine, Pencil } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { useAuthStatus } from '@/lib/use-auth-status';
 import { pasteAsReviewMarkup } from '@/lib/paste-markup';
 
@@ -33,14 +33,16 @@ export function RichReviewSection({ filmId, rawText, children }: { filmId: numbe
   const busy = saving || refreshing;
 
   return (
-    <section id="review" className="mt-12 scroll-mt-24" aria-labelledby="review-heading">
-      <div className="flex items-center gap-3 mb-6">
-        <PenLine className="w-5 h-5 text-accent" />
-        <h2 id="review-heading" className="font-serif text-xl font-bold text-foreground">Rich&apos;s Review</h2>
-        <div className="h-px flex-1 bg-gradient-to-r from-border/60 to-transparent" />
+    <section id="review" className="scroll-mt-28" aria-labelledby="review-heading">
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-2 mb-8">
+        <div className="flex flex-col gap-1">
+          <p className="text-xs uppercase tracking-ticket text-muted-foreground">The review</p>
+          <h2 id="review-heading" className="font-display text-4xl md:text-5xl font-black uppercase leading-none">Rich&apos;s review</h2>
+        </div>
+        <span aria-hidden className="mb-2 h-px flex-1 border-t border-dashed border-foreground/35" />
         {isAdmin && !editing && (
           <button onClick={() => { setDraft(rawText); setEditing(true); }}
-            className="touch-target inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-accent border border-border hover:border-accent/50 rounded-md px-2.5 py-1 transition-colors">
+            className="touch-target inline-flex items-center gap-1.5 rounded-full border border-foreground/60 px-4 py-2 text-xs uppercase tracking-ticket text-foreground hover:bg-foreground hover:text-background transition-colors">
             <Pencil className="w-3.5 h-3.5" /> {rawText ? 'Edit review' : 'Add review'}
           </button>
         )}
@@ -73,7 +75,7 @@ export function RichReviewSection({ filmId, rawText, children }: { filmId: numbe
           </div>
         </div>
       ) : rawText ? (
-        <div className="rounded-lg border border-border bg-card px-5 py-6 md:px-8 md:py-7 max-w-3xl">
+        <div className="max-w-[68ch]">
           {children}
         </div>
       ) : (
