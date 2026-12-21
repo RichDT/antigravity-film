@@ -149,7 +149,7 @@ export function MetaLinks({ f, season }: { f: Pick<AnticipationFilm, "us_release
       <span>{when}</span>
       {preview && <a href={preview.ticket_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline"><Ticket className="w-3 h-3" />Preview {shortDate(preview.screening_date)}</a>}
       {streamingLive && (f.streaming_url
-        ? <a href={f.streaming_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sky-300 hover:underline"><Tv className="w-3 h-3" />Stream on {f.streaming_service}</a>
+        ? <a href={f.streaming_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sky-300 [.stock_&]:text-sky-700 hover:underline"><Tv className="w-3 h-3" />Stream on {f.streaming_service}</a>
         : <span className="inline-flex items-center gap-1"><Tv className="w-3 h-3" />Streaming on {f.streaming_service}</span>)}
       {upcomingLabel && (f.streaming_url
         ? <a href={f.streaming_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-foreground hover:underline"><Tv className="w-3 h-3" />{upcomingLabel}</a>

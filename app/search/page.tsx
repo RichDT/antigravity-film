@@ -11,13 +11,10 @@ export default function SearchPage() {
   return (
     <div className="min-h-screen bg-background">
 
-      <main className="container px-4 py-8">
-        {/* Header */}
-        <header className="mb-12 text-center">
-          <h1 className="font-serif text-4xl font-bold tracking-tight text-foreground md:text-5xl">
-            Search Archive
-          </h1>
-          <p className="mt-4 text-lg text-muted-foreground max-w-2xl mx-auto">
+      <main className="max-w-3xl mx-auto px-4 md:px-6 pt-10 pb-24">
+        <header className="mb-8">
+          <h1 className="font-display text-6xl md:text-7xl font-black uppercase leading-[0.85]">Search Archive</h1>
+          <p className="mt-3 text-sm text-muted-foreground">
             Find any film, director, actor, or crew member across the entire collection.
           </p>
         </header>

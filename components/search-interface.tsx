@@ -2,10 +2,11 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Image from "next/image";
+import Link from "next/link";
+import type React from "react";
 import { Search, Film as FilmIcon, User, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { HexIcon } from "@/components/admit-one/hex-icon";
 import type { Film, Person } from "@/lib/types";
 import { inServicePause } from "@/lib/service-pause";
 
@@ -72,61 +73,58 @@ export function SearchInterface() {
   const totalResults = results.films.length + results.people.length;
 
   return (
-    <div className="max-w-3xl mx-auto">
-      {/* Search Input */}
-      <div className="relative mb-8">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+    <div className="max-w-3xl">
+      {/* Search field: a ticket, the magnifier on its stub */}
+      <div className="stock relative flex items-stretch rounded-[14px] mb-8">
+        <span className="flex items-center justify-center w-14 shrink-0 border-r-2 border-dashed border-perforation">
+          <Search className="h-5 w-5 text-ink-muted" />
+        </span>
+        <span aria-hidden className="absolute left-14 -top-2 -translate-x-1/2 w-4 h-4 rounded-full bg-background" />
+        <span aria-hidden className="absolute left-14 -bottom-2 -translate-x-1/2 w-4 h-4 rounded-full bg-background" />
         <Input
           type="search"
-          placeholder="Search films, directors, actors..."
+          aria-label="Search the archive"
+          placeholder="Films, directors, actors…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="h-14 pl-12 pr-4 text-lg bg-card border-border focus:border-primary"
+          className="h-14 flex-1 pl-4 pr-12 text-lg bg-transparent dark:bg-transparent border-0 shadow-none rounded-none rounded-r-[14px] text-ink placeholder:text-ink-muted/70 focus-visible:ring-0 focus-visible:ring-offset-0"
         />
         {isLoading && (
-          <Loader2 className="absolute right-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground animate-spin" />
+          <Loader2 className="absolute right-4 top-1/2 -translate-y-1/2 h-5 w-5 text-ink-muted animate-spin" />
         )}
       </div>
 
       {/* Results */}
       {hasSearched && !isLoading && (
         <>
-          <p className="text-sm text-muted-foreground mb-6">
- {failed
+          <p className="text-[11px] uppercase tracking-ticket text-muted-foreground mb-6">
+            {failed
               ? (inServicePause() ? "Search is paused until about December 8." : "Search isn’t available right now. Please try again shortly.")
               : totalResults === 0
-              ? "No results found" 
+              ? "No results found"
               : `Found ${totalResults} result${totalResults === 1 ? "" : "s"}`}
           </p>
 
-          <div className="space-y-8">
-            {/* Films */}
+          <div className="space-y-10">
             {results.films.length > 0 && (
               <section>
-                <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-primary mb-4">
-                  <FilmIcon className="h-4 w-4" />
-                  Films ({results.films.length})
-                </h2>
-                <div className="grid gap-3">
-                  {results.films.map((film) => (
-                    <FilmResult key={film.id} film={film} />
+                <SectionHead icon={FilmIcon} label="Films" count={results.films.length} />
+                <ul className="stock rounded-[14px] overflow-hidden">
+                  {results.films.map((film, i) => (
+                    <FilmResult key={film.id} film={film} first={i === 0} />
                   ))}
-                </div>
+                </ul>
               </section>
             )}
 
-            {/* People */}
             {results.people.length > 0 && (
               <section>
-                <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-primary mb-4">
-                  <User className="h-4 w-4" />
-                  People ({results.people.length})
-                </h2>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {results.people.map((person) => (
-                    <PersonResult key={person.id} person={person} />
+                <SectionHead icon={User} label="People" count={results.people.length} />
+                <ul className="stock rounded-[14px] overflow-hidden grid sm:grid-cols-2">
+                  {results.people.map((person, i) => (
+                    <PersonResult key={person.id} person={person} index={i} />
                   ))}
-                </div>
+                </ul>
               </section>
             )}
           </div>
@@ -135,99 +133,58 @@ export function SearchInterface() {
 
       {/* Initial state */}
       {!hasSearched && (
-        <div className="text-center py-12">
-          <Search className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
-          <p className="text-muted-foreground">
-            Start typing to search the archive
-          </p>
+        <div className="flex flex-col items-center text-center py-12 gap-4">
+          <HexIcon icon={Search} tone="page" size="lg" />
+          <p className="text-sm text-muted-foreground">Start typing to search the archive</p>
         </div>
       )}
     </div>
   );
 }
 
-function FilmResult({ film }: { film: Film }) {
-  const router = useRouter();
-  
+function SectionHead({ icon, label, count }: { icon: React.ElementType; label: string; count: number }) {
   return (
-    <button
-      onClick={() => router.push(`/film/${film.id}`)}
-      className={cn(
-        "group flex items-center gap-4 w-full rounded-lg border border-border bg-card p-4 text-left",
-        "transition-all duration-300 hover:border-primary/50 hover:bg-card/80"
-      )}
-    >
-      {/* Poster */}
-      <div className="relative h-20 w-14 shrink-0 overflow-hidden rounded-md bg-secondary">
-        {film.poster_url ? (
-          <Image
-            src={film.poster_url}
-            alt={film.title}
-            fill
-            className="object-cover transition-transform duration-300 group-hover:scale-105"
-            sizes="56px"
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center">
-            <FilmIcon className="h-5 w-5 text-muted-foreground" />
-          </div>
-        )}
-      </div>
-
-      {/* Info */}
-      <div className="flex-1 min-w-0">
-        <h3 className="font-serif font-semibold text-foreground transition-colors group-hover:text-primary">
-          {film.title}
-        </h3>
-        {film.aka && <p className="text-sm text-muted-foreground italic">{film.aka}</p>}
-        <p className="text-sm text-muted-foreground">
-          {film.year}
-          {film.director && ` • ${film.director}`}
-        </p>
-        {film.synopsis && (
-          <p className="mt-1 text-sm text-muted-foreground line-clamp-2">
-            {film.synopsis}
-          </p>
-        )}
-      </div>
-    </button>
+    <h2 className="flex items-center gap-2.5 mb-3">
+      <HexIcon icon={icon} tone="page" size="sm" />
+      <span className="font-display text-2xl font-black uppercase leading-none">{label}</span>
+      <span className="text-xs text-muted-foreground tabular-nums">{count}</span>
+      <span aria-hidden className="flex-1 border-t border-border" />
+    </h2>
   );
 }
 
-function PersonResult({ person }: { person: Person }) {
-  const router = useRouter();
-  
+function FilmResult({ film, first }: { film: Film; first: boolean }) {
   return (
-    <button
-      onClick={() => router.push(`/person/${person.id}`)}
-      className={cn(
-        "group flex items-center gap-3 w-full rounded-lg border border-border bg-card p-3 text-left",
-        "transition-all duration-300 hover:border-primary/50 hover:bg-card/80"
-      )}
-    >
-      {/* Photo */}
-      <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full bg-secondary">
-        {person.photo_url ? (
-          <Image
-            src={person.photo_url}
-            alt={person.name}
-            fill
-            className="object-cover"
-            sizes="48px"
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center">
-            <User className="h-5 w-5 text-muted-foreground" />
-          </div>
-        )}
-      </div>
+    <li className={first ? "" : "border-t-2 border-dotted border-perforation"}>
+      <Link href={`/film/${film.id}`} className="group flex items-baseline gap-4 px-5 py-3.5 hover:bg-secondary transition-colors">
+        <span className="font-display text-2xl font-black leading-none w-14 shrink-0 tabular-nums text-ink-muted">{film.year ?? "—"}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-xl font-black uppercase leading-tight group-hover:text-accent">{film.title}</span>
+          {film.aka && <span className="block text-xs italic text-muted-foreground">{film.aka}</span>}
+          {film.director && <span className="block text-xs text-muted-foreground mt-0.5">Dir. {film.director}</span>}
+          {film.synopsis && <span className="block mt-1 text-xs text-muted-foreground line-clamp-2">{film.synopsis}</span>}
+        </span>
+      </Link>
+    </li>
+  );
+}
 
-      {/* Info */}
-      <div className="flex-1 min-w-0">
-        <h3 className="font-medium text-foreground transition-colors group-hover:text-primary truncate">
-          {person.name}
-        </h3>
-      </div>
-    </button>
+function PersonResult({ person, index }: { person: Person; index: number }) {
+  const words = person.name.split(/\s+/).filter(Boolean);
+  const initials = (words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0]?.[0] ?? "")).toUpperCase();
+  // dotted rules between rows: above every row but the first in each column
+  const rule = index === 0 ? "" : index === 1 ? "max-sm:border-t-2" : "border-t-2";
+  return (
+    <li className={`${rule} border-dotted border-perforation ${index % 2 === 1 ? "sm:border-l-2" : ""}`}>
+      <Link href={`/person/${person.id}`} className="group flex items-center gap-3 px-4 py-3 hover:bg-secondary transition-colors">
+        <span aria-hidden className="w-9 h-10 clip-hexagon shrink-0 flex items-center justify-center" style={{ background: "var(--primary)" }}>
+          <span className="clip-hexagon flex items-center justify-center font-display font-black text-sm text-primary"
+            style={{ width: "calc(100% - 3px)", height: "calc(100% - 3px)", background: "color-mix(in srgb, var(--primary) 18%, var(--background))" }}>
+            {initials || <User className="w-4 h-4" />}
+          </span>
+        </span>
+        <span className="min-w-0 truncate text-sm font-medium group-hover:text-accent">{person.name}</span>
+      </Link>
+    </li>
   );
 }
