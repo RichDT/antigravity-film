@@ -31,7 +31,7 @@ import { OtherAwardsRow } from "@/components/award-icons";
 import { BackButton } from "@/components/back-button";
 import Link from "next/link";
 import { HexIcon } from "@/components/admit-one/hex-icon";
-import { YearTicket, type YearTicketFilm } from "@/components/year/YearHeaderExtras";
+import { PersonTickets, type PersonTicketItem } from "@/components/person/PersonTickets";
 import { slugify } from "@/lib/awards";
 
 // ISR: Re-generate this page at most once per hour on production.
@@ -89,6 +89,21 @@ function calcAge(birth: Date | string | null, death: Date | string | null = null
 function formatBirthPlace(bp: BirthPlace | null): string | null {
   if (!bp) return null;
   return [bp.city, bp.state, bp.country].filter(Boolean).join(', ') || null;
+}
+
+/** Education / Honors: a stub of short lines, beside the stat cards (full width on phones). */
+function ListStub({ label, icon: Icon, items }: { label: string; icon: React.ElementType; items: { main: React.ReactNode; sub?: string }[] }) {
+  return (
+    <div className="stock rounded-[10px] px-3 py-2 col-span-3 sm:col-span-1 sm:max-w-[17rem] text-left">
+      <dt className="text-[9px] text-muted-foreground uppercase tracking-ticket flex items-center gap-1"><Icon className="w-3 h-3" />{label}</dt>
+      {items.map((it, i) => (
+        <dd key={i} className={`mt-1 ${i > 0 ? "pt-1 border-t-2 border-dotted border-perforation" : ""}`}>
+          <span className="block text-xs leading-snug">{it.main}</span>
+          {it.sub && <span className="block text-[10px] text-muted-foreground">{it.sub}</span>}
+        </dd>
+      ))}
+    </div>
+  );
 }
 
 function StatCard({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
@@ -429,30 +444,26 @@ export default async function PersonPage(props: Props) {
     ? await query(`SELECT film_id, grade FROM reviews WHERE film_id = ANY($1::int[]) AND grade IS NOT NULL AND grade <> ''`, [[...new Set(rpAll.map(n => n.film_id))]])
     : { rows: [] as any[] };
   const gradeOf = new Map<number, string>(gradeRes.rows.map((r: any) => [r.film_id, r.grade]));
-  const graded = rpAll.filter(n => gradeOf.has(n.film_id));
-  const ticketNom = graded.find(n => n.win) ?? graded[0] ?? null;
-  let ticketFilm: YearTicketFilm | null = null;
-  if (ticketNom) {
-    const grade = gradeOf.get(ticketNom.film_id);
-    if (grade) {
-      ticketFilm = {
-        filmId: ticketNom.film_id,
-        title: ticketNom.film_title,
-        grade,
-        directors: [],
-        stats: null,
-        rows: [
-          { label: "Cat.", value: <Link href={`/categories/${slugify(ticketNom.category_name)}`} className="hover:underline">{ticketNom.category_name}</Link> },
-          ...(ticketNom.character_role ? [{ label: "Role", value: ticketNom.character_role as string }] : []),
-        ],
-      };
-    }
-  }
+  const TICKET_LIMIT = 3;
+  const rpWins = rpAll.filter(n => n.win);
+  const ticketPool = rpWins.length ? rpWins : rpAll;   // already most recent first
+  const tickets: PersonTicketItem[] = ticketPool.slice(0, TICKET_LIMIT).map(n => ({
+    key: `${n.category_name}-${n.film_id}-${n.year}`,
+    year: n.year,
+    win: !!n.win,
+    filmId: n.film_id,
+    film: n.film_title,
+    category: n.category_name,
+    categoryHref: `/categories/${slugify(n.category_name)}`,
+    role: n.character_role ?? null,
+    grade: gradeOf.get(n.film_id) ?? null,
+  }));
+  const moreTickets = Math.max(0, ticketPool.length - TICKET_LIMIT);
   const allYears = nominations.map(n => n.year as number);
   const span = allYears.length ? [Math.min(...allYears), Math.max(...allYears)] : null;
   const nameWords = personDisplayName(person).split(/\s+/).filter((w: string) => /^\p{L}/u.test(w));
   const initials = (nameWords.length > 1 ? nameWords[0][0] + nameWords[nameWords.length - 1][0] : (nameWords[0]?.[0] ?? "")).toUpperCase();
-  const hasSidebar = !!(person.education as Education[] | null)?.length || honors.length > 0;
+  const education = (person.education as Education[] | null) ?? [];
 
   // Compute total external wins
   let externalWins = 0;
@@ -473,7 +484,7 @@ export default async function PersonPage(props: Props) {
             label="Back"
           />
 
-          <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:gap-12">
+          <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:gap-12">
             <div className="min-w-0 lg:flex-1 flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-6">
               {/* portrait: a gold-ringed hexagon with initials */}
               <span aria-hidden className="w-24 h-28 md:w-28 md:h-32 clip-hexagon shrink-0 flex items-center justify-center" style={{ background: "var(--primary)" }}>
@@ -526,13 +537,22 @@ export default async function PersonPage(props: Props) {
                   <StatCard label="Rich Picks wins" value={totalWins} sub={totalNoms ? `of ${totalNoms} ${totalNoms === 1 ? "nomination" : "nominations"}` : "not yet nominated"} />
                   <StatCard label="Other awards won" value={externalWins} sub="across all bodies" />
                   {span && <StatCard label="Honored" value={span[0] === span[1] ? String(span[0]) : `${span[0]}–${String(span[1]).slice(2)}`} sub={`${nominations.length} ${nominations.length === 1 ? "nomination" : "nominations"} in all`} />}
+                  {education.length > 0 && (
+                    <ListStub label="Education" icon={GraduationCap}
+                      items={education.map(e => ({ main: e.institution, sub: e.degree ?? undefined }))} />
+                  )}
+                  {/* person-only awards with no film (Cecil B. DeMille, Rising Star, …) */}
+                  {honors.length > 0 && (
+                    <ListStub label="Honors" icon={Medal}
+                      items={honors.map(h => ({ main: <>{h.categoryName}{!h.win && <span className="text-muted-foreground"> (nominee)</span>}</>, sub: `${h.orgDisplayName} · ${h.year}` }))} />
+                  )}
                 </dl>
               </div>
             </div>
 
-            {ticketFilm && ticketNom && (
-              <div className="min-w-0 w-full lg:w-[28rem] xl:w-[30rem] shrink-0">
-                <YearTicket film={ticketFilm} label={ticketNom.win ? "Rich Picks win" : "Rich Picks nominee"} year={ticketNom.year} />
+            {tickets.length > 0 && (
+              <div className="min-w-0 w-full lg:w-[26rem] xl:w-[28rem] shrink-0">
+                <PersonTickets items={tickets} more={moreTickets} />
               </div>
             )}
           </div>
@@ -543,67 +563,16 @@ export default async function PersonPage(props: Props) {
       <main className="max-w-6xl mx-auto px-6 md:px-10 py-12">
         <div className="flex flex-col md:flex-row gap-8 lg:gap-12">
           
-          {/* Left: Awards History Grid */}
-          <div className="flex-1 min-w-0">
+          {/* Awards History */}
+          <div id="awards" className="flex-1 min-w-0 scroll-mt-28">
             <h2 className="font-display text-3xl font-black uppercase leading-none mb-6 flex items-center gap-3">
               <HexIcon icon={Trophy} tone="gold" size="sm" />
               Awards History
             </h2>
 
-            <PersonAwardsBrowser groupedNoms={groupedNoms} wide={!hasSidebar} />
+            <PersonAwardsBrowser groupedNoms={groupedNoms} wide />
           </div>
 
-          {/* Right: Statistics Sidebar */}
-          <div className={`w-full md:w-64 lg:w-72 shrink-0 ${hasSidebar ? "" : "hidden"}`}>
-            <div className="sticky top-24 space-y-6">
-
-              {/* Education */}
-              {(person.education as Education[] | null)?.length ? (
-                <div>
-                  <div className="stock rounded-[14px] overflow-hidden">
-                  <h2 className="px-4 pt-4 pb-3 border-b-2 border-dashed border-perforation font-display text-xl font-black uppercase leading-none flex items-center gap-2">
-                    <GraduationCap className="w-4 h-4 text-accent" />
-                    Education
-                  </h2>
-                  <div className="divide-y-2 divide-dotted divide-perforation">
-                    {(person.education as Education[]).map((e, i) => (
-                      <div key={i} className="px-4 py-2.5">
-                        <div className="text-sm text-foreground leading-snug">{e.institution}</div>
-                        {e.degree && (
-                          <div className="text-xs text-muted-foreground mt-0.5">{e.degree}</div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                  </div>
-                </div>
-              ) : null}
-
-              {/* Honors — person-only awards with no film (Cecil B. DeMille, Rising Star, …) */}
-              {honors.length > 0 && (
-                <div>
-                  <div className="stock rounded-[14px] overflow-hidden">
-                  <h2 className="px-4 pt-4 pb-3 border-b-2 border-dashed border-perforation font-display text-xl font-black uppercase leading-none flex items-center gap-2">
-                    <Medal className="w-4 h-4 text-accent" />
-                    Honors
-                  </h2>
-                  <div className="divide-y-2 divide-dotted divide-perforation">
-                    {honors.map(h => (
-                      <div key={h.nominationId} className="px-4 py-2.5">
-                        <div className="text-sm text-foreground leading-snug">
-                          {h.categoryName}
-                          {!h.win && <span className="text-muted-foreground"> (nominee)</span>}
-                        </div>
-                        <div className="text-xs text-muted-foreground mt-0.5">{h.orgDisplayName} · {h.year}</div>
-                      </div>
-                    ))}
-                  </div>
-                  </div>
-                </div>
-              )}
-
-            </div>
-          </div>
         </div>
       </main>
     </div>
