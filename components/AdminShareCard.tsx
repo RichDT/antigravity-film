@@ -16,8 +16,6 @@ interface FilmShareData {
   rank?: number
 }
 
-const HEX_PATH = 'polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)'
-
 // Split grades (e.g. "C-//D+") are shown whole: never rounded to one side.
 function gradeParts(grade: string): string[] {
   return grade.split('//').map(g => g.trim()).filter(Boolean)
@@ -25,18 +23,6 @@ function gradeParts(grade: string): string[] {
 
 function gradeDisplay(grade: string): string {
   return gradeParts(grade).join(' // ')
-}
-
-function gradeColors(grade: string): { bg: string; text: string; glow: string } {
-  const letter = (gradeParts(grade)[0] ?? '').charAt(0).toUpperCase()
-  switch (letter) {
-    case 'A': return { bg: '#059669', text: '#ffffff', glow: 'rgba(5,150,105,0.45)' }
-    case 'B': return { bg: '#0284c7', text: '#ffffff', glow: 'rgba(2,132,199,0.45)' }
-    case 'C': return { bg: '#d97706', text: '#ffffff', glow: 'rgba(217,119,6,0.45)' }
-    case 'D': return { bg: '#ea580c', text: '#ffffff', glow: 'rgba(234,88,12,0.45)' }
-    case 'F': return { bg: '#dc2626', text: '#ffffff', glow: 'rgba(220,38,38,0.45)' }
-    default:  return { bg: '#6b5858', text: '#b8a8a0', glow: 'none' }
-  }
 }
 
 // Joins the last two words with a non-breaking space so a single word can
@@ -56,168 +42,117 @@ function joinNames(names: string[]): string {
 
 // ─── Full-size download card (1080 × 1350 px, inline styles only) ─────────────
 // This is the single source of truth — used for both preview (scaled down) and download.
+// Admit One, as on the original share card: rose ticket stock on oxblood, the title in
+// Big Shoulders Display, Dir./Wri. on dotted rows, the quote, then the perforated stub
+// with the grade. A split grade sits on a diagonal, never shrunk onto one line.
+
+const INK = '#3a1418'
+const STOCK = '#f2dccf'
+const DISPLAY = "var(--font-big-shoulders), 'Big Shoulders Display', Impact, sans-serif"
+const MONO = "var(--font-plex-mono), 'IBM Plex Mono', monospace"
+const SITE = 'richpicks.app'
+
+function minus(g: string) { return g.replace(/-/g, '–') }
+
+/** Plain text for the quote: drops *italic* markers and trims to whole words. */
+function quoteExcerpt(text: string, max = 190): string {
+  const plain = text.replace(/\*([^*]+)\*/g, '$1').replace(/\s+/g, ' ').trim()
+  if (plain.length <= max) return plain
+  return plain.slice(0, max).replace(/\s\S*$/, '') + '…'
+}
+
+/** The card's title is 200px; long titles step down so they stay within a few lines. */
+function titleSize(title: string): number {
+  const longestWord = Math.max(...title.split(/\s+/).map(w => w.length))
+  const n = title.length
+  let size = n <= 10 ? 200 : n <= 18 ? 170 : n <= 28 ? 140 : n <= 40 ? 116 : 96
+  // a single long word must still fit the 796px line (Big Shoulders caps ≈ 0.5em wide)
+  size = Math.min(size, Math.floor(796 / (longestWord * 0.5)))
+  return size
+}
+
+function CardGrade({ grade }: { grade: string }) {
+  const parts = gradeParts(grade)
+  if (parts.length < 2) {
+    return <span style={{ fontFamily: DISPLAY, fontVariationSettings: '"opsz" 72', fontWeight: 900, fontSize: 250, lineHeight: 1 }}>{parts[0] ? minus(parts[0]) : '—'}</span>
+  }
+  // Diagonal split: first grade above the line at top left, second below it at bottom right
+  const box = 236
+  return (
+    <div style={{ position: 'relative', width: box, height: box, fontFamily: DISPLAY, fontVariationSettings: '"opsz" 72', fontWeight: 900 }}>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' }}>
+        <line x1="4" y1="96" x2="96" y2="4" stroke={INK} strokeOpacity="0.55" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+      <span style={{ position: 'absolute', left: 0, top: 0, fontSize: 132, lineHeight: 0.78 }}>{minus(parts[0])}</span>
+      <span style={{ position: 'absolute', right: 0, bottom: 0, fontSize: 132, lineHeight: 0.78 }}>{minus(parts[1])}</span>
+    </div>
+  )
+}
 
 function DownloadCard({ film }: { film: FilmShareData }) {
-  const colors = gradeColors(film.grade)
-  const displayGrade = gradeDisplay(film.grade)
-  const excerpt = film.reviewText.length > 180
-    ? film.reviewText.slice(0, 180).replace(/\s\S+$/, '') + '…'
-    : film.reviewText
-  const directorLine = joinNames(film.directors)
-  const writerLine = joinNames(film.writers)
-  const titleFontSize = film.title.length > 28 ? 68 : film.title.length > 18 ? 80 : 90
+  const excerpt = quoteExcerpt(film.reviewText)
+  const rows: [string, string][] = []
+  const dir = joinNames(film.directors), wri = joinNames(film.writers)
+  if (dir && dir === wri) rows.push(['Dir. & Wri.', dir])
+  else {
+    if (dir) rows.push(['Dir.', dir])
+    if (wri) rows.push(['Wri.', wri])
+  }
+  if (film.rank) rows.push(['Rank', `No. ${film.rank} of ${film.year}`])
 
   return (
-    <div
-      style={{
-        width: 1080, height: 1350,
-        background: '#4a3b3b',
-        display: 'flex', flexDirection: 'column',
-        position: 'relative', overflow: 'hidden',
-        fontFamily: "'Inter', system-ui, sans-serif",
-      }}
-    >
-      {/* Brand header */}
-      <div style={{
-        paddingTop: 64, paddingLeft: 64, paddingRight: 64,
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        position: 'relative', zIndex: 1,
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <div style={{
-            width: 64, height: 74,
-            clipPath: HEX_PATH,
-            background: '#d4af37',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            <span style={{ color: '#2a2222', fontWeight: 'bold', fontSize: 28 }}>R</span>
+    <div style={{
+      width: 1080, height: 1350, background: INK, padding: 70,
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      fontFamily: MONO, boxSizing: 'border-box',
+    }}>
+      <div style={{ position: 'relative', width: '100%', height: '100%', background: STOCK, color: INK, borderRadius: 22, display: 'flex', flexDirection: 'column' }}>
+        <div style={{ flex: 1, minHeight: 0, padding: '70px 72px 50px', display: 'flex', flexDirection: 'column', gap: 34 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 22, letterSpacing: '.3em', textTransform: 'uppercase', fontWeight: 500 }}>
+            <span>Admit One</span><span>{film.year}</span>
           </div>
-          <span style={{ color: '#f5f0eb', fontSize: 38, letterSpacing: '0.1em', fontWeight: 600 }}>RICH PICKS</span>
-        </div>
-        <span style={{ color: '#b8a8a0', fontSize: 38 }}>{film.year}</span>
-      </div>
-
-      {/* Main content */}
-      <div style={{
-        flex: 1,
-        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-        paddingLeft: 72, paddingRight: 72,
-        position: 'relative', zIndex: 1,
-      }}>
-        {/* Grade hex: outer gold ring, inner grade color */}
-        {film.grade && (
-          // Outer: 248×286  (286 = 248 × 2/√3, regular hex proportions)
-          // Inner: 192×222  (222 = 192 × 2/√3)
-          // Gap each side: left=(248-192)/2=28, top=(286-222)/2=32
-          <div style={{ position: 'relative', width: 248, height: 286, marginBottom: 52 }}>
-            {/* Outer gold ring hex */}
-            <div style={{
-              position: 'absolute', top: 0, left: 0,
-              width: '100%', height: '100%',
-              clipPath: HEX_PATH,
-              background: 'rgba(212,175,55,0.32)',
-            }} />
-            {/* Grade hex */}
-            <div style={{
-              position: 'absolute',
-              top: 32, left: 28,
-              width: 192, height: 222,
-              clipPath: HEX_PATH,
-              background: colors.bg,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: `0 0 70px ${colors.glow}`,
-            }}>
-              {gradeParts(film.grade).length > 1 ? (
-                // Split grade: stacked like the site's grade hexes, upper grade over lower grade
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', color: colors.text, fontWeight: 'bold', lineHeight: 1 }}>
-                  <span style={{ fontSize: 58 }}>{gradeParts(film.grade)[0]}</span>
-                  <div style={{ width: 104, height: 4, background: 'rgba(255,255,255,0.85)', margin: '12px 0' }} />
-                  <span style={{ fontSize: 58 }}>{gradeParts(film.grade)[1]}</span>
+          <h2 style={{
+            fontFamily: DISPLAY, fontVariationSettings: '"opsz" 72', fontWeight: 900, textTransform: 'uppercase',
+            fontSize: titleSize(film.title), lineHeight: 0.86, letterSpacing: '-.005em', margin: '6px 0 0',
+          }}>
+            {preventOrphan(film.title)}
+          </h2>
+          {rows.length > 0 && (
+            <dl style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 14, fontSize: 26 }}>
+              {rows.map(([k, v]) => (
+                <div key={k} style={{ display: 'flex', gap: 16, alignItems: 'baseline' }}>
+                  <dt style={{ textTransform: 'uppercase', letterSpacing: '.18em', fontSize: 20, opacity: 0.7, width: k.length > 5 ? 190 : 120, flex: 'none' }}>{k}</dt>
+                  <dd style={{ margin: 0, flex: 1, borderBottom: '2px dotted rgba(58,20,24,.35)', paddingBottom: 8 }}>{v}</dd>
                 </div>
-              ) : (
-                <span style={{ color: colors.text, fontSize: 88, fontWeight: 'bold', lineHeight: 1 }}>
-                  {displayGrade}
-                </span>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Film title */}
-        <h1 style={{
-          color: '#f5f0eb',
-          fontSize: titleFontSize,
-          fontWeight: 'bold',
-          textAlign: 'center',
-          marginBottom: 24,
-          lineHeight: 1.1,
-          letterSpacing: '-0.02em',
-          fontFamily: "'Playfair Display', Georgia, serif",
-        }}>
-          {preventOrphan(film.title)}
-        </h1>
-
-        {/* Credits */}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, marginBottom: 48 }}>
-          {directorLine && (
-            <p style={{ color: '#d4af37', fontSize: 30, letterSpacing: '0.03em', margin: 0 }}>
-              Directed by {directorLine}
-            </p>
+              ))}
+            </dl>
           )}
-          {writerLine && (
-            <p style={{ color: '#d4af37', fontSize: 30, letterSpacing: '0.03em', margin: 0 }}>
-              Written by {writerLine}
-            </p>
+          {excerpt && (
+            <p style={{ fontSize: 27, lineHeight: 1.5, margin: 'auto 0 0' }}>&ldquo;{excerpt}&rdquo;</p>
           )}
         </div>
 
-        {/* Decorative line */}
-        <div style={{
-          width: 160, height: 2,
-          background: 'linear-gradient(to right, transparent, #d4af37, transparent)',
-          marginBottom: 48,
-        }} />
+        {/* Perforation with punched notches */}
+        <div style={{ position: 'relative', height: 0, borderTop: '4px dashed rgba(58,20,24,.45)', margin: '0 40px' }}>
+          <span style={{ position: 'absolute', top: -38, left: -78, width: 72, height: 72, borderRadius: '50%', background: INK }} />
+          <span style={{ position: 'absolute', top: -38, right: -78, width: 72, height: 72, borderRadius: '50%', background: INK }} />
+        </div>
 
-        {/* Review excerpt */}
-        {excerpt && (
-          <p style={{
-            color: 'rgba(245,240,235,0.88)',
-            fontSize: 46,
-            textAlign: 'center',
-            lineHeight: 1.6,
-            maxWidth: 900,
-            margin: 0,
-          }}>
-            &ldquo;{excerpt}&rdquo;
-          </p>
-        )}
-      </div>
-
-      {/* Footer */}
-      <div style={{
-        paddingBottom: 64, paddingLeft: 64, paddingRight: 64,
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        position: 'relative', zIndex: 1,
-      }}>
-        {film.rank ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <div style={{
-              width: 48, height: 56,
-              clipPath: HEX_PATH,
-              background: 'rgba(212,175,55,0.15)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              <span style={{ color: '#d4af37', fontWeight: 'bold', fontSize: 18 }}>#{film.rank}</span>
-            </div>
-            <span style={{ color: '#b8a8a0', fontSize: 28 }}>Top 10 of {film.year}</span>
+        <div style={{ height: 300, padding: '0 72px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 28 }}>
+            <small style={{ fontFamily: MONO, fontWeight: 500, fontSize: 20, letterSpacing: '.3em', writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>GRADE</small>
+            <CardGrade grade={film.grade} />
           </div>
-        ) : <div />}
-        <span style={{ color: '#b8a8a0', fontSize: 30, letterSpacing: '0.08em' }}>richpicks.film</span>
+          <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 12, fontSize: 24 }}>
+            <span style={{ fontSize: 20, letterSpacing: '.25em', opacity: 0.7 }}>FULL REVIEW</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/hex-mark.svg" alt="" width={30} height={34} style={{ display: 'block' }} />
+              {SITE}
+            </span>
+          </div>
+        </div>
       </div>
-
-      {/* Corner accents */}
-      <div style={{ position: 'absolute', top: 0, right: 0, width: 128, height: 128, borderTop: '2px solid rgba(212,175,55,0.2)', borderRight: '2px solid rgba(212,175,55,0.2)', borderTopRightRadius: 24 }} />
-      <div style={{ position: 'absolute', bottom: 0, left: 0, width: 128, height: 128, borderBottom: '2px solid rgba(212,175,55,0.2)', borderLeft: '2px solid rgba(212,175,55,0.2)', borderBottomLeftRadius: 24 }} />
     </div>
   )
 }
@@ -228,7 +163,7 @@ function DownloadCard({ film }: { film: FilmShareData }) {
 // that are relative to the CSS chunk URL — so the fetch fails and the PNG falls
 // back to a system font. This function correctly resolves and embeds the font.
 
-async function buildPlayfairEmbedCSS(): Promise<string> {
+async function buildCardFontEmbedCSS(): Promise<string> {
   const parts: string[] = []
 
   for (const sheet of Array.from(document.styleSheets)) {
@@ -238,7 +173,7 @@ async function buildPlayfairEmbedCSS(): Promise<string> {
     for (const rule of Array.from(rules)) {
       if (!(rule instanceof CSSFontFaceRule)) continue
       const family = rule.style.fontFamily.replace(/['"]/g, '').trim()
-      if (!family.includes('Playfair') && !family.includes('Inter')) continue
+      if (!/Big.Shoulders|IBM.Plex.Mono/i.test(family)) continue
 
       const src = rule.style.getPropertyValue('src')
       const match = src.match(/url\(['"]?([^'")\s]+)['"]?\)/)
@@ -288,7 +223,7 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
     if (!downloadRef.current) return
     setDownloading(true)
     try {
-      const fontEmbedCSS = await buildPlayfairEmbedCSS()
+      const fontEmbedCSS = await buildCardFontEmbedCSS()
       const dataUrl = await toPng(downloadRef.current, { cacheBust: true, pixelRatio: 1, fontEmbedCSS })
       const a = document.createElement('a')
       a.download = `${film.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${film.year}.png`
@@ -307,7 +242,6 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
   }
 
   const displayGrade = gradeDisplay(film.grade)
-  const colors = gradeColors(film.grade)
 
   return (
     <div className="container max-w-3xl mx-auto px-4 py-12">
@@ -419,9 +353,7 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
               {film.grade && (
                 <div className="flex justify-between items-center">
                   <span className="text-muted-foreground">Grade</span>
-                  <span className="font-bold text-sm px-2.5 py-0.5 rounded" style={{ background: colors.bg, color: colors.text }}>
-                    {displayGrade}
-                  </span>
+                  <span className="font-medium text-sm">{displayGrade}</span>
                 </div>
               )}
               {film.directors.length > 0 && (
