@@ -125,13 +125,27 @@ function formatConsiderationCount(n: number): string {
   return n === 0 ? "No considerations yet" : `${n} ${n === 1 ? 'Consideration' : 'Considerations'}`;
 }
 
+/** A category icon in the classic double hexagon: a faint ring around a lighter face. */
+function HexIcon({ icon: Icon, tone = "ink", size = "md" }: { icon: React.ElementType; tone?: "ink" | "page" | "sky"; size?: "sm" | "md" }) {
+  const ring = tone === "sky" ? "rgb(3 105 161 / 0.35)" : tone === "page" ? "var(--border)" : "rgb(58 20 24 / 0.2)";
+  const face = tone === "sky" ? "#e4eef3" : tone === "page" ? "color-mix(in srgb, var(--foreground) 7%, var(--background))" : "color-mix(in srgb, var(--ink) 6%, var(--stock))";
+  const iconColor = tone === "sky" ? "text-sky-700" : tone === "page" ? "text-muted-foreground" : "text-ink-muted";
+  return (
+    <span aria-hidden className={`${size === "sm" ? "w-6 h-7" : "w-8 h-9"} clip-hexagon flex items-center justify-center shrink-0`} style={{ background: ring }}>
+      <span className="clip-hexagon flex items-center justify-center" style={{ width: "calc(100% - 3px)", height: "calc(100% - 3px)", background: face }}>
+        <Icon className={`${size === "sm" ? "w-3 h-3" : "w-4 h-4"} ${iconColor}`} />
+      </span>
+    </span>
+  );
+}
+
 function GroupHeader({ group, index }: { group: typeof CATEGORY_GROUPS[0]; index: number }) {
   const uniqueIcons = [...new Set(group.icons)];
   return (
     <div className="col-span-full mt-10 first:mt-0 mb-1 animate-in slide-in-from-left-4 fade-in duration-500" style={{ animationDelay: `${index * 100}ms` }}>
       <h2 className="flex items-center gap-3 font-display text-3xl md:text-4xl font-black uppercase leading-none">
-        <span aria-hidden className="flex items-center gap-1 text-muted-foreground">
-          {uniqueIcons.map((iconName, i) => { const Icon = getCategoryIcon(iconName); return <Icon key={i} className="w-4 h-4" />; })}
+        <span aria-hidden className="flex items-center gap-1">
+          {uniqueIcons.map((iconName, i) => <HexIcon key={i} icon={getCategoryIcon(iconName)} tone="page" size="sm" />)}
         </span>
         {group.label}
         <span aria-hidden className="h-px flex-1 border-t border-dashed border-foreground/35" />
@@ -231,23 +245,22 @@ function NomineeRow({ nominee, isWinner, isActing, category }: { nominee: Nomine
     const namesArray = nominee.contributors || [{ id: nominee.id, name: nominee.name, lastName: nominee.lastName, isInverted: nominee.isInverted }];
     highlightText = <LinkedNamesList people={namesArray} className="touch-target hover:text-accent hover:underline transition-colors" />;
 
+    // Split credits (Story by / Screenplay by) print as role lines, like Art Direction's
+    // Production design / Set decoration. Shown only when every writer has a recorded role and the roles differ.
     let writers: React.ReactNode = null;
-    if (category.name === "Screenplay (Original)" && nominee.contributors && nominee.contributors.length > 0) {
-      const originalRolesMap = new Map<string, { id?: number; name: string }[]>();
-      nominee.contributors.forEach(c => {
-        const r = c.role || "Story & screenplay";
-        if (!originalRolesMap.has(r)) originalRolesMap.set(r, []);
-        originalRolesMap.get(r)!.push({ id: c.id, name: c.name });
+    const writerList = nominee.contributors ?? [];
+    if (writerList.length > 1 && writerList.every(c => c.role)) {
+      const rolesMap = new Map<string, { id?: number; name: string }[]>();
+      writerList.forEach(c => {
+        if (!rolesMap.has(c.role!)) rolesMap.set(c.role!, []);
+        rolesMap.get(c.role!)!.push({ id: c.id, name: c.name });
       });
-
-      if (originalRolesMap.size > 1) {
-        writers = Array.from(originalRolesMap.entries()).map(([role, names]) => {
-          return (
-            <div key={role} className="text-[11px] text-muted-foreground leading-snug mt-0.5">
-              <span className="font-medium mr-1">{role}:</span> <LinkedNamesList people={names} className="touch-target hover:text-accent hover:underline transition-colors" />
-            </div>
-          );
-        });
+      if (rolesMap.size > 1) {
+        writers = Array.from(rolesMap.entries()).map(([role, names]) => (
+          <div key={role} className="text-[11px] text-muted-foreground leading-snug mt-0.5">
+            <span className="font-medium mr-1">{role}:</span> <LinkedNamesList people={names} className="touch-target hover:text-accent hover:underline transition-colors" />
+          </div>
+        ));
       }
     }
 
@@ -405,8 +418,12 @@ function NomineeRow({ nominee, isWinner, isActing, category }: { nominee: Nomine
 
   return (
     <div className={`px-3 py-3 flex flex-col md:flex-row gap-4 md:gap-6 rounded-[10px] transition-colors group ${isWinner ? 'border-l-4 border-primary rounded-l-[3px] pl-3' : 'hover:bg-secondary'}`}>
-      <div className="flex-1 min-w-0 flex flex-col justify-center">
-        {isWinner && <Trophy aria-label="Won" className="w-3.5 h-3.5 mb-1 text-[#8a6410]" />}
+      <div className="flex-1 min-w-0 flow-root">
+        {isWinner && (
+          <span role="img" aria-label="Won" title="Won" className="float-right ml-2 mb-1 w-7 h-8 clip-hexagon flex items-center justify-center bg-[#8a6410]">
+            <Trophy className="w-3.5 h-3.5 text-stock" strokeWidth={2.25} />
+          </span>
+        )}
         <div className={`font-display text-xl md:text-[1.4rem] uppercase leading-[0.95] mb-1 text-balance ${isWinner ? 'font-black' : 'font-extrabold'}`}>
           {typeof highlightText === 'string' && !isActing && nominee.film ? (
             <Link href={nominee.film_id ? `/film/${nominee.film_id}` : `/search?q=${encodeURIComponent(nominee.film)}`} className="touch-target hover:text-accent hover:underline transition-colors">{highlightText}</Link>
@@ -440,7 +457,7 @@ function CategoryCard({ category, index }: { category: Category; index: number }
   return (
     <div className="stock rounded-[14px] overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both" style={{ animationDelay: `${index * 50}ms` }}>
       <Link href={`/categories/${category.name.toLowerCase().replace(/[\s\W]+/g, "-").replace(/^-+|-+$/g, "")}`} className="px-4 pt-4 pb-3 border-b-2 border-dashed border-perforation flex items-center gap-2.5 hover:bg-secondary transition-colors">
-        <Icon className="w-4 h-4 shrink-0 text-ink-muted" />
+        <HexIcon icon={Icon} />
         <h3 className="font-display text-2xl font-black uppercase leading-none">{category.name}</h3>
       </Link>
 
@@ -538,10 +555,9 @@ function ConsiderationCard({
       className="stock rounded-[14px] overflow-hidden ring-2 ring-sky-400/70 animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both"
       style={{ animationDelay: `${index * 50}ms` }}
     >
-      <Link href={catSlug} className="px-4 pt-4 pb-3 border-b-2 border-dashed border-perforation flex flex-wrap items-center gap-x-2.5 gap-y-1 hover:bg-secondary transition-colors">
-        <Icon className="w-4 h-4 shrink-0 text-sky-700" />
+      <Link href={catSlug} className="px-4 pt-4 pb-3 border-b-2 border-dashed border-sky-700/40 flex items-center gap-2.5 bg-sky-300/35 hover:bg-sky-300/50 transition-colors">
+        <HexIcon icon={Icon} tone="sky" />
         <h3 className="font-display text-2xl font-black uppercase leading-none">{catName}</h3>
-        <span className="ml-auto text-[10px] uppercase tracking-ticket text-sky-700">Considering</span>
       </Link>
 
       <div className="p-2 space-y-0.5">

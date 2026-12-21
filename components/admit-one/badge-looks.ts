@@ -10,8 +10,9 @@
 export type BadgeVariant = "gilt" | "stamp" | "tab";
 export type BadgeState = "won" | "wonOther" | "nom" | "nomOther" | "short";
 
-/** The look in use across the site. Options are compared at /zz-badges while the redesign is local. */
-export const BADGE_VARIANT: BadgeVariant = "gilt";
+/** The look in use across the site: Rich chose the ticket tab (2026-12-21). Gilt and stamp stay here to revisit;
+ *  all three are also saved in Claude/OS/film-criticism/admit-one-design/badge-looks.html. */
+export const BADGE_VARIANT: BadgeVariant = "tab";
 
 export function badgeState(status: string | null | undefined): BadgeState | null {
   if (!status) return null;
@@ -29,6 +30,9 @@ const SIZE = "inline-flex items-center justify-center h-4 px-1.5 text-[9px] lead
 
 // a ticket tab: semicircle punches at both ends
 const TAB_MASK = "radial-gradient(circle at 0 50%, transparent 2.5px, #000 3px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 50%, transparent 2.5px, #000 3px) right / 51% 100% no-repeat";
+// the dashed tab: a hard-edged punch, with a fine arc drawn round each punch so the outline follows the notch
+const TAB_MASK_HARD = "radial-gradient(circle at 0 50%, transparent 3px, #000 3px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 50%, transparent 3px, #000 3px) right / 51% 100% no-repeat";
+const notchArc = (side: "0" | "100%", c: string) => `radial-gradient(circle at ${side} 50%, transparent 3px, ${c} 3px, ${c} 4px, transparent 4px)`;
 
 export function badgeLook(state: BadgeState, variant: BadgeVariant = BADGE_VARIANT): { className: string; style: React.CSSProperties } {
   if (variant === "stamp") {
@@ -51,7 +55,10 @@ export function badgeLook(state: BadgeState, variant: BadgeVariant = BADGE_VARIA
       case "wonOther": return { className: base, style: { ...tab, background: "var(--rose-gold)", color: "var(--ink)" } };
       case "nom": return { className: base, style: { ...tab, background: mixCurrent(16) } };
       case "nomOther": return { className: base, style: { ...tab, background: mixCurrent(7), color: mixCurrent(50) } };
-      case "short": return { className: `${base} rounded-[3px] border border-dashed`, style: { borderColor: mixCurrent(50), color: mixCurrent(70) } };
+      case "short": {
+        const c = mixCurrent(55);
+        return { className: `${base} border border-dashed`, style: { mask: TAB_MASK_HARD, WebkitMask: TAB_MASK_HARD, borderColor: c, color: mixCurrent(70), background: `${notchArc("0", c)} left / 51% 100% no-repeat, ${notchArc("100%", c)} right / 51% 100% no-repeat`, backgroundOrigin: "border-box", backgroundClip: "border-box" } };
+      }
     }
   }
   // Gilt (default): gold for a win, a fine ink rule for a nomination; quieter for another category
