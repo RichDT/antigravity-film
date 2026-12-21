@@ -62,35 +62,50 @@ function quoteExcerpt(text: string, max = 190): string {
 }
 
 /** The card's title is 200px; long titles step down so they stay within a few lines. */
-function titleSize(title: string): number {
+function titleSize(title: string, scale = 1): number {
   const longestWord = Math.max(...title.split(/\s+/).map(w => w.length))
   const n = title.length
-  let size = n <= 10 ? 200 : n <= 18 ? 170 : n <= 28 ? 140 : n <= 40 ? 116 : 96
+  let size = Math.round((n <= 10 ? 200 : n <= 18 ? 170 : n <= 28 ? 140 : n <= 40 ? 116 : 96) * scale)
   // a single long word must still fit the 796px line (Big Shoulders caps ≈ 0.5em wide)
   size = Math.min(size, Math.floor(796 / (longestWord * 0.5)))
   return size
 }
 
-function CardGrade({ grade }: { grade: string }) {
-  const parts = gradeParts(grade)
-  if (parts.length < 2) {
-    return <span style={{ fontFamily: DISPLAY, fontVariationSettings: '"opsz" 72', fontWeight: 900, fontSize: 250, lineHeight: 1 }}>{parts[0] ? minus(parts[0]) : '—'}</span>
-  }
-  // Diagonal split: first grade above the line at top left, second below it at bottom right
-  const box = 236
+// Approximate advance widths in Big Shoulders Display Black, in em, for fitting the grade to the stub
+const GLYPH_EM: Record<string, number> = { '+': 0.56, '–': 0.5 }
+const SLASH_EM = 0.6 // the bar plus the space either side
+
+/**
+ * The grade as one line of type, sized to fill the stub. A split grade reads as written,
+ * A / A–, with a thick slash so the slash is plainly part of the grade.
+ */
+function CardGrade({ grade, maxWidth, maxSize }: { grade: string; maxWidth: number; maxSize: number }) {
+  const parts = gradeParts(grade).map(minus)
+  if (!parts.length) parts.push('—')
+  const em = parts.reduce((w, p) => w + [...p].reduce((x, ch) => x + (GLYPH_EM[ch] ?? 0.53), 0), 0) + SLASH_EM * (parts.length - 1)
+  const size = Math.floor(Math.min(maxSize, maxWidth / em))
   return (
-    <div style={{ position: 'relative', width: box, height: box, fontFamily: DISPLAY, fontVariationSettings: '"opsz" 72', fontWeight: 900 }}>
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' }}>
-        <line x1="4" y1="96" x2="96" y2="4" stroke={INK} strokeOpacity="0.55" strokeWidth="1.6" strokeLinecap="round" />
-      </svg>
-      <span style={{ position: 'absolute', left: 0, top: 0, fontSize: 132, lineHeight: 0.78 }}>{minus(parts[0])}</span>
-      <span style={{ position: 'absolute', right: 0, bottom: 0, fontSize: 132, lineHeight: 0.78 }}>{minus(parts[1])}</span>
+    <div style={{ display: 'flex', alignItems: 'center', fontFamily: DISPLAY, fontVariationSettings: '"opsz" 72', fontWeight: 900, fontSize: size, lineHeight: 1, whiteSpace: 'nowrap' }}>
+      {parts.map((p, i) => (
+        <span key={i} style={{ display: 'flex', alignItems: 'center' }}>
+          {i > 0 && <span aria-hidden style={{ display: 'inline-block', width: '0.15em', height: '0.74em', margin: '0 0.22em', background: INK, transform: 'skewX(-20deg)' }} />}
+          {p}
+        </span>
+      ))}
     </div>
   )
 }
 
-function DownloadCard({ film }: { film: FilmShareData }) {
-  const excerpt = quoteExcerpt(film.reviewText)
+export type CardFormat = 'story' | 'post'
+// Instagram sizes. A story keeps its content clear of the top and bottom ~250px, where the app draws its controls.
+const FORMATS: Record<CardFormat, { w: number; h: number; pad: string; stub: number; quote: number; label: string; scale: number; quoteSize: number }> = {
+  story: { w: 1080, h: 1920, pad: '230px 70px', stub: 330, quote: 300, label: 'Story', scale: 1.2, quoteSize: 31 },
+  post: { w: 1080, h: 1350, pad: '70px', stub: 300, quote: 190, label: 'Post', scale: 1, quoteSize: 27 },
+}
+
+function DownloadCard({ film, format = 'story' }: { film: FilmShareData; format?: CardFormat }) {
+  const F = FORMATS[format]
+  const excerpt = quoteExcerpt(film.reviewText, F.quote)
   const rows: [string, string][] = []
   const dir = joinNames(film.directors), wri = joinNames(film.writers)
   if (dir && dir === wri) rows.push(['Dir. & Wri.', dir])
@@ -102,7 +117,7 @@ function DownloadCard({ film }: { film: FilmShareData }) {
 
   return (
     <div style={{
-      width: 1080, height: 1350, background: INK, padding: 70,
+      width: F.w, height: F.h, background: INK, padding: F.pad,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       fontFamily: MONO, boxSizing: 'border-box',
     }}>
@@ -113,7 +128,7 @@ function DownloadCard({ film }: { film: FilmShareData }) {
           </div>
           <h2 style={{
             fontFamily: DISPLAY, fontVariationSettings: '"opsz" 72', fontWeight: 900, textTransform: 'uppercase',
-            fontSize: titleSize(film.title), lineHeight: 0.86, letterSpacing: '-.005em', margin: '6px 0 0',
+            fontSize: titleSize(film.title, F.scale), lineHeight: 0.86, letterSpacing: '-.005em', margin: '6px 0 0',
           }}>
             {preventOrphan(film.title)}
           </h2>
@@ -128,7 +143,7 @@ function DownloadCard({ film }: { film: FilmShareData }) {
             </dl>
           )}
           {excerpt && (
-            <p style={{ fontSize: 27, lineHeight: 1.5, margin: 'auto 0 0' }}>&ldquo;{excerpt}&rdquo;</p>
+            <p style={{ fontSize: F.quoteSize, lineHeight: 1.5, margin: 'auto 0 0' }}>&ldquo;{excerpt}&rdquo;</p>
           )}
         </div>
 
@@ -138,10 +153,10 @@ function DownloadCard({ film }: { film: FilmShareData }) {
           <span style={{ position: 'absolute', top: -38, right: -78, width: 72, height: 72, borderRadius: '50%', background: INK }} />
         </div>
 
-        <div style={{ height: 300, padding: '0 72px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ height: F.stub, padding: '0 72px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 28 }}>
             <small style={{ fontFamily: MONO, fontWeight: 500, fontSize: 20, letterSpacing: '.3em', writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>GRADE</small>
-            <CardGrade grade={film.grade} />
+            <CardGrade grade={film.grade} maxWidth={430} maxSize={F.stub - 60} />
           </div>
           <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 12, fontSize: 24 }}>
             <span style={{ fontSize: 20, letterSpacing: '.25em', opacity: 0.7 }}>FULL REVIEW</span>
@@ -204,6 +219,8 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
   const previewContainerRef = useRef<HTMLDivElement>(null)
   const [downloading, setDownloading] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [format, setFormat] = useState<CardFormat>('story')
+  const F = FORMATS[format]
   // Scale the 1080px-wide card to fill the preview container
   const [previewScale, setPreviewScale] = useState(0.315)
 
@@ -226,7 +243,7 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
       const fontEmbedCSS = await buildCardFontEmbedCSS()
       const dataUrl = await toPng(downloadRef.current, { cacheBust: true, pixelRatio: 1, fontEmbedCSS })
       const a = document.createElement('a')
-      a.download = `${film.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${film.year}.png`
+      a.download = `${film.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${film.year}-${format}.png`
       a.href = dataUrl
       a.click()
     } catch (err) {
@@ -254,9 +271,9 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
             </div>
           </div>
           <div>
-            <h1 className="font-serif text-2xl font-semibold text-foreground">Share Asset</h1>
+            <h1 className="font-display text-3xl font-black uppercase leading-none text-foreground">Share Asset</h1>
             <p className="text-sm text-muted-foreground">
-              Instagram-ready card for <span className="text-foreground font-medium">{film.title}</span>
+              Instagram story and post cards for <span className="text-foreground font-medium">{film.title}</span>
             </p>
           </div>
         </div>
@@ -284,9 +301,19 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
       <div className="grid md:grid-cols-2 gap-8 items-start">
         {/* Preview — the actual DownloadCard scaled to fit */}
         <div>
-          <p className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-wider">Preview</p>
+          <div className="flex items-center justify-between mb-3">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Preview</p>
+            <div role="radiogroup" aria-label="Card format" className="flex rounded-full border border-border p-0.5 text-[11px] uppercase tracking-[0.14em]">
+              {(['story', 'post'] as CardFormat[]).map(k => (
+                <button key={k} role="radio" aria-checked={format === k} onClick={() => setFormat(k)}
+                  className={`rounded-full px-3 py-1 transition-colors ${format === k ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'}`}>
+                  {FORMATS[k].label}
+                </button>
+              ))}
+            </div>
+          </div>
           {/*
-            Container holds the exact aspect ratio (4:5 = 1080:1350).
+            Container holds the card's exact aspect ratio (story 1080:1920, post 1080:1350).
             The DownloadCard is scaled down so its 1080px width matches the container width.
             overflow:hidden clips the untransformed layout space.
           */}
@@ -294,7 +321,7 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
             ref={previewContainerRef}
             style={{
               width: '100%',
-              aspectRatio: '4 / 5',
+              aspectRatio: `${F.w} / ${F.h}`,
               position: 'relative',
               overflow: 'hidden',
               borderRadius: 12,
@@ -308,7 +335,7 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
               transformOrigin: 'top left',
             }}>
               <div ref={downloadRef}>
-                <DownloadCard film={film} />
+                <DownloadCard film={film} format={format} />
               </div>
             </div>
           </div>
@@ -327,7 +354,7 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
                 {downloading
                   ? <Loader2 className="w-4 h-4 animate-spin" />
                   : <Download className="w-4 h-4" />}
-                {downloading ? 'Generating…' : 'Download as PNG (1080 × 1350)'}
+                {downloading ? 'Generating…' : `Download PNG · ${F.w} × ${F.h}`}
               </button>
               <button
                 onClick={handleCopyLink}
@@ -342,34 +369,34 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
           <div className="border-t border-border pt-6">
             <p className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-wider">Card Details</p>
             <div className="space-y-2 text-sm">
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-4">
                 <span className="text-muted-foreground">Film</span>
                 <span className="font-medium text-foreground">{film.title}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-4">
                 <span className="text-muted-foreground">Year</span>
                 <span className="font-medium">{film.year}</span>
               </div>
               {film.grade && (
-                <div className="flex justify-between items-center">
+                <div className="flex justify-between items-center gap-4">
                   <span className="text-muted-foreground">Grade</span>
                   <span className="font-medium text-sm">{displayGrade}</span>
                 </div>
               )}
               {film.directors.length > 0 && (
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-4">
                   <span className="text-muted-foreground">Director</span>
                   <span className="font-medium text-right max-w-[60%]">{joinNames(film.directors)}</span>
                 </div>
               )}
               {film.writers.length > 0 && (
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-4">
                   <span className="text-muted-foreground">Writer</span>
                   <span className="font-medium text-right max-w-[60%]">{joinNames(film.writers)}</span>
                 </div>
               )}
               {film.rank && (
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-4">
                   <span className="text-muted-foreground">Rank</span>
                   <span className="font-medium text-primary">#{film.rank} of {film.year}</span>
                 </div>
@@ -379,7 +406,9 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
 
           <div className="border-t border-border pt-5">
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Optimized for Instagram at <span className="text-foreground font-medium">1080 × 1350 px</span> (4:5 ratio). Works for feed posts; crop to 9:16 for Stories.
+              {format === 'story'
+                ? <>Sized for an Instagram story: <span className="text-foreground font-medium">1080 × 1920 px</span> (9:16). The top and bottom are left clear for Instagram’s own controls.</>
+                : <>Sized for an Instagram post: <span className="text-foreground font-medium">1080 × 1350 px</span> (4:5).</>}
             </p>
           </div>
         </div>
