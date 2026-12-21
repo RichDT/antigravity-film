@@ -63,7 +63,7 @@ export function TicketRows({ rows, className }: { rows: { label: string; value: 
     <dl className={cn('flex flex-col text-sm', className)}>
       {rows.map((r) => (
         <div key={r.label} className="flex items-baseline gap-4 border-b-2 border-dotted border-perforation py-2">
-          <dt className="w-20 shrink-0 text-xs uppercase tracking-[0.18em] text-ink-muted">{r.label}</dt>
+          <dt className="w-24 shrink-0 whitespace-nowrap text-xs uppercase tracking-[0.18em] text-ink-muted">{r.label}</dt>
           <dd className="min-w-0 flex-1">{r.value}</dd>
         </div>
       ))}

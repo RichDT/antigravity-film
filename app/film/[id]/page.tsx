@@ -597,6 +597,17 @@ export default async function FilmPage(props: Props) {
   const hasExternalNoms = Object.values(ceremonyStats).some(c => c.n > 0);
   const hasGlance = totalNoms > 0 || hasExternalNoms;
 
+  // Dir. / Wri. come from Rich Picks' Directing and Screenplay nominations; a film without them
+  // falls back to its crew list (Wikipedia credits), so every ticket names its makers like the card.
+  if (!film.directors?.length || !film.writers?.length) {
+    const crewNames = await query(
+      `SELECT fc.crew_role, p.person_id AS id, p.name FROM film_crew fc JOIN people p USING (person_id)
+       WHERE fc.film_id = $1 AND fc.crew_role IN ('Director', 'Writer') ORDER BY fc.crew_role, p.person_id`, [filmId]);
+    const pick = (role: string) => crewNames.rows.filter((r: any) => r.crew_role === role).map((r: any) => ({ id: r.id as number, name: r.name as string }));
+    if (!film.directors?.length) film.directors = pick('Director');
+    if (!film.writers?.length) film.writers = pick('Writer');
+  }
+
   // Ticket rows, as on the card: Dir. / Wri., then the film's place and money
   const CREDIT_LABEL: Record<string, string> = { "Directed by": "Dir.", "Written by": "Wri.", "Written & Directed by": "Dir. & Wri." };
   const ticketRows: { label: string; value: React.ReactNode }[] = formatCredits(film.directors || [], film.writers || [])
