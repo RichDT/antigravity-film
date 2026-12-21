@@ -1,9 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { OtherAwardsRow, LinkedNamesList } from "@/components/award-icons";
 import type { YearData, Nominee } from "@/lib/awards";
+import type { ConsiderationRow } from "@/lib/consideration-rows";
+
+/** A year still under consideration: Rich's considerations in this category, shaped like nominations. */
+export type ConsiderationYear = { year: number; rows: ConsiderationRow[]; awardContexts?: Record<string, any> };
 
 function formatAdaptedSource(text: string): React.ReactNode {
   if (!text) return text;
@@ -47,6 +52,7 @@ function NomineeRow({
   categoryName,
   awardContexts,
   hasRichPick = true,
+  isConsideration = false,
 }: {
   nominee: Nominee;
   isWinner: boolean;
@@ -55,6 +61,7 @@ function NomineeRow({
   categoryName: string;
   awardContexts?: Record<string, any>;
   hasRichPick?: boolean;
+  isConsideration?: boolean;
 }) {
   const preposition = isActing ? "in" : "for";
   const showFilm = nominee.name !== nominee.film;
@@ -226,10 +233,16 @@ function NomineeRow({
   void preposition;
 
   return (
-    <div className={`flex items-start gap-2 py-1.5 px-2 rounded-[8px] transition-colors group ${
-      isWinner && hasRichPick ? "border-l-4 border-primary rounded-l-[3px]" : "hover:bg-secondary"
+    <div className={`flex items-start gap-2 py-1.5 px-2 border-l-4 transition-colors group ${
+      isWinner && hasRichPick ? "border-primary rounded-r-[8px] rounded-l-[3px]" : "border-transparent rounded-[8px] hover:bg-secondary"
     } ${!hasRichPick ? "opacity-60 hover:opacity-100 saturate-[0.6] hover:saturate-100" : ""}`}>
-      {hasRichPick ? (
+      {isConsideration ? (
+        <div title="Under consideration" className="w-5 h-6 clip-hexagon flex items-center justify-center flex-shrink-0 mt-0.5" style={{ background: "rgb(3 105 161 / 0.35)" }}>
+          <div className="clip-hexagon flex items-center justify-center" style={{ width: "calc(100% - 2px)", height: "calc(100% - 2px)", background: "#e4eef3" }}>
+            <Sparkles className="w-2.5 h-2.5 text-sky-700" />
+          </div>
+        </div>
+      ) : hasRichPick ? (
         isWinner ? (
           <div className="w-5 h-6 clip-hexagon bg-primary flex items-center justify-center flex-shrink-0 mt-0.5">
             <span className="font-display font-black text-[12px] text-ink">R</span>
@@ -280,7 +293,9 @@ function YearBlock({
   categoryGroup,
   categoryName,
   showGuildNominees,
+  considering,
 }: {
+  considering?: ConsiderationYear;
   yearData: YearData;
   isActing: boolean;
   index: number;
@@ -291,8 +306,11 @@ function YearBlock({
   const guildNominees = showGuildNominees ? (yearData.guildOnlyNominees ?? []) : [];
 
   return (
-    <div className="stock rounded-[14px] animate-in slide-in-from-bottom-4 fade-in duration-500" style={{ animationFillMode: "both", animationDelay: `${Math.min(index, 12) * 50}ms` }}>
-      <div className="flex items-center gap-3 px-4 pt-3 pb-2 border-b-2 border-dashed border-perforation">
+    <div id={`y${yearData.year}`} className="relative scroll-mt-40">
+      {/* the year's stop on the timeline rail */}
+      <span aria-hidden className={`absolute -left-[1.41rem] md:-left-[1.67rem] top-5 w-3 h-3.5 clip-hexagon ${considering ? "bg-sky-400" : yearData.winner ? "bg-primary" : "bg-foreground/45"}`} />
+    <div className={`stock rounded-[14px] overflow-hidden ${considering ? "ring-2 ring-sky-400/70" : ""} animate-in slide-in-from-bottom-4 fade-in duration-500`} style={{ animationFillMode: "both", animationDelay: `${Math.min(index, 12) * 50}ms` }}>
+      <div className={`flex items-center gap-3 px-4 pt-3 pb-2 border-b-2 border-dashed ${considering ? "border-sky-700/40 bg-sky-300/35" : "border-perforation"}`}>
         <Link
           href={`/year/${yearData.year}`}
           className="touch-target font-display text-3xl font-black leading-none hover:opacity-70 transition-opacity"
@@ -302,6 +320,18 @@ function YearBlock({
       </div>
 
       <div className="px-3 py-2 space-y-0.5">
+        {considering?.rows.map(r => (
+          <NomineeRow
+            key={`c-${r.key}`}
+            nominee={r.nominee}
+            isWinner={false}
+            isActing={isActing}
+            categoryGroup={r.group}
+            categoryName={categoryName}
+            awardContexts={considering.awardContexts}
+            isConsideration
+          />
+        ))}
         {yearData.winner && (
           <NomineeRow
             nominee={yearData.winner}
@@ -325,7 +355,7 @@ function YearBlock({
             hasRichPick={true}
           />
         ))}
-        {guildNominees.length > 0 && (yearData.winner || yearData.nominees.length > 0) && (
+        {guildNominees.length > 0 && (yearData.winner || yearData.nominees.length > 0 || (considering?.rows.length ?? 0) > 0) && (
           <div aria-hidden className="border-t-2 border-dotted border-perforation mx-2 my-1.5" />
         )}
         {guildNominees.map((nominee, i) => (
@@ -342,6 +372,7 @@ function YearBlock({
         ))}
       </div>
     </div>
+    </div>
   );
 }
 
@@ -350,18 +381,46 @@ export function CategoryTimeline({
   isActing,
   categoryGroup,
   categoryName,
+  considering = [],
 }: {
   years: YearData[];
   isActing: boolean;
   categoryGroup: string;
   categoryName: string;
+  considering?: ConsiderationYear[];
 }) {
   const [showOnlyRichPicks, setShowOnlyRichPicks] = useState(false);
+  // years still under consideration lead the timeline (merged with any other awards' nominees that year)
+  const consideringByYear = new Map(considering.filter(c => c.rows.length > 0).map(c => [c.year, c]));
+  const allYears: YearData[] = [
+    ...[...consideringByYear.keys()].filter(y => !years.some(d => d.year === y)).map(y => ({ year: y, winner: null, nominees: [] } as YearData)),
+    ...years,
+  ].sort((a, b) => b.year - a.year);
+
+  // the year in view, lit on the jump bar (and kept visible in it as the visitor scrolls)
+  const [activeYear, setActiveYear] = useState<number | null>(allYears[0]?.year ?? null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const yearKey = allYears.map(y => y.year).join(",");
+  useEffect(() => {
+    const els = yearKey.split(",").map(y => document.getElementById(`y${y}`)).filter((e): e is HTMLElement => !!e);
+    if (!els.length) return;
+    const io = new IntersectionObserver(entries => {
+      const top = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      if (top) setActiveYear(Number(top.target.id.slice(1)));
+    }, { rootMargin: "-170px 0px -55% 0px" });
+    els.forEach(e => io.observe(e));
+    return () => io.disconnect();
+  }, [yearKey]);
+  useEffect(() => {
+    const chip = barRef.current?.querySelector<HTMLElement>(`[data-year="${activeYear}"]`);
+    const bar = barRef.current;
+    if (chip && bar) bar.scrollTo({ left: chip.offsetLeft - bar.clientWidth / 2 + chip.clientWidth / 2, behavior: "smooth" });
+  }, [activeYear]);
 
   const hasAnyGuildNominees = years.some(y => y.guildOnlyNominees && y.guildOnlyNominees.length > 0);
 
   return (
-    <div>
+    <div className="min-w-0">
       {hasAnyGuildNominees && (
         <div className="flex items-center justify-end mb-6">
           <label className="flex items-center gap-2 cursor-pointer group">
@@ -380,11 +439,26 @@ export function CategoryTimeline({
         </div>
       )}
 
-      {years.length === 0 ? (
+      {allYears.length > 1 && (
+        // jump to a year: a perforated strip that stays under the site header
+        <nav aria-label="Jump to year" className="sticky top-[4.6rem] md:top-24 z-20 -mx-1 mb-6 px-1 py-2 bg-background/90 backdrop-blur-md border-b border-dashed border-border">
+          <div ref={barRef} className="relative flex gap-1 overflow-x-auto [scrollbar-width:none]">
+            {allYears.map(y => (
+              <a key={y.year} href={`#y${y.year}`} data-year={y.year} aria-current={activeYear === y.year ? "true" : undefined}
+                className={`shrink-0 px-2 py-1 rounded-full font-display font-black text-sm leading-none tabular-nums transition-colors hover:bg-foreground/10 ${activeYear === y.year ? "ring-1 ring-current bg-foreground/10" : ""} ${consideringByYear.has(y.year) ? "text-sky-300" : y.winner ? "text-primary" : "text-muted-foreground"}`}>
+                {y.year}
+              </a>
+            ))}
+          </div>
+        </nav>
+      )}
+
+      {allYears.length === 0 ? (
         <div className="text-muted-foreground text-center py-20 italic">No historical data recorded for this category.</div>
       ) : (
-        <div className="space-y-4">
-          {years.map((yearData, index) => (
+        // the timeline rail: a dashed gold line the year tickets hang from, as the classic design's left rule
+        <div className="relative space-y-4 pl-6 md:pl-8 before:absolute before:left-[0.4rem] md:before:left-[0.65rem] before:top-2 before:bottom-2 before:border-l-2 before:border-dashed before:border-primary/40">
+          {allYears.map((yearData, index) => (
             <YearBlock
               key={yearData.year}
               yearData={yearData}
@@ -393,6 +467,7 @@ export function CategoryTimeline({
               categoryGroup={categoryGroup}
               categoryName={categoryName}
               showGuildNominees={!showOnlyRichPicks}
+              considering={consideringByYear.get(yearData.year)}
             />
           ))}
         </div>

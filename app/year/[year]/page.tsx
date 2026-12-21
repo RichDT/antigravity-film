@@ -42,6 +42,7 @@ import { GradeHex } from "@/components/home/YearLens";
 import { HexIcon } from "@/components/admit-one/hex-icon";
 import { YearTicket, GradeSpread, type YearTicketFilm } from "@/components/year/YearHeaderExtras";
 import { loadTickets } from "@/lib/home-data";
+import { considerationRows } from "@/lib/consideration-rows";
 import { getUnseenFilmsForYear } from "@/lib/unseen-films";
 import { queryCached as query } from "@/lib/db";
 import { filmsData as filmsRawData } from "@/lib/films-data";
@@ -486,58 +487,9 @@ function ConsiderationCard({
   const catSlug = `/categories/${catName.toLowerCase().replace(/[\s\W]+/g, "-").replace(/^-+|-+$/g, "")}`;
   const group = CATEGORY_GROUPS_MAPPING[catName] || 'film';
   const category: Category = { name: catName, icon: CATEGORY_ICON_MAPPING[catName] || 'trophy', group, winner: null, nominees: [], awardContexts: awards?.awardContexts };
-  const badgesFor = (filmId: number, personName?: string) => {
-    const b = awards?.badges[considerationBadgeKey(filmId, personName)];
-    return b && Object.keys(b).length > 0 ? b : undefined;
-  };
   const isActing = isActingCategory(catName);
-
-  // Shape considerations like nominations so NomineeRow renders them identically
-  const byFilm = new Map<number, { title: string; names: string[]; characters: Record<string, string>; roles: Record<string, string>; producers: string[] }>();
-  for (const e of entries) {
-    if (!byFilm.has(e.film_id)) byFilm.set(e.film_id, { title: e.title, names: [], characters: {}, roles: {}, producers: e.producers ?? [] });
-    const f = byFilm.get(e.film_id)!;
-    if (e.detail) for (const n of e.detail.split(', ')) {
-      if (!f.names.includes(n)) f.names.push(n);
-      // character holds the role: a character name for acting, the job elsewhere (Art Direction)
-      if (e.character) (isActing ? f.characters : f.roles)[n] = e.character;
-    }
-  }
-
-  const personIds = entries[0]?.personIds ?? {};
-  const person = (name: string, role?: string) => ({ name, id: personIds[name.toLowerCase()], ...(role ? { role } : {}) });
-  const rows: { key: string; nominee: Nominee; rowCategory: Category }[] = [];
-  for (const [filmId, { title, names, characters, roles, producers }] of byFilm) {
-    if (isActing) {
-      for (const name of names) {
-        rows.push({
-          key: `${filmId}-${name}`,
-          rowCategory: category,
-          nominee: {
-            name, id: personIds[name.toLowerCase()], film: title, film_id: filmId,
-            contributors: [person(name)],
-            performances: [{ film: title, character: characters[name], film_id: filmId, nomination_id: 0, badges: badgesFor(filmId, name) }],
-          },
-        });
-      }
-    } else if (group === 'film') {
-      rows.push({
-        key: String(filmId),
-        rowCategory: category,
-        nominee: { name: title, film: title, film_id: filmId, contributors: producers.length > 0 ? producers.map(name => person(name, 'Producer')) : undefined, otherOtherAwards: badgesFor(filmId) },
-      });
-    } else if (names.length === 0) {
-      // No confirmed names yet: render film-only, like a film-category row
-      rows.push({ key: String(filmId), rowCategory: { ...category, group: 'film' }, nominee: { name: title, film: title, film_id: filmId, otherOtherAwards: badgesFor(filmId) } });
-    } else {
-      rows.push({
-        key: String(filmId),
-        rowCategory: category,
-        // role splits Art Direction into Production design / Set decoration, as for nominees
-        nominee: { name: names.join(', '), film: title, film_id: filmId, contributors: names.map(n => person(n, roles[n])), otherOtherAwards: badgesFor(filmId) },
-      });
-    }
-  }
+  // shaped like nominations so NomineeRow renders them identically (lib/consideration-rows.ts)
+  const rows = considerationRows(catName, entries, awards).map(r => ({ key: r.key, nominee: r.nominee, rowCategory: r.group === group ? category : { ...category, group: r.group } }));
 
   return (
     <div

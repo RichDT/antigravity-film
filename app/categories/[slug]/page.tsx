@@ -1,4 +1,8 @@
 import { HexIcon } from "@/components/admit-one/hex-icon";
+import { considerationRows } from "@/lib/consideration-rows";
+import { getConsiderationYears, getConsiderationsGrouped, getConsiderationAwards } from "@/lib/awards";
+import { queryCached as query } from "@/lib/db";
+import type { ConsiderationYear } from "@/components/category-timeline";
 import React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -86,13 +90,13 @@ function isActingCategory(name: string): boolean {
 function HallOfFameTable({ entries }: { entries: HallOfFameEntry[] }) {
   if (entries.length === 0) return null;
   return (
-    <div className="stock rounded-[14px] overflow-hidden sticky top-24 animate-in fade-in slide-in-from-right-4 duration-500">
+    <div className="stock rounded-[14px] overflow-hidden sticky top-28 max-h-[calc(100vh-8rem)] overflow-y-auto animate-in fade-in slide-in-from-right-4 duration-500">
       <div className="px-4 pt-4 pb-3 border-b-2 border-dashed border-perforation">
         <h3 className="font-display text-2xl font-black uppercase leading-none flex items-center gap-2">
           <Trophy className="w-4 h-4 text-accent" />
           Hall of Fame
         </h3>
-        <p className="text-xs text-muted-foreground mt-1">All-time leading nominees & winners</p>
+        <p className="text-xs text-muted-foreground mt-1">All-time leading nominees &amp; winners in this category</p>
       </div>
       <div className="divide-y-2 divide-dotted divide-perforation">
         {entries.map((entry, index) => (
@@ -126,6 +130,21 @@ export default async function CategoryDetailPage(props: Props) {
   }
 
   const years = await getYearsForCategory(categoryDef.name);
+  // years whose Rich Picks nominations aren't out yet: show Rich's considerations in this category instead
+  const [considerationYears, rpYearsRes] = await Promise.all([
+    getConsiderationYears(),
+    query(`SELECT DISTINCT cer.year FROM nominations n JOIN ceremonies cer USING (ceremony_id) JOIN awards aw ON aw.award_id = cer.award_id
+           JOIN organizations o ON o.organization_id = aw.organization_id WHERE o.short_name = 'Rich Picks'`),
+  ]);
+  const rpYears = new Set(rpYearsRes.rows.map((r: any) => r.year as number));
+  const considering: ConsiderationYear[] = [];
+  for (const y of considerationYears.filter(y => y >= 2005 && !rpYears.has(y))) {
+    const grouped = await getConsiderationsGrouped(y);
+    const entries = grouped[categoryDef.name];
+    if (!entries?.length) continue;
+    const awards = (await getConsiderationAwards(y, { [categoryDef.name]: entries }))[categoryDef.name];
+    considering.push({ year: y, rows: considerationRows(categoryDef.name, entries, awards), awardContexts: awards?.awardContexts });
+  }
   const topNominees = await getTopNomineesForCategory(categoryDef.name);
   const Icon = getCategoryIcon(categoryDef.icon);
   const isActing = isActingCategory(categoryDef.name);
@@ -155,7 +174,7 @@ export default async function CategoryDetailPage(props: Props) {
 
       {/* Main content - Timeline of years */}
       <main className="max-w-6xl mx-auto px-6 md:px-10 py-12">
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-12 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-12 items-start">
 
           {/* Timeline */}
           <CategoryTimeline
@@ -163,10 +182,11 @@ export default async function CategoryDetailPage(props: Props) {
             isActing={isActing}
             categoryGroup={categoryDef.group}
             categoryName={categoryDef.name}
+            considering={considering}
           />
 
           {/* Hall of Fame Sidebar (Desktop) */}
-          <div className="hidden lg:block">
+          <div className="hidden lg:block self-stretch">
             <HallOfFameTable entries={topNominees} />
           </div>
         </div>
