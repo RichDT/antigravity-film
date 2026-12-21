@@ -31,6 +31,22 @@ export function comparisonOrgs(categoryName: string, group: string): string[] {
 }
 
 export type AgreementCell = { year: number; state: "agreed" | "differed" | "none"; theirs?: string };
+/** Rich Picks' own winner for each year of the strip (null where none was named). */
+export type RichWinnerYear = { year: number; rich: string | null };
+
+const credit = (name: string | undefined, film: string | undefined) => (!name || name === film ? film ?? "" : `${name}, ${film}`);
+
+export function richWinnersByYear(years: YearData[]): RichWinnerYear[] {
+  const settled = years.filter(y => y.winner).sort((a, b) => a.year - b.year);
+  if (!settled.length) return [];
+  const byYear = new Map(settled.map(y => [y.year, y]));
+  const out: RichWinnerYear[] = [];
+  for (let yr = settled[0].year; yr <= settled[settled.length - 1].year; yr++) {
+    const w = byYear.get(yr)?.winner;
+    out.push({ year: yr, rich: w ? credit(w.name, w.film) : null });
+  }
+  return out;
+}
 export type AgreementRow = { org: string; label: string; cells: AgreementCell[]; agreed: number; decided: number };
 
 export function agreementRows(years: YearData[], categoryName: string, group: string): AgreementRow[] {
@@ -52,7 +68,7 @@ export function agreementRows(years: YearData[], categoryName: string, group: st
       const badges = [w.otherOtherAwards, ...(w.performances ?? []).map((p: any) => p.badges)].filter(Boolean);
       const won = badges.some((b: any) => b[org] === "won");
       decided++; if (won) agreed++;
-      const theirs = winners.map((n: any) => n.displayName === n.film ? n.film : `${n.displayName} (${n.film})`).join("; ");
+      const theirs = winners.map((n: any) => credit(n.displayName, n.film)).join("; ");
       cells.push({ year: yr, state: won ? "agreed" : "differed", theirs });
     }
     if (decided > 0) rows.push({ org, label: ORG_LABELS[org] ?? org, cells, agreed, decided });

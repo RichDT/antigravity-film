@@ -1,7 +1,8 @@
 import { HexIcon } from "@/components/admit-one/hex-icon";
 import { YearTicket, type YearTicketFilm } from "@/components/year/YearHeaderExtras";
-import { AgreementStrip, PodiumHallOfFame } from "@/components/category/CategoryHeaderExtras";
-import { agreementRows } from "@/lib/category-agreement";
+import { PodiumHallOfFame } from "@/components/category/CategoryHeaderExtras";
+import { AgreementStrip } from "@/components/category/AgreementStrip";
+import { agreementRows, richWinnersByYear } from "@/lib/category-agreement";
 import { loadTickets } from "@/lib/home-data";
 import { gv } from "@/lib/home-rank";
 import { considerationRows } from "@/lib/consideration-rows";
@@ -62,8 +63,6 @@ export async function generateStaticParams() {
 
 type Props = {
   params: Promise<{ slug: string }>;
-  /** ?hof=podium previews the podium Hall of Fame (temporary, for Rich's comparison) */
-  searchParams?: Promise<{ hof?: string }>;
 };
 
 export async function generateMetadata(props: Props) {
@@ -94,40 +93,6 @@ function isActingCategory(name: string): boolean {
 }
 
 
-function HallOfFameTable({ entries }: { entries: HallOfFameEntry[] }) {
-  if (entries.length === 0) return null;
-  return (
-    <div className="stock rounded-[14px] overflow-hidden sticky top-28 max-h-[calc(100vh-8rem)] overflow-y-auto animate-in fade-in slide-in-from-right-4 duration-500">
-      <div className="px-4 pt-4 pb-3 border-b-2 border-dashed border-perforation">
-        <h3 className="font-display text-2xl font-black uppercase leading-none flex items-center gap-2">
-          <Trophy className="w-4 h-4 text-accent" />
-          Hall of Fame
-        </h3>
-        <p className="text-xs text-muted-foreground mt-1">All-time leading nominees &amp; winners in this category</p>
-      </div>
-      <div className="divide-y-2 divide-dotted divide-perforation">
-        {entries.map((entry, index) => (
-          <div key={index} className="px-4 py-2.5 flex items-center justify-between hover:bg-secondary transition-colors">
-            <span className="text-sm font-medium truncate pr-4 text-foreground/90" title={entry.name}>
-              {entry.name}
-            </span>
-            <div className="flex items-center gap-3 text-xs flex-shrink-0">
-              <span className="flex items-center gap-1 w-8 justify-end" title="Wins">
-                <span className="font-bold text-accent">{entry.wins}</span>
-                <Trophy className="w-3 h-3 text-accent" />
-              </span>
-              <span className="flex items-center gap-1 w-8 justify-end text-muted-foreground" title="Nominations">
-                <span className="font-medium">{entry.nominations}</span>
-                <Circle className="w-2.5 h-2.5" fill="currentColor" />
-              </span>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export default async function CategoryDetailPage(props: Props) {
   const params = await props.params;
   const categoryDef = await getCategoryBySlug(params.slug);
@@ -153,7 +118,6 @@ export default async function CategoryDetailPage(props: Props) {
     considering.push({ year: y, rows: considerationRows(categoryDef.name, entries, awards), awardContexts: awards?.awardContexts });
   }
   const topNominees = await getTopNomineesForCategory(categoryDef.name);
-  const podium = (await props.searchParams)?.hof === "podium";
 
   // ── header: the latest Rich Picks winner (or the highest graded so far while a year is open) ──
   const agreement = agreementRows(years, categoryDef.name, categoryDef.group);
@@ -219,7 +183,7 @@ export default async function CategoryDetailPage(props: Props) {
               <div className="min-w-0 lg:flex-1 lg:flex lg:justify-center">
                 <div className="min-w-0 w-full lg:max-w-[32rem]">
                   {headerTicket && pick && <YearTicket film={headerTicket} label={pick.label} year={pick.year} />}
-                  <AgreementStrip rows={agreement} categoryName={categoryDef.name} />
+                  <AgreementStrip rows={agreement} richYears={richWinnersByYear(years)} categoryName={categoryDef.name} />
                 </div>
               </div>
             )}
@@ -242,13 +206,13 @@ export default async function CategoryDetailPage(props: Props) {
 
           {/* Hall of Fame Sidebar (Desktop) */}
           <div className="hidden lg:block self-stretch">
-            {podium ? <PodiumHallOfFame entries={topNominees} /> : <HallOfFameTable entries={topNominees} />}
+            <PodiumHallOfFame entries={topNominees} />
           </div>
         </div>
 
         {/* Hall of Fame Sidebar (Mobile) */}
         <div className="mt-12 lg:hidden">
-          {podium ? <PodiumHallOfFame entries={topNominees} /> : <HallOfFameTable entries={topNominees} />}
+          <PodiumHallOfFame entries={topNominees} />
         </div>
 
         {/* Stats summary at bottom */}
