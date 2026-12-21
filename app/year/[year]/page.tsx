@@ -46,6 +46,7 @@ import { considerationRows } from "@/lib/consideration-rows";
 import { getUnseenFilmsForYear } from "@/lib/unseen-films";
 import { queryCached as query } from "@/lib/db";
 import { filmsData as filmsRawData } from "@/lib/films-data";
+import { compareYearFilms, isRankOnlyYear, getYearRanks } from "@/lib/year-rank";
 import {
   getCategoriesForYear,
   getPreRPCategoriesForYear,
@@ -646,17 +647,9 @@ export default async function YearPage(props: Props) {
     rpFilmTierMap.set(key, row.is_winner ? 2 : Math.max(rpFilmTierMap.get(key) ?? 0, 1));
   }
 
+  // the same order the tickets' "rank in year" uses (lib/year-rank.ts)
   function topTenSort(a: { film: string; grade: string; wins: number; noms: number }, b: typeof a, hasGrades: boolean) {
-    const valA = getGradeValue(a.grade);
-    const valB = getGradeValue(b.grade);
-    if (hasGrades && valB !== valA) return valB - valA;
-    if (!hasGrades) {
-      const tierA = rpFilmTierMap.get(a.film.toLowerCase()) ?? 0;
-      const tierB = rpFilmTierMap.get(b.film.toLowerCase()) ?? 0;
-      if (tierB !== tierA) return tierB - tierA;
-    }
-    if (b.wins !== a.wins) return b.wins - a.wins;
-    return b.noms - a.noms;
+    return compareYearFilms(a, b, hasGrades, rpFilmTierMap);
   }
 
   // 2) Parse Top 10 for the Sidebar
@@ -721,10 +714,14 @@ export default async function YearPage(props: Props) {
   const ticketInfo = ticketPick ? (await loadTickets([ticketPick.filmId], year))[ticketPick.filmId] : null;
   const ticketTop = ticketPick ? currentTop10.find(f => f.filmId === ticketPick.filmId) : undefined;
   const ticketGrade = ticketTop?.grade || dbGradeMap.get(ticketPick?.title.toLowerCase() ?? "") || "";
-  const ticketFilm: YearTicketFilm | null = ticketPick && ticketGrade ? {
+  // 2012–2014 have no grades: the ticket shows the film's rank in the year instead
+  const ticketRank = ticketPick && !ticketGrade && isRankOnlyYear(year)
+    ? (await getYearRanks(year)).get(ticketPick.filmId) ?? null : null;
+  const ticketFilm: YearTicketFilm | null = ticketPick && (ticketGrade || ticketRank) ? {
     filmId: ticketPick.filmId,
     title: ticketPick.title,
     grade: ticketGrade,
+    rank: ticketRank,
     directors: ticketInfo?.directors ?? [],
     stats: isPreSeason
       ? { label: "Consid.", text: String(considerationCounts.get(ticketPick.title.toLowerCase()) ?? 0) }

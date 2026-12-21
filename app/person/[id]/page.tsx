@@ -32,6 +32,7 @@ import { BackButton } from "@/components/back-button";
 import Link from "next/link";
 import { HexIcon } from "@/components/admit-one/hex-icon";
 import { PersonTickets, type PersonTicketItem } from "@/components/person/PersonTickets";
+import { isRankOnlyYear, getYearRanks } from "@/lib/year-rank";
 import { slugify } from "@/lib/awards";
 
 // ISR: Re-generate this page at most once per hour on production.
@@ -447,7 +448,12 @@ export default async function PersonPage(props: Props) {
   const TICKET_LIMIT = 3;
   const rpWins = rpAll.filter(n => n.win);
   const ticketPool = rpWins.length ? rpWins : rpAll;   // already most recent first
-  const tickets: PersonTicketItem[] = ticketPool.slice(0, TICKET_LIMIT).map(n => ({
+  const shown = ticketPool.slice(0, TICKET_LIMIT);
+  // 2012–2014 have no grades: those tickets show the film's rank in its year
+  const rankYears = [...new Set(shown.filter(n => !gradeOf.has(n.film_id) && isRankOnlyYear(n.year)).map(n => n.year as number))];
+  const ranksByYear = new Map(await Promise.all(rankYears.map(async y => [y, await getYearRanks(y)] as const)));
+  const groupOf = (cat: string) => CATEGORY_GROUPS_MAPPING[cat] ?? inferGroup(cat);
+  const tickets: PersonTicketItem[] = shown.map(n => ({
     key: `${n.category_name}-${n.film_id}-${n.year}`,
     year: n.year,
     win: !!n.win,
@@ -457,6 +463,9 @@ export default async function PersonPage(props: Props) {
     categoryHref: `/categories/${slugify(n.category_name)}`,
     role: n.character_role ?? null,
     grade: gradeOf.get(n.film_id) ?? null,
+    rank: ranksByYear.get(n.year)?.get(n.film_id) ?? null,
+    group: groupOf(n.category_name),
+    groupLabel: CATEGORY_GROUPS.find(g => g.id === groupOf(n.category_name))?.label ?? "Film",
   }));
   const moreTickets = Math.max(0, ticketPool.length - TICKET_LIMIT);
   const allYears = nominations.map(n => n.year as number);

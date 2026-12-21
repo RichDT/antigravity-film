@@ -15,6 +15,8 @@ export type YearTicketFilm = {
   /** Category pages: credit rows in place of Dir. + stats, and the title's own link (a person, say). */
   rows?: { label: string; value: React.ReactNode }[];
   titleHref?: string;
+  /** 2012–2014 (no grades on record): the film's rank in its year, shown where the grade would be */
+  rank?: { rank: number; of: number } | null;
 };
 
 const join = (n: string[]) => n.length < 2 ? (n[0] ?? "") : n.length === 2 ? `${n[0]} and ${n[1]}` : `${n.slice(0, -1).join(", ")}, and ${n[n.length - 1]}`;
@@ -30,9 +32,19 @@ export function YearTicket({ film, label, year }: { film: YearTicketFilm; label:
       className="rounded-[16px] [&>div:first-child]:gap-3 [&>div:first-child]:p-5 md:[&>div:first-child]:p-6 [&>div:last-child]:p-5 max-md:[&>div:last-child]:flex-row max-md:[&>div:last-child]:items-center max-md:[&>div:last-child]:py-4 md:[&>div:last-child]:w-40 md:[&>div:last-child]:p-6 [&>div:last-child]:rounded-b-[16px] md:[&>div:last-child]:rounded-r-[16px]"
       stub={
         <>
-          <TicketLabel className="text-[10px]">Grade</TicketLabel>
-          <GradeLine grade={film.grade} className="text-5xl md:text-6xl" />
-          <Link href={`/film/${film.filmId}#review`} className="text-[10px] uppercase tracking-ticket text-ink-muted hover:text-ink">Full review</Link>
+          {!film.grade && film.rank ? (
+            <>
+              <TicketLabel className="text-[10px]">Rank in year</TicketLabel>
+              <RankLine rank={film.rank} className="text-5xl md:text-6xl" />
+              <Link href={`/year/${year}`} className="text-[10px] uppercase tracking-ticket text-ink-muted hover:text-ink">of {film.rank.of} films</Link>
+            </>
+          ) : (
+            <>
+              <TicketLabel className="text-[10px]">Grade</TicketLabel>
+              <GradeLine grade={film.grade} className="text-5xl md:text-6xl" />
+              <Link href={`/film/${film.filmId}#review`} className="text-[10px] uppercase tracking-ticket text-ink-muted hover:text-ink">Full review</Link>
+            </>
+          )}
         </>
       }
     >
@@ -45,6 +57,17 @@ export function YearTicket({ film, label, year }: { film: YearTicketFilm; label:
       </h2>
       <TicketRows rows={rows} className="text-xs [&_dt]:w-16 [&_dt]:text-[10px] [&>div]:py-1.5 [&>div:last-child]:border-b-0" />
     </Ticket>
+  );
+}
+
+/** A rank where a grade would be: "No. 3" in the display face. */
+export function RankLine({ rank, className = "" }: { rank: { rank: number; of: number }; className?: string }) {
+  return (
+    <p className={`flex items-baseline font-display font-black leading-none whitespace-nowrap ${className}`}>
+      <span className="sr-only">Ranked {rank.rank} of {rank.of} in its year</span>
+      <span aria-hidden className="text-[0.4em] mr-[0.12em] tracking-normal">No.</span>
+      <span aria-hidden>{rank.rank}</span>
+    </p>
   );
 }
 

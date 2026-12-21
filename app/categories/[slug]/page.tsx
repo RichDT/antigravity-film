@@ -5,6 +5,7 @@ import { AgreementStrip } from "@/components/category/AgreementStrip";
 import { agreementRows, richWinnersByYear } from "@/lib/category-agreement";
 import { loadTickets } from "@/lib/home-data";
 import { gv } from "@/lib/home-rank";
+import { isRankOnlyYear, getYearRanks } from "@/lib/year-rank";
 import { considerationRows } from "@/lib/consideration-rows";
 import { getConsiderationYears, getConsiderationsGrouped, getConsiderationAwards } from "@/lib/awards";
 import { queryCached as query } from "@/lib/db";
@@ -134,7 +135,9 @@ export default async function CategoryDetailPage(props: Props) {
   const pick = openLeader ? { n: openLeader, year: openYear!.year, label: "Highest graded so far" }
     : latest?.winner ? { n: latest.winner, year: latest.year, label: `Rich Picks ${categoryDef.name}` } : null;
   let headerTicket: YearTicketFilm | null = null;
-  if (pick?.n.film_id && gradeOf.has(pick.n.film_id)) {
+  const pickRank = pick?.n.film_id && !gradeOf.has(pick.n.film_id) && isRankOnlyYear(pick.year)
+    ? (await getYearRanks(pick.year)).get(pick.n.film_id) ?? null : null;
+  if (pick?.n.film_id && (gradeOf.has(pick.n.film_id) || pickRank)) {
     const n = pick.n;
     const isFilmRow = categoryDef.group === "film" || n.name === n.film;
     const crew = isFilmRow ? (await loadTickets([n.film_id!]))[n.film_id!] : null;
@@ -144,7 +147,8 @@ export default async function CategoryDetailPage(props: Props) {
       filmId: n.film_id!,
       title: isFilmRow ? n.film : n.name,
       titleHref: isFilmRow || !personId ? undefined : `/person/${personId}`,
-      grade: gradeOf.get(n.film_id!)!,
+      grade: gradeOf.get(n.film_id!) ?? "",
+      rank: pickRank,
       directors: [],
       stats: null,
       rows: isFilmRow

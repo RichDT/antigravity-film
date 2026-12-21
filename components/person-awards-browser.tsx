@@ -4,11 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { OtherAwardsRow, RichPicksHexBadge } from "@/components/award-icons";
 import { HexIcon } from "@/components/admit-one/hex-icon";
-import { Film, Clapperboard, UserStar, PenTool, Camera, Music, Award } from "lucide-react";
-
-const GROUP_ICONS: Record<string, React.ElementType> = {
-  film: Film, directing: Clapperboard, acting: UserStar, writing: PenTool, visual: Camera, sound: Music,
-};
+import { groupIcon } from "@/components/person/group-icons";
 
 function slugify(text: string) {
   return text.toString().toLowerCase().replace(/\s+/g, '-').replace(/[^\w-]+/g, '').replace(/--+/g, '-').replace(/^-+/, '').replace(/-+$/, '');
@@ -88,7 +84,7 @@ export function PersonAwardsBrowser({ groupedNoms, wide = false }: Props) {
             >
               {/* Group Header */}
               <div className="px-4 pt-4 pb-3 border-b-2 border-dashed border-perforation flex items-center gap-2.5">
-                <HexIcon icon={GROUP_ICONS[group.id] ?? Award} size="sm" />
+                <HexIcon icon={groupIcon(group.id)} size="sm" />
                 <h3 className="font-display text-2xl font-black uppercase leading-none">{group.label}</h3>
               </div>
 
