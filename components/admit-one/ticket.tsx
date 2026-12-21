@@ -83,6 +83,40 @@ export function displayGrade(g: string) {
   return g.replace(/-/g, '–')
 }
 
+// Big Shoulders Display Black, measured in em: a capital's ink is about 0.47 wide and 0.8 tall,
+// a letter with its + or – about 0.99 wide; the + or – sits no lower than 0.62 below the cap line.
+const CAP = 0.8, LETTER = 0.47, PAIR = 0.99, MARK_LOW = 0.62
+const K = 2 + Math.SQRT2 // a half's distance to its corner plus its distance to the diagonal, per unit of inset
+
+/**
+ * How far a half of a split grade reaches toward the diagonal, in em: the largest sum of across and
+ * down (top-left half) or across and up (bottom-right half) from its own corner to any of its ink.
+ */
+function reach(g: string, corner: 'top-left' | 'bottom-right') {
+  if (g.length < 2) return LETTER + CAP
+  // top-left: the letter's foot or the end of its mark; bottom-right: the letter's head, farthest from the corner
+  return corner === 'top-left' ? Math.max(LETTER + CAP, PAIR + MARK_LOW) : PAIR + CAP
+}
+
+/**
+ * The two halves of a split grade on a diagonal across a square. Both halves share one size, set so
+ * the tighter half keeps a clear margin; each half then sits as far from its corner as from the
+ * diagonal, so the spacing is even all round and nothing touches the line. Fills its (square) parent.
+ */
+export function SplitGrade({ parts, margin = 7, stroke = 2.5 }: { parts: string[]; margin?: number; stroke?: number }) {
+  const [a, b] = parts.map(displayGrade)
+  const ra = reach(a, 'top-left'), rb = reach(b, 'bottom-right')
+  const f = (100 - margin * K) / Math.max(ra, rb)
+  const pa = (100 - ra * f) / K, pb = (100 - rb * f) / K
+  return (
+    <svg aria-hidden viewBox="0 0 100 100" className="absolute inset-0 size-full overflow-visible" fill="currentColor">
+      <line x1="2" y1="98" x2="98" y2="2" stroke="currentColor" strokeOpacity="0.55" strokeWidth={stroke} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      <text x={pa} y={pa + CAP * f} fontSize={f}>{a}</text>
+      <text x={100 - pb} y={100 - pb} fontSize={f} textAnchor="end">{b}</text>
+    </svg>
+  )
+}
+
 /**
  * The grade as the card prints it. A split grade (e.g. A//A-) is never shrunk onto
  * one line: a diagonal halves the grade's square, the first grade sits above it
@@ -104,14 +138,26 @@ export function GradeMark({ grade, className, splitClassName }: { grade: string 
     <div
       role="img"
       aria-label={`Grade: ${parts.join(' / ')}`}
-      className={cn('@container relative aspect-square font-display font-black', splitClassName)}
+      className={cn('relative aspect-square font-display font-black', splitClassName)}
     >
-      <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
-        <line x1="4" y1="96" x2="96" y2="4" stroke="currentColor" strokeOpacity="0.55" strokeWidth="2.5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-      </svg>
-      <span aria-hidden className="absolute left-0 top-0 text-[56cqw] leading-[0.78]">{displayGrade(parts[0])}</span>
-      <span aria-hidden className="absolute bottom-0 right-0 text-[56cqw] leading-[0.78]">{displayGrade(parts[1])}</span>
+      <SplitGrade parts={parts} margin={5} />
     </div>
+  )
+}
+
+/** A split grade written on one line with a thick slash (A / A–), for wide, short spaces. */
+export function GradeLine({ grade, className }: { grade: string | null | undefined; className?: string }) {
+  const parts = gradeParts(grade)
+  return (
+    <p className={cn('flex items-center font-display font-black leading-none whitespace-nowrap', className)}>
+      <span className="sr-only">Grade: {parts.join(' / ') || 'none'}</span>
+      {parts.length ? parts.map((p, i) => (
+        <span key={i} aria-hidden className="flex items-center">
+          {i > 0 && <span className="mx-[0.22em] inline-block h-[0.74em] w-[0.15em] -skew-x-[20deg] bg-current" />}
+          {displayGrade(p)}
+        </span>
+      )) : <span aria-hidden>—</span>}
+    </p>
   )
 }
 

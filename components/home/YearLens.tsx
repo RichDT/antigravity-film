@@ -10,30 +10,27 @@ import { motion } from "framer-motion";
 import { ChevronRight, ChevronLeft, Trophy, Eye, Star, Ticket, CalendarDays, Clapperboard, Tv, CircleHelp, Play } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { ThisWeekStrip } from "@/components/ThisWeekStrip";
+import { SplitGrade, gradeParts, displayGrade } from "@/components/admit-one/ticket";
 import { MemberActionsProvider, FilmStatusIcons } from "@/components/community/FilmStatusControls";
 import { HomeSearch } from "@/components/HomeSearch";
 import { FestivalBadge, groupBySource, ReleaseLine } from "@/components/AnticipationBoard";
 import type { AnticipationFilm } from "@/lib/awards";
 import type { YearSummary, PeerWin, PreTop, RpNominee } from "@/lib/home-data";
+import { rankYear, gv, type TopItem, type TicketInfo } from "@/lib/home-rank";
+import { HeroCarousel, MiniTicket, type TicketFilm } from "@/components/home/HeroTicket";
 
 // ── shared helpers ───────────────────────────────────────────────────────
-const GV: Record<string, number> = { "A+": 15, A: 14, "A-": 13, "B+": 12, B: 11, "B-": 10, "C+": 9, C: 8, "C-": 7, "D+": 6, D: 5, "D-": 4, "F+": 3, F: 2, "F-": 1 };
-const gv = (g: string) => !g || g === "-" ? 0 : g.includes("//") ? g.split("//").reduce((s, p) => s + (GV[p.trim()] || 0), 0) / 2 : GV[g.trim()] || 0;
-const gradeColor = (g: string) => ({ A: "bg-emerald-600 text-white", B: "bg-sky-600 text-white", C: "bg-amber-500 text-black", D: "bg-orange-600 text-white", F: "bg-red-600 text-white" } as Record<string, string>)[g?.[0]] ?? "bg-muted text-muted-foreground";
 
 export function GradeHex({ grade, size = "sm" }: { grade: string; size?: "sm" | "lg" }) {
-  const box = size === "lg" ? "w-12 h-12" : "w-8 h-8";
-  const parts = grade?.split(/\/+/).map(g => g.trim()).filter(Boolean) ?? [];
-  const dash = (g: string) => g.replace(/-/g, "–");
+  const box = size === "lg" ? "w-12 h-12" : "w-9 h-9";
+  const parts = gradeParts(grade);
   return (
-    <div className={`${box} stock @container relative shrink-0 rounded-[5px] font-display font-black text-ink`}>
+    <div className={`${box} stock relative shrink-0 rounded-[5px] font-display font-black text-ink`}>
       {parts.length < 2 ? (
-        <span className={`absolute inset-0 flex items-center justify-center leading-none ${size === "lg" ? "text-[1.6rem]" : "text-[1.05rem]"}`}>{parts[0] ? dash(parts[0]) : "–"}</span>
+        <span className={`absolute inset-0 flex items-center justify-center leading-none ${size === "lg" ? "text-[1.6rem]" : "text-[1.15rem]"}`}>{parts[0] ? displayGrade(parts[0]) : "–"}</span>
       ) : (
-        <span role="img" aria-label={`Grade: ${parts.join(" / ")}`} className="absolute inset-[3px]">
-          <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full"><line x1="6" y1="94" x2="94" y2="6" stroke="currentColor" strokeOpacity="0.5" strokeWidth="1.5" vectorEffect="non-scaling-stroke" /></svg>
-          <span aria-hidden className="absolute left-0 top-0 text-[52cqw] leading-[0.8]">{dash(parts[0])}</span>
-          <span aria-hidden className="absolute right-0 bottom-0 text-[52cqw] leading-[0.8]">{dash(parts[1])}</span>
+        <span role="img" aria-label={`Grade: ${parts.join(" / ")}`} className="absolute inset-[2px]">
+          <SplitGrade parts={parts} margin={6} stroke={1.25} />
         </span>
       )}
     </div>
@@ -185,10 +182,9 @@ type Props = {
   peers: PeerWin[];
   preTop: PreTop[];
   rpNoms: RpNominee[];
-  /** This year's No. 1 so far as an Admit One ticket (built on the server). */
-  hero?: React.ReactNode;
+  /** Credits and quotes for the films drawn as tickets (built on the server). */
+  tickets: Record<number, TicketInfo>;
 };
-type TopItem = { key: string | number; film: string; filmId: number | null; grade: string; wins: number; noms: number; rank: number };
 type Metric = "graded" | "aCount" | "nominated" | "awarded" | "dominance";
 
 export default function YearLens(p: Props) {
@@ -212,16 +208,26 @@ export default function YearLens(p: Props) {
   const topTen = useMemo(() => {
     const cache = new Map<number, TopItem[]>();
     return (year: number): TopItem[] => {
-      if (cache.has(year)) return cache.get(year)!;
-      const stat = (t: string) => dbStats[year]?.[t] || { wins: 0, noms: 0 };
-      const st = rawFilmsData.filter(f => String(f.year).trim() === String(year));
-      const src = st.length
-        ? st.map(f => ({ key: f.id, film: f.title, filmId: filmIdMap[`${year}|${f.title.toLowerCase()}`] ?? null, grade: f.grade || "-", ...stat(f.title) }))
-        : dbFilmsData.filter(f => f.release_year === year).map(f => ({ key: f.film_id, film: f.title, filmId: f.film_id, grade: f.grade || "-", ...stat(f.title) }));
-      const out = src.sort((a, b) => gv(b.grade) - gv(a.grade) || b.wins - a.wins || b.noms - a.noms).slice(0, 10).map((x, i) => ({ ...x, rank: i + 1 }));
-      cache.set(year, out); return out;
+      if (!cache.has(year)) cache.set(year, rankYear(year, { rawFilmsData, dbStats, filmIdMap, dbFilmsData }));
+      return cache.get(year)!;
     };
   }, [rawFilmsData, dbStats, filmIdMap, dbFilmsData]);
+
+  const asTicket = (filmId: number, title: string, year: number, grade: string, extra: Partial<TicketFilm> = {}): TicketFilm =>
+    ({ filmId, title, year, grade, ...(p.tickets[filmId] ?? { directors: [], writers: [], quote: null }), ...extra });
+  // The hero cycles through this year's Top 10 so far
+  const heroFilms = useMemo(() => {
+    const y = anticipationYear;
+    return topTen(y).filter(it => it.filmId).map(it => {
+      const n = considerationCounts[it.film.toLowerCase()] ?? 0;
+      // nominations and wins are the ballot; considerations are their own record, never called nominations
+      const stats = it.wins ? { label: "Ballot", text: `${it.wins} ${it.wins === 1 ? "win" : "wins"} · ${it.noms} ${it.noms === 1 ? "nomination" : "nominations"}` }
+        : it.noms ? { label: "Ballot", text: `${it.noms} ${it.noms === 1 ? "nomination" : "nominations"}` }
+        : n ? { label: "Consid.", text: `${n} ${n === 1 ? "consideration" : "considerations"}` } : null;
+      return asTicket(it.filmId!, it.film, y, it.grade, { rank: it.rank, stats });
+    });
+  }, [topTen, anticipationYear, considerationCounts, p.tickets]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hero = heroFilms.length ? <HeroCarousel films={heroFilms} year={anticipationYear} /> : null;
 
   const peersBy = useMemo(() => {
     const m = new Map<number, PeerWin[]>();
@@ -267,11 +273,12 @@ export default function YearLens(p: Props) {
   const maxV = Math.max(1, ...asc.map(metricVal));
   const pos = (yr: number) => ((yr - asc[0].yr + 0.5) / asc.length) * 100;
   const tall = true;
-  const labelFor = (x: YearSummary) => {
-    if (x.yr < RP_START) return (peersBy.get(x.yr)?.find(w => w.org === "Oscars")?.title) ?? preTop.find(t => t.yr === x.yr)?.title ?? "";
-    if (x.rp_bp) return x.rp_bp;
-    const t = topTen(x.yr)[0]; return t ? `${t.film} · so far` : "";
+  const labelParts = (x: YearSummary): { title: string; note?: string } => {
+    if (x.yr < RP_START) return { title: (peersBy.get(x.yr)?.find(w => w.org === "Oscars")?.title) ?? preTop.find(t => t.yr === x.yr)?.title ?? "" };
+    if (x.rp_bp) return { title: x.rp_bp };
+    const t = topTen(x.yr)[0]; return t ? { title: t.film, note: "so far" } : { title: "" };
   };
+  const labelFor = (x: YearSummary) => { const l = labelParts(x); return l.note ? `${l.title} · ${l.note}` : l.title; };
   const metricText = (x: YearSummary) => {
     const y = yearStats.get(x.yr)!;
     if (x.yr < RP_START && metric !== "graded") return "before Rich Picks";
@@ -311,7 +318,10 @@ export default function YearLens(p: Props) {
               <div className="absolute -top-9 z-10 pointer-events-none transition-[left] duration-75" style={{ left: `${l}%`, transform: `translateX(${l > 85 ? "-92%" : l < 12 ? "-8%" : "-50%"})` }}>
                 <div className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] shadow-lg border ${hover !== null && hover !== selected ? "bg-secondary border-foreground/25" : "bg-card border-accent/60"}`}>
                   <span className={`font-display font-black text-[15px] mr-1.5 ${hover !== null && hover !== selected ? "text-foreground" : "text-accent"}`}>{x.yr}</span>
-                  <span className="text-muted-foreground">{labelFor(x)}{tall ? ` · ${metricText(x)}` : ""}</span>
+                  {(() => { const l = labelParts(x); return <>
+                    {l.title && <span className="font-display font-black text-[15px] text-muted-foreground mr-1.5">{l.title}</span>}
+                    <span className="text-muted-foreground">{[l.note, tall ? metricText(x) : null].filter(Boolean).join(" · ")}</span>
+                  </>; })()}
                 </div>
               </div>
             );
@@ -407,17 +417,11 @@ export default function YearLens(p: Props) {
   const nominees = rpNoms.filter(n => n.yr === shown);
   const leader = top[0];
   const pickBlock = shown >= RP_START && (
-    <div className={`p-5 ${s.rp_bp ? "stock rounded-[14px]" : "rounded-[14px] border-2 border-dashed border-sky-500/40 bg-sky-500/[0.04]"}`}>
-      <p className={`text-[11px] uppercase tracking-ticket mb-3 flex items-center gap-1.5 ${s.rp_bp ? "text-ink-muted" : "text-sky-300"}`}><Trophy className="w-3.5 h-3.5" />Rich’s Best Picture</p>
-      {s.rp_bp ? (() => {
-        const g = top.find(t => t.film === s.rp_bp)?.grade;
-        return (
-          <div className="flex items-center gap-3">
-            {g && <GradeHex grade={g} size="lg" />}
-            <Link href={`/film/${s.rp_bp_id}`} className="font-display text-4xl font-black uppercase leading-[0.9] text-balance hover:opacity-75">{s.rp_bp}</Link>
-          </div>
-        );
-      })() : nominees.length ? (
+    <div className={`rounded-[14px] border-2 border-dashed p-4 ${s.rp_bp ? "border-primary/45" : "border-sky-500/40 bg-sky-500/[0.04]"}`}>
+      <p className={`text-[11px] uppercase tracking-ticket mb-3 flex items-center gap-1.5 ${s.rp_bp ? "text-primary" : "text-sky-300"}`}><Trophy className="w-3.5 h-3.5" />Rich’s Best Picture</p>
+      {s.rp_bp && s.rp_bp_id ? (
+        <MiniTicket f={asTicket(s.rp_bp_id, s.rp_bp, shown, top.find(t => t.filmId === s.rp_bp_id || t.film === s.rp_bp)?.grade ?? "")} />
+      ) : nominees.length ? (
         <div>
           <p className="font-display text-2xl font-black uppercase text-foreground/85">Winner still to come</p>
           <p className="text-xs text-muted-foreground mt-1 mb-2">The nominees:</p>
@@ -426,7 +430,9 @@ export default function YearLens(p: Props) {
       ) : (
         <div>
           <p className="font-display text-2xl font-black uppercase text-foreground/85">Not yet named</p>
-          {leader && <p className="text-xs text-muted-foreground mt-1">Highest graded so far: <Link href={`/film/${leader.filmId}`} className="text-foreground hover:text-accent">{leader.film}</Link></p>}
+          {leader?.filmId ? (
+            <div className="mt-3"><MiniTicket f={asTicket(leader.filmId, leader.film, shown, leader.grade)} label="Highest graded so far" /></div>
+          ) : null}
         </div>
       )}
     </div>
@@ -532,7 +538,10 @@ export default function YearLens(p: Props) {
     <div className="absolute top-0.5 z-10 pointer-events-none" style={{ left: `${pos(shown)}%`, transform: `translateX(${pos(shown) > 80 ? "-90%" : pos(shown) < 20 ? "-10%" : "-50%"})` }}>
       <div className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] border shadow ${hover !== null && hover !== selected ? "bg-secondary border-foreground/25" : "bg-card border-accent/60"}`}>
         <span className={`font-display font-black mr-1 ${hover !== null && hover !== selected ? "text-foreground" : "text-accent"}`}>{shown}</span>
-        <span className="text-muted-foreground">{labelFor(byYear.get(shown)!)}</span>
+        {(() => { const l = labelParts(byYear.get(shown)!); return <>
+          {l.title && <span className="font-display font-black text-muted-foreground">{l.title}</span>}
+          {l.note && <span className="text-muted-foreground"> · {l.note}</span>}
+        </>; })()}
       </div>
     </div>
   );
@@ -716,7 +725,7 @@ export default function YearLens(p: Props) {
           <HomeSearch className="mt-4 md:mt-0 md:ml-auto md:w-72 md:shrink-0" {...yearSearch} placeholder="Search films, people or a year" />
         </div>
       </div>
-      {p.hero && <div className="px-4 md:px-8 mt-7">{p.hero}</div>}
+      {hero && <div className="px-4 md:px-8 mt-7">{hero}</div>}
       <div className="px-6 md:px-8 mt-7"><ThisWeekStrip films={anticipationFilms} boardAnchor="/season" boardLabel={`Full ${anticipationYear} season`} /></div>
 
       <div className="px-6 mt-8 md:hidden">{lensHeading("swipe to change years")}</div>
@@ -764,7 +773,7 @@ export default function YearLens(p: Props) {
       <div className="hidden lg:block">
         <div className="max-w-[1240px] mx-auto px-12 pt-20 pb-28">
           {header}
-          {p.hero && <div className="mb-14">{p.hero}</div>}
+          {hero && <div className="mb-14">{hero}</div>}
           <div className="mb-10"><ThisWeekStrip films={anticipationFilms} boardAnchor="/season" boardLabel={`Full ${anticipationYear} season`} /></div>
           {lensHeading("hover to preview a year, click to keep it")}
           {scrubber}

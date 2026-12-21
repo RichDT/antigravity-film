@@ -1,46 +1,164 @@
-// The homepage hero: this year's No. 1 so far as an Admit One ticket, like the share card.
-import Link from "next/link";
-import { Ticket, TicketLabel, TicketRows, GradeMark, pillClass } from "@/components/admit-one/ticket";
+// Admit One tickets for the homepage: the hero, which cycles through this year's Top 10 so far,
+// and the narrow ticket for Rich's Best Picture.
+"use client";
 
-export type HeroFilm = {
-  filmId: number; title: string; year: number; grade: string; rank: number;
-  directors: string[]; writers: string[]; quote: string | null; hasReview: boolean; stats: string | null;
-};
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { Ticket, TicketLabel, TicketRows, GradeMark, GradeLine, Notches, pillClass } from "@/components/admit-one/ticket";
+import type { TicketInfo } from "@/lib/home-rank";
+
+export type TicketFilm = { filmId: number; title: string; year: number; grade: string; rank?: number; stats?: { label: string; text: string } | null } & TicketInfo;
 
 const join = (n: string[]) => n.length < 2 ? (n[0] ?? "") : n.length === 2 ? `${n[0]} & ${n[1]}` : `${n.slice(0, -1).join(", ")} & ${n[n.length - 1]}`;
 
-export function HeroTicket({ f }: { f: HeroFilm }) {
+function creditRows(f: TicketFilm) {
   const dir = join(f.directors), wri = join(f.writers);
   const rows: { label: string; value: React.ReactNode }[] = [];
   if (dir && dir === wri) rows.push({ label: "Dir. & Wri.", value: dir });
   else { if (dir) rows.push({ label: "Dir.", value: dir }); if (wri) rows.push({ label: "Wri.", value: wri }); }
-  rows.push({ label: "Rank", value: <Link href={`/year/${f.year}`} className="hover:underline underline-offset-2">No. {f.rank} of {f.year} so far</Link> });
-  if (f.stats) rows.push({ label: "Ballot", value: f.stats });
+  return rows;
+}
+
+function HeroTicket({ f, live }: { f: TicketFilm; live: boolean }) {
+  const rows = creditRows(f);
+  rows.push({ label: "Rank", value: <Link href={`/year/${f.year}`} tabIndex={live ? 0 : -1} className="hover:underline underline-offset-2">No. {f.rank} of {f.year} so far</Link> });
+  if (f.stats) rows.push({ label: f.stats.label, value: f.stats.text });
   return (
-    <section aria-label={`${f.year}: the best so far`} className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-700">
-      <Ticket
-        stub={
-          <>
-            <TicketLabel>Grade</TicketLabel>
-            <div className="flex flex-1 items-center">
-              <GradeMark grade={f.grade} className="text-[8rem] md:text-[9.5rem]" splitClassName="w-40 md:w-52" />
-            </div>
-            <Link href={f.hasReview ? `/film/${f.filmId}#review` : `/film/${f.filmId}`} className={pillClass(true)}>
-              {f.hasReview ? "Read the review" : "View the film"}
-            </Link>
-          </>
-        }
-      >
-        <div className="flex items-center justify-between gap-4">
-          <TicketLabel as="span">Admit one · the year’s best so far</TicketLabel>
-          <TicketLabel as="span">{f.year}</TicketLabel>
+    <Ticket
+      className="h-full"
+      stub={
+        <>
+          <TicketLabel>Grade</TicketLabel>
+          <div className="flex flex-1 items-center">
+            <GradeMark grade={f.grade} className="text-[8rem] md:text-[9.5rem]" splitClassName="w-40 md:w-52" />
+          </div>
+          <Link href={f.quote ? `/film/${f.filmId}#review` : `/film/${f.filmId}`} tabIndex={live ? 0 : -1} className={pillClass(true)}>
+            {f.quote ? "Read the review" : "View the film"}
+          </Link>
+        </>
+      }
+    >
+      <div className="flex items-center justify-between gap-4">
+        <TicketLabel as="span">Admit one · No. {f.rank} so far</TicketLabel>
+        <TicketLabel as="span">{f.year}</TicketLabel>
+      </div>
+      <h2 className="font-display text-6xl font-black uppercase leading-[0.85] text-balance break-words md:text-8xl">
+        <Link href={`/film/${f.filmId}`} tabIndex={live ? 0 : -1} className="hover:opacity-80">{f.title}</Link>
+      </h2>
+      <TicketRows rows={rows} />
+      {f.quote && <p className="max-w-prose text-sm leading-relaxed text-pretty">“{f.quote}”</p>}
+    </Ticket>
+  );
+}
+
+const STEP_MS = 8000;
+
+/**
+ * The year's Top 10 so far, one ticket at a time. It moves on every few seconds, crossfading, and
+ * holds while the pointer or keyboard focus is on it, while it is scrolled out of view, when the
+ * visitor has paused it, or when they ask their system for reduced motion.
+ */
+export function HeroCarousel({ films, year }: { films: TicketFilm[]; year: number }) {
+  const [i, setI] = useState(0);
+  const [held, setHeld] = useState(false);      // pointer or focus inside
+  const [paused, setPaused] = useState(false);  // the visitor's pause button
+  const [visible, setVisible] = useState(false);
+  const [still, setStill] = useState(false);    // prefers-reduced-motion
+  const ref = useRef<HTMLElement>(null);
+  const swipe = useRef<number | null>(null);
+  const n = films.length;
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const set = () => setStill(mq.matches); set();
+    mq.addEventListener("change", set); return () => mq.removeEventListener("change", set);
+  }, []);
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting && e.intersectionRatio > 0.4), { threshold: [0, 0.4, 1] });
+    io.observe(el); return () => io.disconnect();
+  }, []);
+  const running = n > 1 && visible && !held && !paused && !still;
+  useEffect(() => {
+    if (!running) return;
+    const t = setTimeout(() => setI(x => (x + 1) % n), STEP_MS);
+    return () => clearTimeout(t);
+  }, [running, i, n]);
+
+  if (!n) return null;
+  const go = (k: number) => setI(((k % n) + n) % n);
+  const btn = "touch-target inline-flex size-9 items-center justify-center rounded-full border border-foreground/40 text-foreground hover:bg-foreground hover:text-background transition-colors";
+
+  return (
+    <section ref={ref} aria-roledescription="carousel" aria-label={`Rich’s Top 10 of ${year} so far`}
+      onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setHeld(false); }}
+      className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-700">
+      {/* every ticket shares one grid cell, so the tallest sets the height and nothing jumps; a sideways swipe turns it */}
+      <div className="grid" style={{ touchAction: "pan-y" }}
+        onPointerDown={e => { if (e.pointerType !== "mouse") swipe.current = e.clientX; }}
+        onPointerUp={e => { const x0 = swipe.current; swipe.current = null; if (x0 == null) return; const dx = e.clientX - x0; if (Math.abs(dx) > 48) go(i + (dx < 0 ? 1 : -1)); }}
+        onPointerCancel={() => { swipe.current = null; }}>
+        {films.map((f, k) => (
+          <div key={f.filmId} role="group" aria-roledescription="slide" aria-label={`No. ${f.rank}: ${f.title}`} aria-hidden={k !== i}
+            className={`[grid-area:1/1] transition-opacity ${k === i ? "opacity-100 duration-500 delay-200 ease-out" : "pointer-events-none opacity-0 duration-200 ease-in"}`}>
+            <HeroTicket f={f} live={k === i} />
+          </div>
+        ))}
+      </div>
+      {n > 1 && (
+        <div className="mt-4 flex items-center gap-3">
+          <button onClick={() => go(i - 1)} aria-label="Previous film" className={btn}><ChevronLeft className="size-4" /></button>
+          <span className="flex-1 text-center text-xs tabular-nums text-muted-foreground sm:hidden" aria-live="polite">{i + 1} / {n}</span>
+          <ol className="hidden flex-1 flex-wrap items-center justify-center gap-1.5 sm:flex">
+            {films.map((f, k) => (
+              <li key={f.filmId}>
+                <button onClick={() => go(k)} aria-label={`No. ${f.rank}: ${f.title}`} aria-current={k === i ? "true" : undefined}
+                  className={`touch-target h-7 min-w-7 rounded-full px-2 text-[11px] tabular-nums transition-colors ${k === i ? "bg-primary text-ink" : "text-muted-foreground hover:text-foreground"}`}>
+                  {f.rank}
+                </button>
+              </li>
+            ))}
+          </ol>
+          {!still && (
+            <button onClick={() => setPaused(p => !p)} aria-label={paused ? "Play" : "Pause"} className={btn}>
+              {paused ? <Play className="size-3.5" fill="currentColor" /> : <Pause className="size-3.5" fill="currentColor" />}
+            </button>
+          )}
+          <button onClick={() => go(i + 1)} aria-label="Next film" className={btn}><ChevronRight className="size-4" /></button>
         </div>
-        <h2 className="font-display text-6xl font-black uppercase leading-[0.85] text-balance break-words md:text-8xl">
-          <Link href={`/film/${f.filmId}`} className="hover:opacity-80">{f.title}</Link>
-        </h2>
-        <TicketRows rows={rows} />
-        {f.quote && <p className="max-w-prose text-sm leading-relaxed text-pretty">“{f.quote}”</p>}
-      </Ticket>
+      )}
     </section>
+  );
+}
+
+/** A narrow, upright version of the share card, for Rich's Best Picture. */
+export function MiniTicket({ f, label = "Admit one" }: { f: TicketFilm; label?: string }) {
+  const rows = creditRows(f);
+  return (
+    <article className="stock flex flex-col rounded-[14px]">
+      <div className="flex flex-col gap-3 p-5">
+        <div className="flex items-center justify-between gap-3">
+          <TicketLabel as="span" className="text-[10px]">{label}</TicketLabel>
+          <TicketLabel as="span" className="text-[10px]">{f.year}</TicketLabel>
+        </div>
+        <h3 className="font-display text-4xl font-black uppercase leading-[0.86] text-balance break-words">
+          <Link href={`/film/${f.filmId}`} className="hover:opacity-75">{f.title}</Link>
+        </h3>
+        <TicketRows rows={rows} className="text-xs [&>div]:flex-col [&>div]:items-start [&>div]:gap-0.5 [&>div]:py-1.5 [&_dt]:w-auto [&_dt]:text-[10px]" />
+        {f.quote && <p className="line-clamp-3 text-[11px] leading-relaxed">“{f.quote}”</p>}
+      </div>
+      <div aria-hidden className="relative h-0 border-t-2 border-dashed border-perforation"><Notches size="sm" /></div>
+      <div className="flex items-center justify-between gap-3 px-5 py-4">
+        <div className="flex items-center gap-2.5">
+          <TicketLabel as="span" className="text-[9px] [writing-mode:vertical-rl] rotate-180">Grade</TicketLabel>
+          <GradeLine grade={f.grade} className="text-6xl" />
+        </div>
+        <Link href={f.quote ? `/film/${f.filmId}#review` : `/film/${f.filmId}`} className="text-right text-[10px] uppercase tracking-ticket text-ink-muted hover:text-ink">
+          {f.quote ? <>Full<br />review</> : <>View<br />film</>}
+        </Link>
+      </div>
+    </article>
   );
 }

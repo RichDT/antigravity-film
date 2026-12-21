@@ -1,6 +1,7 @@
 // Data for the homepage year lens and the season page.
 import { query } from "@/lib/db";
 import { FESTIVAL_COLUMNS, type FestivalPremiere } from "@/lib/release";
+import type { TicketInfo } from "@/lib/home-rank";
 import { filmsData } from "@/lib/films-data";
 import { getAllRichPicksStats, getFilmIdMap, getDBFilmsForDisplay, getTopFilmPerYear, getAnticipationBoardFilms, getConsiderationCounts } from "@/lib/awards";
 
@@ -93,4 +94,22 @@ export async function loadSeason(year: number): Promise<SeasonFilm[]> {
     where (f.film_id in (select film_id from unseen_films where year=$1))
        or (f.release_year=$1 and coalesce(r.grade,'')<>'')`, [year]);
   return res.rows as SeasonFilm[];
+}
+
+/** Credits and a quote for each film to be drawn as a ticket (the homepage hero and Rich's Best Picture). */
+export async function loadTickets(ids: number[]): Promise<Record<number, TicketInfo>> {
+  const out: Record<number, TicketInfo> = {};
+  if (!ids.length) return out;
+  for (const id of ids) out[id] = { directors: [], writers: [], quote: null };
+  const [crew, reviews] = await Promise.all([
+    query(`SELECT fc.film_id, fc.crew_role, p.name FROM film_crew fc JOIN people p USING (person_id)
+           WHERE fc.film_id = ANY($1::int[]) AND fc.crew_role IN ('Director', 'Writer') ORDER BY fc.film_id, fc.crew_role, p.person_id`, [ids]),
+    query(`SELECT film_id, left(review_text, 400) AS t FROM reviews WHERE film_id = ANY($1::int[])`, [ids]),
+  ]);
+  for (const r of crew.rows) (r.crew_role === 'Director' ? out[r.film_id].directors : out[r.film_id].writers).push(r.name);
+  for (const r of reviews.rows) {
+    const text = String(r.t || '').replace(/\*([^*]+)\*/g, '$1').replace(/\s+/g, ' ').trim();
+    if (text) out[r.film_id].quote = text.length > 220 ? text.slice(0, 220).replace(/\s\S*$/, '') + '…' : text;
+  }
+  return out;
 }
