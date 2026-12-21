@@ -1,3 +1,4 @@
+import type React from "react";
 // The right-hand side of a year page's header: a ticket for the year's Rich Picks Best Picture (or, while the
 // season is open, the highest-graded film so far) and the spread of the year's grades. Display only: every figure
 // comes from data the page already loads.
@@ -11,12 +12,15 @@ export type YearTicketFilm = {
   grade: string;
   directors: string[];
   stats: { label: string; text: string } | null;
+  /** Category pages: credit rows in place of Dir. + stats, and the title's own link (a person, say). */
+  rows?: { label: string; value: React.ReactNode }[];
+  titleHref?: string;
 };
 
 const join = (n: string[]) => n.length < 2 ? (n[0] ?? "") : n.length === 2 ? `${n[0]} and ${n[1]}` : `${n.slice(0, -1).join(", ")}, and ${n[n.length - 1]}`;
 
 export function YearTicket({ film, label, year }: { film: YearTicketFilm; label: string; year: number }) {
-  const rows = [
+  const rows = film.rows ?? [
     ...(film.directors.length ? [{ label: film.directors.length > 1 ? "Dirs." : "Dir.", value: join(film.directors) }] : []),
     ...(film.stats ? [{ label: film.stats.label, value: film.stats.text }] : []),
   ];
@@ -36,8 +40,8 @@ export function YearTicket({ film, label, year }: { film: YearTicketFilm; label:
         <TicketLabel as="span" className="text-[10px]">{label}</TicketLabel>
         <TicketLabel as="span" className="text-[10px]">{year}</TicketLabel>
       </div>
-      <h2 className="font-display text-4xl md:text-5xl font-black uppercase leading-[0.86] text-balance break-words">
-        <Link href={`/film/${film.filmId}`} className="hover:opacity-75">{film.title}</Link>
+      <h2 className={`font-display font-black uppercase leading-[0.86] text-balance break-words ${film.title.length > 22 ? "text-3xl md:text-[2.6rem]" : "text-4xl md:text-5xl"}`}>
+        <Link href={film.titleHref ?? `/film/${film.filmId}`} className="hover:opacity-75">{film.title}</Link>
       </h2>
       <TicketRows rows={rows} className="text-xs [&_dt]:w-16 [&_dt]:text-[10px] [&>div]:py-1.5 [&>div:last-child]:border-b-0" />
     </Ticket>
