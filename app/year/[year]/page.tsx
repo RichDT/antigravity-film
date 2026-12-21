@@ -38,6 +38,7 @@ import {
 import { LinkedNamesList, OtherAwardsRow } from "@/components/award-icons";
 import { UnseenFilmsTable } from "@/components/unseen-films-table";
 import { AnticipationBoard } from "@/components/AnticipationBoard";
+import { GradeHex } from "@/components/home/YearLens";
 import { getUnseenFilmsForYear } from "@/lib/unseen-films";
 import { queryCached as query } from "@/lib/db";
 import { filmsData as filmsRawData } from "@/lib/films-data";
@@ -111,15 +112,6 @@ function getCategoryIcon(iconName: string) {
   return icons[iconName] || Award;
 }
 
-function getGradeColor(grade: string): string {
-  const letter = grade.charAt(0);
-  const colors: Record<string, string> = {
-    A: "bg-emerald-600 text-white", B: "bg-sky-600 text-white",
-    C: "bg-amber-500 text-black", D: "bg-orange-600 text-white", F: "bg-red-600 text-white",
-  };
-  return colors[letter] || "bg-muted text-muted-foreground";
-}
-
 function formatSubtitle(wins?: number, noms?: number): string {
   if (wins && noms) {
     return `${wins} ${wins === 1 ? 'Win' : 'Wins'} · ${noms} ${noms === 1 ? 'Nomination' : 'Nominations'}`;
@@ -133,58 +125,17 @@ function formatConsiderationCount(n: number): string {
   return n === 0 ? "No considerations yet" : `${n} ${n === 1 ? 'Consideration' : 'Considerations'}`;
 }
 
-function GradeHex({ grade }: { grade: string }) {
-  if (!grade) return <div className="w-5 h-6 max-sm:w-7 max-sm:h-8 clip-hexagon flex items-center justify-center flex-shrink-0 text-[10px] font-bold bg-muted text-muted-foreground">-</div>;
-
-  if (grade.includes("//")) {
-    const parts = grade.split("//");
-    return (
-      <div className={`w-5 h-6 max-sm:w-7 max-sm:h-8 clip-hexagon flex flex-col items-center justify-center flex-shrink-0 font-bold leading-none ${getGradeColor(parts[0])}`}>
-        <span className="text-[6.5px] leading-none -translate-y-[0.5px]">{parts[0]}</span>
-        <div className="w-3.5 max-sm:w-4 h-[1px] bg-white/80 my-[0.5px]"></div>
-        <span className="text-[6.5px] leading-none translate-y-[0.5px]">{parts[1]}</span>
-      </div>
-    );
-  }
-
-  return (
-    <div className={`w-5 h-6 max-sm:w-7 max-sm:h-8 clip-hexagon flex items-center justify-center flex-shrink-0 text-[9px] font-bold ${getGradeColor(grade)}`}>
-      {grade}
-    </div>
-  );
-}
-
 function GroupHeader({ group, index }: { group: typeof CATEGORY_GROUPS[0]; index: number }) {
   const uniqueIcons = [...new Set(group.icons)];
-
   return (
-    <div className="col-span-full mt-8 first:mt-0 mb-4 animate-in slide-in-from-left-4 fade-in duration-500" style={{ animationDelay: `${index * 100}ms` }}>
-      {index > 0 && (
-        <div className="flex items-center gap-4 mb-4">
-          <div className="h-px flex-1 bg-gradient-to-r from-transparent via-border to-transparent" />
-        </div>
-      )}
-
-      <div className="flex items-center gap-2">
-        <div className="flex items-center gap-1">
-          {uniqueIcons.map((iconName, i) => {
-            const Icon = getCategoryIcon(iconName);
-            return (
-              <div key={i} className="w-6 h-7 clip-hexagon bg-border/50 flex items-center justify-center">
-                <div className="clip-hexagon bg-muted/60 flex items-center justify-center" style={{ width: "calc(100% - 3px)", height: "calc(100% - 3px)" }}>
-                  <Icon className="w-3 h-3 text-muted-foreground" />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <h2 className="font-serif text-lg font-semibold text-foreground tracking-wide">
-          {group.label}
-        </h2>
-
-        <div className="h-px flex-1 bg-gradient-to-r from-border/60 to-transparent" />
-      </div>
+    <div className="col-span-full mt-10 first:mt-0 mb-1 animate-in slide-in-from-left-4 fade-in duration-500" style={{ animationDelay: `${index * 100}ms` }}>
+      <h2 className="flex items-center gap-3 font-display text-3xl md:text-4xl font-black uppercase leading-none">
+        <span aria-hidden className="flex items-center gap-1 text-muted-foreground">
+          {uniqueIcons.map((iconName, i) => { const Icon = getCategoryIcon(iconName); return <Icon key={i} className="w-4 h-4" />; })}
+        </span>
+        {group.label}
+        <span aria-hidden className="h-px flex-1 border-t border-dashed border-foreground/35" />
+      </h2>
     </div>
   );
 }
@@ -453,9 +404,10 @@ function NomineeRow({ nominee, isWinner, isActing, category }: { nominee: Nomine
   ) : null;
 
   return (
-    <div className={`p-4 md:p-5 flex flex-col md:flex-row gap-4 md:gap-6 bg-card hover:bg-card/80 transition-all border border-transparent rounded-2xl group ${isWinner ? 'shadow-md border-accent/20 ring-1 ring-accent/10 relative overflow-hidden bg-gradient-to-br from-card to-accent/5' : 'hover:border-border/60 hover:shadow-sm'}`}>
+    <div className={`px-3 py-3 flex flex-col md:flex-row gap-4 md:gap-6 rounded-[10px] transition-colors group ${isWinner ? 'border-l-4 border-primary rounded-l-[3px] pl-3' : 'hover:bg-secondary'}`}>
       <div className="flex-1 min-w-0 flex flex-col justify-center">
-        <div className={`font-serif text-[17px] md:text-lg mb-0.5 leading-tight ${isWinner ? 'text-accent font-bold' : 'text-foreground font-semibold group-hover:text-primary transition-colors'}`}>
+        {isWinner && <Trophy aria-label="Won" className="w-3.5 h-3.5 mb-1 text-[#8a6410]" />}
+        <div className={`font-display text-xl md:text-[1.4rem] uppercase leading-[0.95] mb-1 text-balance ${isWinner ? 'font-black' : 'font-extrabold'}`}>
           {typeof highlightText === 'string' && !isActing && nominee.film ? (
             <Link href={nominee.film_id ? `/film/${nominee.film_id}` : `/search?q=${encodeURIComponent(nominee.film)}`} className="touch-target hover:text-accent hover:underline transition-colors">{highlightText}</Link>
           ) : highlightText}
@@ -486,19 +438,17 @@ function CategoryCard({ category, index }: { category: Category; index: number }
   const isActing = isActingCategory(category.name);
 
   return (
-    <div className="bg-card border border-border rounded-lg overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both hover:border-accent/40 transition-colors" style={{ animationDelay: `${index * 50}ms` }}>
-      <Link href={`/categories/${category.name.toLowerCase().replace(/[\s\W]+/g, "-").replace(/^-+|-+$/g, "")}`} className="p-3 border-b border-border/50 flex items-center gap-2.5 hover:bg-secondary/50 transition-colors block">
-        <div className="w-8 h-9 clip-hexagon bg-accent/20 flex items-center justify-center flex-shrink-0 shadow-[0_0_10px_rgba(212,175,55,0.1)]">
-          <Icon className="w-4 h-4 text-accent" />
-        </div>
-        <h3 className="font-serif text-sm font-semibold group-hover:text-accent transition-colors">{category.name}</h3>
+    <div className="stock rounded-[14px] overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both" style={{ animationDelay: `${index * 50}ms` }}>
+      <Link href={`/categories/${category.name.toLowerCase().replace(/[\s\W]+/g, "-").replace(/^-+|-+$/g, "")}`} className="px-4 pt-4 pb-3 border-b-2 border-dashed border-perforation flex items-center gap-2.5 hover:bg-secondary transition-colors">
+        <Icon className="w-4 h-4 shrink-0 text-ink-muted" />
+        <h3 className="font-display text-2xl font-black uppercase leading-none">{category.name}</h3>
       </Link>
 
-      <div className="p-3 space-y-0.5">
+      <div className="p-2 space-y-0.5">
         {category.winner && <NomineeRow nominee={category.winner} isWinner={true} isActing={isActing} category={category} />}
 
         {category.nominees.length > 0 && category.winner && (
-          <div className="border-t border-border/30 my-1.5" />
+          <div className="border-t-2 border-dotted border-perforation mx-3 my-1" />
         )}
 
         {category.nominees.map((nominee, i) => (
@@ -585,17 +535,16 @@ function ConsiderationCard({
 
   return (
     <div
-      className="bg-card border border-sky-500/25 rounded-lg overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both hover:border-sky-400/50 transition-colors"
+      className="stock rounded-[14px] overflow-hidden ring-2 ring-sky-400/70 animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both"
       style={{ animationDelay: `${index * 50}ms` }}
     >
-      <Link href={catSlug} className="p-3 border-b border-sky-500/20 bg-sky-500/5 flex items-center gap-2.5 hover:bg-sky-500/10 transition-colors block">
-        <div className="w-8 h-9 clip-hexagon bg-sky-500/20 flex items-center justify-center flex-shrink-0 shadow-[0_0_10px_rgba(56,189,248,0.12)]">
-          <Icon className="w-4 h-4 text-sky-400" />
-        </div>
-        <h3 className="font-serif text-sm font-semibold">{catName}</h3>
+      <Link href={catSlug} className="px-4 pt-4 pb-3 border-b-2 border-dashed border-perforation flex flex-wrap items-center gap-x-2.5 gap-y-1 hover:bg-secondary transition-colors">
+        <Icon className="w-4 h-4 shrink-0 text-sky-700" />
+        <h3 className="font-display text-2xl font-black uppercase leading-none">{catName}</h3>
+        <span className="ml-auto text-[10px] uppercase tracking-ticket text-sky-700">Considering</span>
       </Link>
 
-      <div className="p-3 space-y-0.5">
+      <div className="p-2 space-y-0.5">
         {rows.map(r => (
           <NomineeRow key={r.key} nominee={r.nominee} isWinner={false} isActing={isActing} category={r.rowCategory} />
         ))}
@@ -617,7 +566,7 @@ function ConsiderationsGrid({
 }) {
   if (Object.keys(grouped).length === 0) {
     return (
-      <div className="py-20 text-center text-muted-foreground italic border border-border/50 rounded-lg bg-card/20">
+      <div className="py-20 text-center text-muted-foreground italic border-2 border-dashed border-border rounded-[14px]">
         No considerations have been recorded for {year} yet.
       </div>
     );
@@ -809,7 +758,7 @@ export default async function YearPage(props: Props) {
   return (
     <div className="min-h-screen bg-background text-foreground">
       {/* Hero */}
-      <div className="pt-24 pb-6 px-6 md:px-10 border-b border-border bg-card/30">
+      <div className="pt-10 md:pt-14 pb-8 px-6 md:px-10 border-b border-dashed border-border">
         <div className="max-w-7xl mx-auto">
           <div className="flex items-center justify-between mb-3 text-muted-foreground hover:text-foreground">
             {prevYear ? (
@@ -824,19 +773,17 @@ export default async function YearPage(props: Props) {
             ) : <div />}
           </div>
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <h1 className="font-serif text-3xl md:text-4xl font-semibold text-foreground tracking-tight drop-shadow-sm">
-              Awards & Top Films
+            <h1 className="flex flex-col gap-2">
+              <span className="text-xs uppercase tracking-ticket text-muted-foreground">Awards &amp; Top Films</span>
+              <span className="font-display text-7xl md:text-9xl font-black leading-[0.82] text-primary">{year}</span>
             </h1>
-            <span className="font-serif text-3xl md:text-5xl font-bold text-accent drop-shadow-[0_0_15px_rgba(212,175,55,0.4)]">
-              {year}
-            </span>
           </div>
-          <p className="text-sm text-muted-foreground mt-1.5">
+          <p className="text-sm text-muted-foreground mt-3">
             {isPreRPYear ? "Historical Award Archive" : isUpcomingYear ? "Anticipated Films" : isPreSeason ? "Awards Season in Progress" : "Rich Picks for Film Excellence"}
           </p>
 
           {isPreRPYear && (
-            <div className="mt-4 flex items-start gap-3 bg-amber-500/10 border border-amber-500/30 rounded-lg px-4 py-3 text-sm">
+            <div className="mt-5 flex items-start gap-3 border-2 border-dashed border-amber-500/40 rounded-[14px] px-4 py-3 text-sm max-w-3xl">
               <Calendar className="w-4 h-4 mt-0.5 flex-shrink-0 text-amber-400" />
               <span className="text-amber-200/90">
                 <span className="font-semibold text-amber-300">Before Rich Picks</span>
@@ -846,7 +793,7 @@ export default async function YearPage(props: Props) {
           )}
 
           {isPreSeason && (
-            <div className="mt-4 flex items-start gap-3 bg-sky-500/10 border border-sky-500/30 rounded-lg px-4 py-3 text-sm">
+            <div className="mt-5 flex items-start gap-3 border-2 border-dashed border-sky-500/40 bg-sky-500/[0.04] rounded-[14px] px-4 py-3 text-sm max-w-3xl">
               <Sparkles className="w-4 h-4 mt-0.5 flex-shrink-0 text-sky-400" />
               <span className="text-sky-200/90">
                 {isUpcomingYear ? (
@@ -866,7 +813,7 @@ export default async function YearPage(props: Props) {
           )}
 
           {/* Legend */}
-          <div className="mt-6 flex flex-wrap items-center gap-3 text-xs text-muted-foreground bg-background/50 p-2 rounded-lg border border-border/50 inline-flex">
+          <div className="mt-6 inline-flex flex-wrap items-center gap-3 text-xs text-muted-foreground px-2 py-1.5 rounded-full border border-border">
             <span className="flex items-center gap-1.5 px-2">
               <Trophy className="w-3 h-3 text-accent" />
               <span className="font-medium text-foreground">Won</span>
@@ -891,14 +838,14 @@ export default async function YearPage(props: Props) {
 
           {/* Left: Top 10 Sidebar */}
           <div>
-            <h2 className="font-serif text-lg font-semibold mb-4 flex items-center gap-2 text-muted-foreground drop-shadow-sm">
-              <Star className="w-4 h-4 text-accent" />
+            <h2 className="font-display text-3xl font-black uppercase leading-none mb-4 flex items-center gap-2">
+              <Star className="w-4 h-4 text-primary" />
               Top 10 Films of {year}
             </h2>
-            <div className="bg-card border border-border rounded-lg overflow-hidden shadow-sm">
+            <div className="stock rounded-[14px] overflow-hidden">
               {currentTop10.map((item, i) => (
-                <div key={item.rank} className={`flex items-center gap-2 py-2.5 px-3 hover:bg-secondary/30 transition-colors ${i > 0 ? "border-t border-border/50" : ""}`}>
-                  <span className="font-serif text-base font-bold text-accent w-5 text-center">{item.rank}</span>
+                <div key={item.rank} className={`flex items-center gap-2.5 py-2.5 px-3 hover:bg-secondary transition-colors ${i > 0 ? "border-t-2 border-dotted border-perforation" : ""}`}>
+                  <span className="font-display text-xl font-black w-6 text-center tabular-nums">{item.rank}</span>
                   <GradeHex grade={item.grade} />
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-col">
@@ -934,7 +881,7 @@ export default async function YearPage(props: Props) {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {categoriesByGroup.length === 0 ? (
-                  <div className="col-span-full py-20 text-center text-muted-foreground italic border border-border/50 rounded-lg bg-card/20">
+                  <div className="col-span-full py-20 text-center text-muted-foreground italic border-2 border-dashed border-border rounded-[14px]">
                     {isPreRPYear ? `No award data has been recorded for ${year} yet.` : "No specific award categories have been recorded for an entire year yet!"}
                   </div>
                 ) : (

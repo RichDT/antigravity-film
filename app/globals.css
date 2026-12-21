@@ -241,6 +241,9 @@ html {
   --border: rgb(58 20 24 / 0.22);
   --input: rgb(58 20 24 / 0.3);
   --ring: var(--ink);
+  /* gold text (link hovers) darkened to read on rose; gold fills use --primary */
+  --accent: #8a6410;
+  --accent-foreground: var(--stock);
   background-color: var(--stock);
   color: var(--ink);
 }

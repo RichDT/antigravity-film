@@ -7,7 +7,8 @@ import { useRouter } from 'next/navigation';
 import { ChevronDown, ChevronUp, Plus, X, Loader2, Eye, Bookmark, BookmarkCheck, CheckCircle2, Circle, Ticket, CalendarDays, Clapperboard, Tv, CircleHelp, EyeOff, Award, TreePalm, Sailboat, PawPrint, Sun, Leaf, MountainSnow, Building2, Landmark, Guitar, Crown, Shell, Waves, Cat, Play, type LucideIcon } from 'lucide-react';
 import { useAuthStatus } from '@/lib/use-auth-status';
 import { useMember, useCommunityStats, type FilmStatus, type CommunityStats } from '@/lib/community';
-import { getGradeColor } from '@/components/grade-hex';
+import { GradeHex } from '@/components/home/YearLens';
+import { badgeLook } from '@/components/admit-one/badge-looks';
 import { QuickReview } from '@/components/community/QuickReview';
 import type { AnticipationFilm, RPPedigree } from '@/lib/awards';
 import { AddUnseenFilm } from '@/components/add-unseen-film';
@@ -173,9 +174,8 @@ export function PedigreeBadge({ pedigree, size = 'sm' }: { pedigree: RPPedigree[
     <Popover>
       <PopoverTrigger asChild>
         <button
-          className={`inline-flex items-center justify-center font-bold rounded touch-target cursor-pointer transition-all hover:scale-110 hover:shadow-sm ${size === 'md' ? 'text-[10px] px-1.5 h-5' : 'text-[8px] px-1 h-3.5 max-sm:h-6 max-sm:px-1.5 max-sm:min-w-[2.25rem]'} ${
-            anyWin ? 'bg-accent text-accent-foreground shadow-sm' : 'bg-secondary text-secondary-foreground border border-border'
-          }`}
+          className={`${badgeLook(anyWin ? 'won' : 'nom').className} ${size === 'md' ? 'text-[10px] h-5' : ''} cursor-pointer transition-all hover:scale-110 hover:shadow-sm`}
+          style={badgeLook(anyWin ? 'won' : 'nom').style}
           title={`Made by past Rich Picks ${anyWin ? 'winners' : 'nominees'}: ${pedigree.map(p => p.name).join(', ')}`}
         >
           RICH
@@ -213,7 +213,7 @@ function CommunityButtons({ status, wantCount, onWant, onSeen }: {
   const wants = status === 'want';
   const seen = status === 'seen';
   const base = 'touch-target inline-flex items-center gap-1 h-7 px-2.5 rounded-full border text-[11px] font-medium transition-colors';
-  const off = 'bg-background/40 border-border text-muted-foreground hover:text-foreground hover:border-foreground/40';
+  const off = 'bg-transparent border-border text-muted-foreground hover:text-foreground hover:border-foreground/40';
   const on = 'bg-accent text-accent-foreground border-accent';
   return (
     <div className="mt-2 flex flex-wrap gap-2">
@@ -383,13 +383,13 @@ export function AnticipationBoard({
     <div className="mt-5">
       <button
         onClick={() => setExpanded(v => !v)}
-        className="w-full flex items-center justify-between gap-2 py-2 max-sm:py-3 px-3 rounded-lg bg-card border border-border hover:border-border/80 hover:bg-card/80 transition-colors group"
+        className="w-full flex items-center justify-between gap-2 py-2 max-sm:py-3 px-4 rounded-full border-2 border-dashed border-border hover:border-foreground/40 transition-colors group"
       >
-        <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors">
+        <span className="flex flex-wrap items-center gap-x-2 text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors">
           <Eye className="w-3.5 h-3.5 shrink-0" />
-          {year} Anticipation Board
+          <span className="whitespace-nowrap">{year} Anticipation Board</span>
           {visibleCount > 0 && (
-            <span className="text-xs text-muted-foreground/70 font-normal">
+            <span className="text-xs text-muted-foreground/70 font-normal whitespace-nowrap">
               ({visibleCount} {visibleCount === 1 ? 'film' : 'films'})
             </span>
           )}
@@ -400,7 +400,7 @@ export function AnticipationBoard({
       </button>
 
       {expanded && (
-        <div className="mt-2 rounded-lg border border-border bg-card overflow-hidden">
+        <div className="stock mt-2 rounded-[14px] overflow-hidden">
           <p className="px-3 pt-3 pb-1 text-[11px] text-muted-foreground/70 italic leading-snug">
             Films anticipated for {year} awards consideration — not yet screened by Rich. U.S. release dates.
             {sections.hidden.length > 0 && ` ${sections.hidden.length} more ${sections.hidden.length === 1 ? 'film appears' : 'films appear'} once a release date or trailer is announced.`}
@@ -412,19 +412,19 @@ export function AnticipationBoard({
             </p>
           ) : (
             SECTIONS.filter(sec => sections[sec.key].length > 0 && (!sec.adminOnly || isAdmin)).map(sec => (
-              <section key={sec.key} className="border-t border-border">
+              <section key={sec.key} className="border-t-2 border-dashed border-perforation">
                 <button
                   onClick={() => setOpen(o => ({ ...o, [sec.key]: !o[sec.key] }))}
-                  className={`w-full flex items-center gap-2 px-3 py-2 text-left group transition-colors bg-secondary/40 hover:bg-secondary/70 ${open[sec.key] ? 'border-b border-border/60' : ''}`}
+                  className={`w-full flex items-center gap-2 px-3 py-2 text-left group transition-colors hover:bg-secondary ${open[sec.key] ? 'border-b border-border/60' : ''}`}
                   aria-expanded={open[sec.key]}
                 >
-                  <span className={`w-6 h-7 clip-hexagon flex items-center justify-center shrink-0 ${sec.key === 'previews' ? 'bg-accent/40' : 'bg-border/60'}`}>
-                    <span className={`clip-hexagon flex items-center justify-center ${sec.key === 'previews' ? 'bg-accent/20' : 'bg-muted/70'}`} style={{ width: 'calc(100% - 3px)', height: 'calc(100% - 3px)' }}>
-                      <sec.icon className={`w-3 h-3 ${sec.key === 'previews' ? 'text-accent' : 'text-muted-foreground group-hover:text-foreground'}`} />
+                  <span className="flex items-center justify-center shrink-0">
+                    <span className="flex items-center justify-center">
+                      <sec.icon className={`w-3.5 h-3.5 ${sec.key === 'previews' ? 'text-accent' : 'text-muted-foreground group-hover:text-foreground'}`} />
                     </span>
                   </span>
-                  <span className="font-serif text-sm font-semibold tracking-wide text-foreground group-hover:text-accent transition-colors whitespace-nowrap shrink-0">{sec.label}</span>
-                  <span className="inline-flex items-center justify-center min-w-[1.25rem] h-4 px-1 rounded-full bg-background/70 border border-border text-[10px] font-medium text-muted-foreground shrink-0">
+                  <span className="font-display text-lg font-black uppercase leading-none text-foreground group-hover:text-accent transition-colors whitespace-nowrap shrink-0">{sec.label}</span>
+                  <span className="inline-flex items-center justify-center min-w-[1.25rem] h-4 px-1 rounded-full border border-border text-[10px] font-medium text-muted-foreground shrink-0">
                     {sections[sec.key].length}
                   </span>
                   <span className="flex-1 text-[10px] text-muted-foreground/60 italic whitespace-nowrap">{sec.hint}</span>
@@ -433,13 +433,13 @@ export function AnticipationBoard({
                     : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />}
                 </button>
                 {open[sec.key] && (
-                  <ul className="divide-y divide-border/40">
+                  <ul className="divide-y-2 divide-dotted divide-perforation">
                     {sections[sec.key].map(film => (
                     <li key={film.film_id} className="px-3 py-2.5">
                       <div className="flex items-baseline gap-2 flex-wrap">
                         {film.rich_grade && (
-                          <span title={`Rich's grade: ${film.rich_grade}`} className={`self-center w-7 h-8 clip-hexagon flex items-center justify-center text-[10px] font-bold font-serif shrink-0 ${getGradeColor(film.rich_grade.split('//')[0])}`}>
-                            {film.rich_grade.split('//')[0]}
+                          <span title={`Rich's grade: ${film.rich_grade}`} className="self-center shrink-0">
+                            <GradeHex grade={film.rich_grade} />
                           </span>
                         )}
                         <Link

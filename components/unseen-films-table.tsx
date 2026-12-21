@@ -23,13 +23,13 @@ export function UnseenFilmsTable({ films, year }: { films: UnseenFilm[]; year: n
     <div className="mt-5">
       <button
         onClick={() => setExpanded(v => !v)}
-        className="w-full flex items-center justify-between gap-2 py-2 max-sm:py-3 px-3 rounded-lg bg-card border border-border hover:border-border/80 hover:bg-card/80 transition-colors group"
+        className="w-full flex items-center justify-between gap-2 py-2 max-sm:py-3 px-4 rounded-full border-2 border-dashed border-border hover:border-foreground/40 transition-colors group"
       >
-        <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors">
+        <span className="flex flex-wrap items-center gap-x-2 text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors">
           <EyeOff className="w-3.5 h-3.5 shrink-0" />
-          Films Not Screened
+          <span className="whitespace-nowrap">Films Not Screened</span>
           {totalDisplay > 0 && (
-            <span className="text-xs text-muted-foreground/70 font-normal">
+            <span className="text-xs text-muted-foreground/70 font-normal whitespace-nowrap">
               ({unseenCount} unseen{lateCount > 0 ? `, ${lateCount} late` : ''})
             </span>
           )}
@@ -40,7 +40,7 @@ export function UnseenFilmsTable({ films, year }: { films: UnseenFilm[]; year: n
       </button>
 
       {expanded && (
-        <div className="mt-2 rounded-lg border border-border bg-card overflow-hidden">
+        <div className="stock mt-2 rounded-[14px] overflow-hidden">
           <p className="px-3 pt-3 pb-1 text-[11px] text-muted-foreground/70 italic leading-snug">
             Live-action, animated, and international features only. Tracked from 2021 onward.
             Films reviewed within 3 years are removed; later reviews are noted but this year&apos;s
@@ -50,7 +50,7 @@ export function UnseenFilmsTable({ films, year }: { films: UnseenFilm[]; year: n
           {films.length === 0 ? (
             <p className="px-3 py-4 text-xs text-muted-foreground italic">No films on record for this year.</p>
           ) : (
-            <ul className="divide-y divide-border/40">
+            <ul className="divide-y-2 divide-dotted divide-perforation">
               {films.map(film => (
                 <li key={film.film_id} className="flex items-start gap-2 px-3 py-2">
                   {film.status === 'reviewed_late' ? (
