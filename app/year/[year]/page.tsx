@@ -814,8 +814,8 @@ export default async function YearPage(props: Props) {
               </Link>
             ) : <div />}
           </div>
-          <div className={`grid gap-8 lg:items-end ${ticketFilm || yearGrades.length > 0 ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)]" : ""}`}>
-            <div className="min-w-0">
+          <div className="mt-6 flex flex-col gap-8 lg:flex-row lg:items-end lg:gap-12">
+            <div className="min-w-0 shrink-0 lg:w-[24rem]">
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
             <h1 className="flex flex-col gap-2">
               <span className="text-xs uppercase tracking-ticket text-muted-foreground">Awards &amp; Top Films</span>
@@ -844,44 +844,49 @@ export default async function YearPage(props: Props) {
             )}
           </div>
 
-          {isPreRPYear && (
-            <div className="mt-4 flex items-start gap-3 border-2 border-dashed border-amber-500/40 rounded-[14px] px-4 py-3 text-sm max-w-3xl">
-              <Calendar className="w-4 h-4 mt-0.5 flex-shrink-0 text-amber-400" />
-              <span className="text-amber-200/90">
-                <span className="font-semibold text-amber-300">Before Rich Picks</span>
-                {" "}— Award selections for {year} were not recorded. The categories below show nominees and winners from other award organizations.
-              </span>
-            </div>
-          )}
 
-          {isPreSeason && (
-            <div className="mt-4 flex items-start gap-3 border-2 border-dashed border-sky-500/40 bg-sky-500/[0.04] rounded-[14px] px-4 py-3 text-sm max-w-3xl">
-              <Sparkles className="w-4 h-4 mt-0.5 flex-shrink-0 text-sky-400" />
-              <span className="text-sky-200/90">
-                {isUpcomingYear ? (
-                  <>
-                    <span className="font-semibold text-sky-300">Coming in {year}</span>
-                    {" "}— The {year} film year hasn&apos;t begun. The Anticipation Board tracks films already scheduled for {year}; considerations will appear here once Rich starts screening them.
-                  </>
-                ) : (
-                  <>
-                    <span className="font-semibold text-sky-300">Under Consideration</span>
-                    {" "}— Rich Picks nominations for {year} have not been announced yet. The categories below show films Rich is currently tracking as considerations.
-                    {" "}<Link href="/picks" className="font-semibold text-sky-300 underline underline-offset-2 hover:text-sky-200">Make your own community picks →</Link>
-                  </>
-                )}
-              </span>
-            </div>
-          )}
 
             </div>
             {(ticketFilm || yearGrades.length > 0) && (
-              <div className="min-w-0">
-                {ticketFilm && <YearTicket film={ticketFilm} label={ticketPick!.label} year={year} />}
-                <GradeSpread grades={yearGrades} year={year} />
+              // centred in the room beside the year, so it stays clear of the next-year link at any width
+              <div className="min-w-0 lg:flex-1 lg:flex lg:justify-center">
+                <div className="min-w-0 w-full lg:max-w-[32rem]">
+                  {ticketFilm && <YearTicket film={ticketFilm} label={ticketPick!.label} year={year} />}
+                  <GradeSpread grades={yearGrades} year={year} />
+                </div>
               </div>
             )}
           </div>
+
+      {isPreRPYear && (
+        <div className="mt-8 flex items-start gap-3 border-2 border-dashed border-amber-500/40 rounded-[14px] px-4 py-3 text-sm">
+          <Calendar className="w-4 h-4 mt-0.5 flex-shrink-0 text-amber-400" />
+          <span className="text-amber-200/90">
+            <span className="font-semibold text-amber-300">Before Rich Picks</span>
+            {" "}— Award selections for {year} were not recorded. The categories below show nominees and winners from other award organizations.
+          </span>
+        </div>
+      )}
+
+      {isPreSeason && (
+        <div className="mt-8 flex items-start gap-3 border-2 border-dashed border-sky-500/40 bg-sky-500/[0.04] rounded-[14px] px-4 py-3 text-sm">
+          <Sparkles className="w-4 h-4 mt-0.5 flex-shrink-0 text-sky-400" />
+          <span className="text-sky-200/90">
+            {isUpcomingYear ? (
+              <>
+                <span className="font-semibold text-sky-300">Coming in {year}</span>
+                {" "}— The {year} film year hasn&apos;t begun. The Anticipation Board tracks films already scheduled for {year}; considerations will appear here once Rich starts screening them.
+              </>
+            ) : (
+              <>
+                <span className="font-semibold text-sky-300">Under Consideration</span>
+                {" "}— Rich Picks nominations for {year} have not been announced yet. The categories below show films Rich is currently tracking as considerations.
+                {" "}<Link href="/picks" className="font-semibold text-sky-300 underline underline-offset-2 hover:text-sky-200">Make your own community picks →</Link>
+              </>
+            )}
+          </span>
+        </div>
+      )}
         </div>
       </div>
 
