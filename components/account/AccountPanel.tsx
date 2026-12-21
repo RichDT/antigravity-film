@@ -85,7 +85,7 @@ export function AccountPanel({ email, handle: initialHandle, isAdmin }: { email:
 
       <section className="rounded-lg border border-border bg-card p-4 space-y-3">
         {isAdmin && <Link href="/admin/add-review" className="block text-sm text-accent hover:underline">Admin tools</Link>}
-        <Link href="/account/import" className="flex items-center gap-2 text-sm hover:text-accent"><Upload className="w-4 h-4" /> Import from Letterboxd, IMDb or a CSV</Link>
+        <Link href="/account/import" className="flex items-center gap-2 text-sm hover:text-accent"><Upload className="w-4 h-4" /> Import from Letterboxd, IMDb, or a CSV</Link>
         <button onClick={exportData} className="flex items-center gap-2 text-sm hover:text-accent"><Download className="w-4 h-4" /> Download my data</button>
         <button onClick={signOut} className="flex items-center gap-2 text-sm hover:text-accent"><LogOut className="w-4 h-4" /> Log out</button>
       </section>
@@ -94,7 +94,7 @@ export function AccountPanel({ email, handle: initialHandle, isAdmin }: { email:
       {!isAdmin && (
         <section className="rounded-lg border border-destructive/40 p-4">
           <p className="text-sm font-medium flex items-center gap-2"><Trash2 className="w-4 h-4 text-destructive" /> Delete account</p>
-          <p className="mt-1 text-xs text-muted-foreground">Permanently removes your account, list, grades, picks and takes. This can’t be undone.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Permanently removes your account, list, grades, picks, and takes. This can’t be undone.</p>
           <label className="mt-3 block text-xs text-muted-foreground" htmlFor="confirm-delete">Type <span className="text-foreground">delete</span> to confirm</label>
           <div className="mt-1 flex gap-2">
             <input id="confirm-delete" value={confirmDelete} onChange={e => setConfirmDelete(e.target.value)}

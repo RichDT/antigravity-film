@@ -11,7 +11,7 @@ import { getGradeColor } from '@/components/grade-hex';
 const SOURCES: { id: ImportSource; name: string; accept: string; how: React.ReactNode }[] = [
   {
     id: 'letterboxd', name: 'Letterboxd', accept: '.zip,.csv',
-    how: <>On Letterboxd, open <b>Settings → Import &amp; Export</b> and choose <b>Export your data</b>. Upload the .zip it gives you (or the CSV files inside it). Ratings, reviews, watched films and your watchlist all come across.</>,
+    how: <>On Letterboxd, open <b>Settings → Import &amp; Export</b> and choose <b>Export your data</b>. Upload the .zip it gives you (or the CSV files inside it). Ratings, reviews, watched films, and your watchlist all come across.</>,
   },
   {
     id: 'imdb', name: 'IMDb', accept: '.csv',
