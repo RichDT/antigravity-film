@@ -11,7 +11,8 @@ import { gradeStock } from "@/lib/grade-tints";
 
 export type TicketFilm = { filmId: number; title: string; year: number; grade: string; rank?: number; stats?: { label: string; text: string } | null } & TicketInfo;
 
-const join = (n: string[]) => n.length < 2 ? (n[0] ?? "") : n.length === 2 ? `${n[0]} & ${n[1]}` : `${n.slice(0, -1).join(", ")} & ${n[n.length - 1]}`;
+// "A and B"; "A, B, and C": the Oxford comma, as everywhere on the site (formatNamesList)
+const join = (n: string[]) => n.length < 2 ? (n[0] ?? "") : n.length === 2 ? `${n[0]} and ${n[1]}` : `${n.slice(0, -1).join(", ")}, and ${n[n.length - 1]}`;
 
 function creditRows(f: TicketFilm) {
   const dir = join(f.directors), wri = join(f.writers);

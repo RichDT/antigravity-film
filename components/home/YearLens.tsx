@@ -22,11 +22,11 @@ import { HeroCarousel, MiniTicket, type TicketFilm } from "@/components/home/Her
 
 // ── shared helpers ───────────────────────────────────────────────────────
 
-/** "11, including Live-Action Feature, Directing & Editing": the count, then the most prominent categories. */
+/** "11, including Live-Action Feature, Directing, and Editing": the count, then the most prominent categories (Oxford comma). */
 function considerationLine(n: number, cats?: string[]) {
   if (!cats?.length) return String(n);
   const top = cats.slice(0, 3);
-  const list = top.length === 1 ? top[0] : `${top.slice(0, -1).join(", ")} & ${top[top.length - 1]}`;
+  const list = top.length === 1 ? top[0] : top.length === 2 ? `${top[0]} and ${top[1]}` : `${top.slice(0, -1).join(", ")}, and ${top[top.length - 1]}`;
   return n <= top.length ? (n === 1 ? list : `${n}: ${list}`) : `${n}, including ${list}`;
 }
 
