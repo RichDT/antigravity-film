@@ -39,6 +39,8 @@ import { LinkedNamesList, OtherAwardsRow } from "@/components/award-icons";
 import { UnseenFilmsTable } from "@/components/unseen-films-table";
 import { AnticipationBoard } from "@/components/AnticipationBoard";
 import { GradeHex } from "@/components/home/YearLens";
+import { YearTicket, GradeSpread, type YearTicketFilm } from "@/components/year/YearHeaderExtras";
+import { loadTickets } from "@/lib/home-data";
 import { getUnseenFilmsForYear } from "@/lib/unseen-films";
 import { queryCached as query } from "@/lib/db";
 import { filmsData as filmsRawData } from "@/lib/films-data";
@@ -420,7 +422,7 @@ function NomineeRow({ nominee, isWinner, isActing, category }: { nominee: Nomine
     <div className={`px-3 py-3 flex flex-col md:flex-row gap-4 md:gap-6 rounded-[10px] transition-colors group ${isWinner ? 'border-l-4 border-primary rounded-l-[3px] pl-3' : 'hover:bg-secondary'}`}>
       <div className="flex-1 min-w-0 flow-root">
         {isWinner && (
-          <span role="img" aria-label="Won" title="Won" className="float-right ml-2 mb-1 w-7 h-8 clip-hexagon flex items-center justify-center bg-[#8a6410]">
+          <span role="img" aria-label="Won" title="Won" className="float-right ml-2 mb-1 w-7 h-8 clip-hexagon flex items-center justify-center bg-primary">
             <Trophy className="w-3.5 h-3.5 text-stock" strokeWidth={2.25} />
           </span>
         )}
@@ -719,6 +721,8 @@ export default async function YearPage(props: Props) {
   }
 
   // 2) Parse Top 10 for the Sidebar
+  // every grade given to the year's films, for the header's grade spread
+  let yearGrades: string[] = [];
   let currentTop10: Array<{ rank: number; film: string; filmId: number | null; grade: string; wins: number; noms: number }>;
 
   if (isDBOnlyYear) {
@@ -733,6 +737,7 @@ export default async function YearPage(props: Props) {
         noms: stats.noms
       };
     });
+    yearGrades = films.map((f: any) => f.grade).filter(Boolean);
     const hasGrades = films.some((f: any) => getGradeValue(f.grade) > 0);
     currentTop10 = films
       .sort((a: any, b: any) => topTenSort(a, b, hasGrades))
@@ -752,6 +757,7 @@ export default async function YearPage(props: Props) {
           noms: stats.noms
         };
       });
+    yearGrades = films.map((f: any) => f.grade).filter(Boolean);
     const hasGrades = films.some((f: any) => getGradeValue(f.grade) > 0);
     currentTop10 = films
       .sort((a: any, b: any) => topTenSort(a, b, hasGrades))
@@ -766,6 +772,26 @@ export default async function YearPage(props: Props) {
     getHonorsForYear(year),
   ]);
 
+  const bpWinner = !isPreRPYear ? categories.find(c => c.name === "Live-Action Feature")?.winner : null;
+  const leader = currentTop10.find(f => f.filmId && getGradeValue(f.grade) > 0);
+  const ticketPick = bpWinner?.film_id
+    ? { filmId: bpWinner.film_id, title: bpWinner.film, label: "Rich Picks Best Picture" }
+    : !isPreRPYear && !hasRPNominations && leader
+      ? { filmId: leader.filmId!, title: leader.film, label: "Highest graded so far" }
+      : null;
+  const ticketInfo = ticketPick ? (await loadTickets([ticketPick.filmId], year))[ticketPick.filmId] : null;
+  const ticketTop = ticketPick ? currentTop10.find(f => f.filmId === ticketPick.filmId) : undefined;
+  const ticketGrade = ticketTop?.grade || dbGradeMap.get(ticketPick?.title.toLowerCase() ?? "") || "";
+  const ticketFilm: YearTicketFilm | null = ticketPick && ticketGrade ? {
+    filmId: ticketPick.filmId,
+    title: ticketPick.title,
+    grade: ticketGrade,
+    directors: ticketInfo?.directors ?? [],
+    stats: isPreSeason
+      ? { label: "Consid.", text: String(considerationCounts.get(ticketPick.title.toLowerCase()) ?? 0) }
+      : ticketTop && (ticketTop.wins || ticketTop.noms) ? { label: "Ballot", text: formatSubtitle(ticketTop.wins, ticketTop.noms) } : null,
+  } : null;
+
   const categoriesByGroup = CATEGORY_GROUPS.map(group => ({
     ...group,
     categories: categories.filter(c => c.group === group.id),
@@ -774,7 +800,7 @@ export default async function YearPage(props: Props) {
   return (
     <div className="min-h-screen bg-background text-foreground">
       {/* Hero */}
-      <div className="pt-10 md:pt-14 pb-8 px-6 md:px-10 border-b border-dashed border-border">
+      <div className="pt-8 md:pt-10 pb-8 px-6 md:px-10 border-b border-dashed border-border">
         <div className="max-w-7xl mx-auto">
           <div className="flex items-center justify-between mb-3 text-muted-foreground hover:text-foreground">
             {prevYear ? (
@@ -788,6 +814,8 @@ export default async function YearPage(props: Props) {
               </Link>
             ) : <div />}
           </div>
+          <div className={`grid gap-8 lg:items-end ${ticketFilm || yearGrades.length > 0 ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)]" : ""}`}>
+            <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
             <h1 className="flex flex-col gap-2">
               <span className="text-xs uppercase tracking-ticket text-muted-foreground">Awards &amp; Top Films</span>
@@ -798,8 +826,26 @@ export default async function YearPage(props: Props) {
             {isPreRPYear ? "Historical Award Archive" : isUpcomingYear ? "Anticipated Films" : isPreSeason ? "Awards Season in Progress" : "Rich Picks for Film Excellence"}
           </p>
 
+          {/* Legend */}
+          <div className="mt-4 inline-flex flex-wrap items-center gap-3 text-xs text-muted-foreground px-2 py-1.5 rounded-full border border-border">
+            <span className="flex items-center gap-1.5 px-2">
+              <span aria-hidden className="w-3.5 h-4 clip-hexagon flex items-center justify-center bg-primary"><Trophy className="w-2 h-2 text-stock" strokeWidth={2.5} /></span>
+              <span className="font-medium text-foreground">Won</span>
+            </span>
+            <span className="flex items-center gap-1.5 px-2 border-l border-border/50">
+              <Circle className="w-2 h-2 text-muted-foreground/50" fill="currentColor" />
+              <span className="font-medium text-foreground">Nominee</span>
+            </span>
+            {isPreSeason && (
+              <span className="flex items-center gap-1.5 px-2 border-l border-border/50">
+                <Sparkles className="w-3 h-3 text-sky-400" />
+                <span className="font-medium text-foreground">Consideration</span>
+              </span>
+            )}
+          </div>
+
           {isPreRPYear && (
-            <div className="mt-5 flex items-start gap-3 border-2 border-dashed border-amber-500/40 rounded-[14px] px-4 py-3 text-sm max-w-3xl">
+            <div className="mt-4 flex items-start gap-3 border-2 border-dashed border-amber-500/40 rounded-[14px] px-4 py-3 text-sm max-w-3xl">
               <Calendar className="w-4 h-4 mt-0.5 flex-shrink-0 text-amber-400" />
               <span className="text-amber-200/90">
                 <span className="font-semibold text-amber-300">Before Rich Picks</span>
@@ -809,7 +855,7 @@ export default async function YearPage(props: Props) {
           )}
 
           {isPreSeason && (
-            <div className="mt-5 flex items-start gap-3 border-2 border-dashed border-sky-500/40 bg-sky-500/[0.04] rounded-[14px] px-4 py-3 text-sm max-w-3xl">
+            <div className="mt-4 flex items-start gap-3 border-2 border-dashed border-sky-500/40 bg-sky-500/[0.04] rounded-[14px] px-4 py-3 text-sm max-w-3xl">
               <Sparkles className="w-4 h-4 mt-0.5 flex-shrink-0 text-sky-400" />
               <span className="text-sky-200/90">
                 {isUpcomingYear ? (
@@ -828,21 +874,12 @@ export default async function YearPage(props: Props) {
             </div>
           )}
 
-          {/* Legend */}
-          <div className="mt-6 inline-flex flex-wrap items-center gap-3 text-xs text-muted-foreground px-2 py-1.5 rounded-full border border-border">
-            <span className="flex items-center gap-1.5 px-2">
-              <Trophy className="w-3 h-3 text-accent" />
-              <span className="font-medium text-foreground">Won</span>
-            </span>
-            <span className="flex items-center gap-1.5 px-2 border-l border-border/50">
-              <Circle className="w-2 h-2 text-muted-foreground/50" fill="currentColor" />
-              <span className="font-medium text-foreground">Nominee</span>
-            </span>
-            {isPreSeason && (
-              <span className="flex items-center gap-1.5 px-2 border-l border-border/50">
-                <Sparkles className="w-3 h-3 text-sky-400" />
-                <span className="font-medium text-foreground">Consideration</span>
-              </span>
+            </div>
+            {(ticketFilm || yearGrades.length > 0) && (
+              <div className="min-w-0">
+                {ticketFilm && <YearTicket film={ticketFilm} label={ticketPick!.label} year={year} />}
+                <GradeSpread grades={yearGrades} year={year} />
+              </div>
             )}
           </div>
         </div>
