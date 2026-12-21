@@ -29,6 +29,8 @@ import { Ticket, TicketLabel, TicketRows, GradeMark, SectionHeading, pillClass }
 import { formatReview } from "@/lib/review-format";
 import { getUndividedScreenplayCanonicals, getScreenplaySources, screenplayBucket, NEUTRAL_SCREENPLAY } from "@/lib/screenplay-source";
 import { filmsData as filmsRawData } from "@/lib/films-data";
+import { isRankOnlyYear, getYearRanks } from "@/lib/year-rank";
+import { RankLine } from "@/components/year/YearHeaderExtras";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -248,6 +250,10 @@ export default async function FilmPage(props: Props) {
       if (idx >= 0 && idx < 10) topTenRank = idx + 1;
     }
   }
+
+  // 2012–2014 have no grades on record: the ticket shows the film's rank in its year instead
+  const yearRank = !grade && film.release_year && isRankOnlyYear(film.release_year)
+    ? (await getYearRanks(film.release_year)).get(filmId) ?? null : null;
 
   const rawAllNominations = nomRes.rows;
   const personRoleInferenceMap = new Map<number, Set<string>>();
@@ -631,6 +637,15 @@ export default async function FilmPage(props: Props) {
           grade={grade}
           className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-700"
           stub={
+            yearRank ? (
+            <>
+              <TicketLabel>Rank in year</TicketLabel>
+              <div className="flex flex-1 items-center">
+                <RankLine rank={yearRank} className="text-[8.5rem] md:text-[10rem]" />
+              </div>
+              <Link href={`/year/${film.release_year}`} className={pillClass(true)}>of {yearRank.of} films · {film.release_year}</Link>
+            </>
+            ) : (
             <>
               <TicketLabel>Grade</TicketLabel>
               <div className="flex flex-1 items-center">
@@ -642,6 +657,7 @@ export default async function FilmPage(props: Props) {
                 <TicketLabel>{grade ? "Rich Picks grade" : "Not yet graded"}</TicketLabel>
               )}
             </>
+            )
           }
         >
           <div className="flex items-center justify-between gap-4">

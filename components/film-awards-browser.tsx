@@ -1,4 +1,6 @@
 'use client';
+import { HexIcon } from "@/components/admit-one/hex-icon";
+import { groupIcon } from "@/components/person/group-icons";
 
 import React, { useState } from 'react';
 import { Sparkles } from 'lucide-react';
@@ -67,12 +69,13 @@ export function FilmAwardsBrowser({ groupedNoms }: Props) {
             return (
             <div 
               key={group.id} 
-              className={`stock rounded-2xl overflow-hidden flex flex-col motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-500 fill-mode-both ${hasConsideration ? 'ring-2 ring-sky-400/70' : ''}`}
+              className={`stock rounded-[14px] overflow-hidden flex flex-col motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-500 fill-mode-both ${hasConsideration ? 'ring-2 ring-sky-400/70' : ''}`}
               style={{ animationDelay: `${groupIdx * 100}ms` }}
             >
-              <div className="relative px-5 pt-5 pb-4 border-b-2 border-dashed border-perforation flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              {/* under consideration: the year page's blue header, no tag */}
+              <div className={`px-4 pt-4 pb-3 border-b-2 border-dashed flex items-center gap-2.5 ${hasConsideration ? 'border-sky-700/40 bg-sky-300/35' : 'border-perforation'}`}>
+                <HexIcon icon={groupIcon(group.id)} tone={hasConsideration ? 'sky' : 'ink'} size="sm" />
                 <h3 className="font-display font-black uppercase text-2xl leading-none">{group.label}</h3>
-                {hasConsideration && <span className="text-[10px] uppercase tracking-[0.2em] text-sky-700">Considering</span>}
               </div>
 
               <div className="divide-y-2 divide-dotted divide-perforation">
@@ -85,7 +88,7 @@ export function FilmAwardsBrowser({ groupedNoms }: Props) {
                   return (
                     <div 
                       key={nom.nomination_id || `${nom.category_name}-${nom.year}`} 
-                      className={`p-5 group/item transition-all duration-300 ${isWon ? 'bg-primary/25' : 'hover:bg-secondary'} ${isFaint ? 'opacity-60 hover:opacity-100 saturate-[0.6] hover:saturate-100' : ''}`}
+                      className={`pl-5 pr-4 py-4 group/item transition-all duration-300 ${isWon ? 'shadow-[inset_4px_0_0_var(--primary)]' : 'hover:bg-secondary'} ${isFaint ? 'opacity-60 hover:opacity-100 saturate-[0.6] hover:saturate-100' : ''}`}
                     >
                       <div className="flex items-start justify-between gap-4 mb-3">
                         <div className="flex-1 min-w-0">
