@@ -39,6 +39,7 @@ import { LinkedNamesList, OtherAwardsRow } from "@/components/award-icons";
 import { UnseenFilmsTable } from "@/components/unseen-films-table";
 import { AnticipationBoard } from "@/components/AnticipationBoard";
 import { GradeHex } from "@/components/home/YearLens";
+import { HexIcon } from "@/components/admit-one/hex-icon";
 import { YearTicket, GradeSpread, type YearTicketFilm } from "@/components/year/YearHeaderExtras";
 import { loadTickets } from "@/lib/home-data";
 import { getUnseenFilmsForYear } from "@/lib/unseen-films";
@@ -125,20 +126,6 @@ function formatSubtitle(wins?: number, noms?: number): string {
 
 function formatConsiderationCount(n: number): string {
   return n === 0 ? "No considerations yet" : `${n} ${n === 1 ? 'Consideration' : 'Considerations'}`;
-}
-
-/** A category icon in the classic double hexagon: a faint ring around a lighter face. */
-function HexIcon({ icon: Icon, tone = "ink", size = "md" }: { icon: React.ElementType; tone?: "ink" | "page" | "sky"; size?: "sm" | "md" }) {
-  const ring = tone === "sky" ? "rgb(3 105 161 / 0.35)" : tone === "page" ? "var(--border)" : "rgb(58 20 24 / 0.2)";
-  const face = tone === "sky" ? "#e4eef3" : tone === "page" ? "color-mix(in srgb, var(--foreground) 7%, var(--background))" : "color-mix(in srgb, var(--ink) 6%, var(--stock))";
-  const iconColor = tone === "sky" ? "text-sky-700" : tone === "page" ? "text-muted-foreground" : "text-ink-muted";
-  return (
-    <span aria-hidden className={`${size === "sm" ? "w-6 h-7" : "w-8 h-9"} clip-hexagon flex items-center justify-center shrink-0`} style={{ background: ring }}>
-      <span className="clip-hexagon flex items-center justify-center" style={{ width: "calc(100% - 3px)", height: "calc(100% - 3px)", background: face }}>
-        <Icon className={`${size === "sm" ? "w-3 h-3" : "w-4 h-4"} ${iconColor}`} />
-      </span>
-    </span>
-  );
 }
 
 function GroupHeader({ group, index }: { group: typeof CATEGORY_GROUPS[0]; index: number }) {

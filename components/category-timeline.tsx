@@ -115,23 +115,21 @@ function NomineeRow({
     const namesArray = nominee.contributors || [{ id: nominee.id, name: nominee.name, lastName: nominee.lastName, isInverted: nominee.isInverted }];
     highlightText = <LinkedNamesList people={namesArray} className="touch-target hover:text-accent hover:underline transition-colors" />;
 
+    // Split credits (Story / Screenplay) as role lines, as on the year pages: only when every writer has a role and they differ
     let writers: React.ReactNode = null;
-    if (categoryName === "Screenplay (Original)" && nominee.contributors && nominee.contributors.length > 0) {
-      const originalRolesMap = new Map<string, { id?: number; name: string }[]>();
-      nominee.contributors.forEach(c => {
-        const r = c.role || "Story & screenplay";
-        if (!originalRolesMap.has(r)) originalRolesMap.set(r, []);
-        originalRolesMap.get(r)!.push({ id: c.id, name: c.name });
+    const writerList = nominee.contributors ?? [];
+    if (writerList.length > 1 && writerList.every(c => c.role)) {
+      const rolesMap = new Map<string, { id?: number; name: string }[]>();
+      writerList.forEach(c => {
+        if (!rolesMap.has(c.role!)) rolesMap.set(c.role!, []);
+        rolesMap.get(c.role!)!.push({ id: c.id, name: c.name });
       });
-
-      if (originalRolesMap.size > 1) {
-        writers = Array.from(originalRolesMap.entries()).map(([role, names]) => {
-          return (
-            <div key={role} className="text-xs text-muted-foreground leading-snug mt-0.5 group-hover:text-foreground/70 transition-colors">
-              <span className="font-medium mr-1">{role}:</span> <LinkedNamesList people={names} className="touch-target hover:text-accent hover:underline transition-colors" />
-            </div>
-          );
-        });
+      if (rolesMap.size > 1) {
+        writers = Array.from(rolesMap.entries()).map(([role, names]) => (
+          <div key={role} className="text-xs text-muted-foreground leading-snug mt-0.5 group-hover:text-foreground/70 transition-colors">
+            <span className="font-medium mr-1">{role}:</span> <LinkedNamesList people={names} className="touch-target hover:text-accent hover:underline transition-colors" />
+          </div>
+        ));
       }
     }
 
@@ -228,18 +226,18 @@ function NomineeRow({
   void preposition;
 
   return (
-    <div className={`flex items-start gap-2 py-1.5 px-2 -mx-2 rounded transition-colors group ${
-      isWinner && hasRichPick ? "bg-accent/10 hover:bg-accent/20" : "hover:bg-secondary/20"
+    <div className={`flex items-start gap-2 py-1.5 px-2 rounded-[8px] transition-colors group ${
+      isWinner && hasRichPick ? "border-l-4 border-primary rounded-l-[3px]" : "hover:bg-secondary"
     } ${!hasRichPick ? "opacity-60 hover:opacity-100 saturate-[0.6] hover:saturate-100" : ""}`}>
       {hasRichPick ? (
         isWinner ? (
-          <div className="w-5 h-6 clip-hexagon bg-accent flex items-center justify-center flex-shrink-0 mt-0.5 shadow-[0_0_8px_rgba(212,175,55,0.4)]">
-            <span className="font-serif font-bold text-[11px] text-accent-foreground">R</span>
+          <div className="w-5 h-6 clip-hexagon bg-primary flex items-center justify-center flex-shrink-0 mt-0.5">
+            <span className="font-display font-black text-[12px] text-ink">R</span>
           </div>
         ) : (
           <div className="w-5 h-6 clip-hexagon bg-border flex items-center justify-center flex-shrink-0 mt-0.5">
             <div className="clip-hexagon bg-secondary flex items-center justify-center" style={{ width: "calc(100% - 2px)", height: "calc(100% - 2px)" }}>
-              <span className="font-serif font-bold text-[11px] text-muted-foreground/80">R</span>
+              <span className="font-display font-black text-[12px] text-muted-foreground">R</span>
             </div>
           </div>
         )
@@ -293,18 +291,17 @@ function YearBlock({
   const guildNominees = showGuildNominees ? (yearData.guildOnlyNominees ?? []) : [];
 
   return (
-    <div className="relative animate-in slide-in-from-bottom-4 fade-in duration-500" style={{ animationFillMode: "both", animationDelay: `${index * 50}ms` }}>
-      <div className="flex items-center gap-3 mb-2">
+    <div className="stock rounded-[14px] animate-in slide-in-from-bottom-4 fade-in duration-500" style={{ animationFillMode: "both", animationDelay: `${Math.min(index, 12) * 50}ms` }}>
+      <div className="flex items-center gap-3 px-4 pt-3 pb-2 border-b-2 border-dashed border-perforation">
         <Link
           href={`/year/${yearData.year}`}
-          className="touch-target font-serif text-lg font-semibold text-muted-foreground hover:text-accent transition-colors"
+          className="touch-target font-display text-3xl font-black leading-none hover:opacity-70 transition-opacity"
         >
           {yearData.year}
         </Link>
-        <div className="h-px flex-1 bg-gradient-to-r from-border/50 to-transparent" />
       </div>
 
-      <div className="pl-4 border-l-2 border-accent/30 space-y-0.5 pb-6">
+      <div className="px-3 py-2 space-y-0.5">
         {yearData.winner && (
           <NomineeRow
             nominee={yearData.winner}
@@ -328,6 +325,9 @@ function YearBlock({
             hasRichPick={true}
           />
         ))}
+        {guildNominees.length > 0 && (yearData.winner || yearData.nominees.length > 0) && (
+          <div aria-hidden className="border-t-2 border-dotted border-perforation mx-2 my-1.5" />
+        )}
         {guildNominees.map((nominee, i) => (
           <NomineeRow
             key={`guild-${i}`}
@@ -383,7 +383,7 @@ export function CategoryTimeline({
       {years.length === 0 ? (
         <div className="text-muted-foreground text-center py-20 italic">No historical data recorded for this category.</div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-4">
           {years.map((yearData, index) => (
             <YearBlock
               key={yearData.year}
