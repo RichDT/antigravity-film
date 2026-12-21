@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
+import { HexIcon } from "@/components/admit-one/hex-icon";
 import {
   Film,
   Award,
@@ -90,22 +91,21 @@ function TypeCard({
     <button
       type="button"
       onClick={onSelect}
-      className={`w-full text-left p-4 rounded-lg border transition-all duration-200 group ${
-        isSelected
-          ? "border-accent bg-accent/10"
-          : "border-border bg-card hover:border-border/80 hover:bg-secondary/30"
+      aria-pressed={isSelected}
+      className={`stock w-full text-left p-4 rounded-[14px] transition-all duration-200 group ${
+        isSelected ? "ring-2 ring-primary" : "hover:bg-[color-mix(in_srgb,var(--stock)_88%,white)]"
       }`}
     >
       <div className="flex items-start gap-3">
         <div
           className={`w-9 h-10 clip-hexagon flex items-center justify-center flex-shrink-0 transition-colors ${
-            isSelected ? "bg-accent" : "bg-muted/60 group-hover:bg-muted"
+            isSelected ? "bg-primary" : "bg-muted group-hover:bg-primary/40"
           }`}
         >
-          <Icon className={`w-4 h-4 transition-colors ${isSelected ? "text-accent-foreground" : "text-muted-foreground"}`} />
+          <Icon className={`w-4 h-4 transition-colors ${isSelected ? "text-ink" : "text-ink-muted"}`} />
         </div>
         <div className="min-w-0">
-          <div className={`font-serif text-sm font-semibold transition-colors ${isSelected ? "text-accent" : "text-foreground"}`}>
+          <div className="font-display text-lg font-black uppercase leading-none">
             {type.label}
           </div>
           <div className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
@@ -163,17 +163,15 @@ export default function FeedbackPage() {
   return (
     <div className="min-h-screen bg-background">
       {/* Hero */}
-      <div className="pt-12 pb-8 px-6 md:px-10 border-b border-border">
+      <div className="pt-10 pb-2 px-5 md:px-10">
         <div className="max-w-3xl mx-auto">
           <Link href="/" className="touch-target inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors mb-4">
             <ChevronLeft className="w-4 h-4" /> Back to Home
           </Link>
           <div className="flex items-center gap-4">
-            <div className="w-14 h-16 clip-hexagon bg-accent/20 flex items-center justify-center flex-shrink-0">
-              <MessageSquare className="w-7 h-7 text-accent" />
-            </div>
+            <HexIcon icon={MessageSquare} tone="gold" size="lg" />
             <div>
-              <h1 className="font-serif text-3xl md:text-4xl font-semibold text-foreground text-balance">
+              <h1 className="font-display text-6xl md:text-7xl font-black uppercase leading-[0.85] text-balance">
                 Get in Touch
               </h1>
               <p className="text-sm text-muted-foreground mt-1">
@@ -185,7 +183,7 @@ export default function FeedbackPage() {
       </div>
 
       {/* Form / Confirmation */}
-      <div className="px-6 md:px-10 py-12">
+      <div className="px-5 md:px-10 py-10">
         <div className="max-w-3xl mx-auto">
           <AnimatePresence mode="wait">
             {submitted ? (
@@ -198,10 +196,8 @@ export default function FeedbackPage() {
                 transition={{ duration: 0.4 }}
                 className="flex flex-col items-center text-center py-16"
               >
-                <div className="w-20 h-23 clip-hexagon bg-accent/20 flex items-center justify-center mb-6">
-                  <CheckCircle2 className="w-10 h-10 text-accent" />
-                </div>
-                <h2 className="font-serif text-2xl font-semibold text-foreground mb-3">
+                <div className="mb-6"><HexIcon icon={CheckCircle2} tone="gold" size="lg" /></div>
+                <h2 className="font-display text-4xl font-black uppercase leading-none mb-3">
                   Message received
                 </h2>
                 <p className="text-muted-foreground leading-relaxed max-w-md mb-8">
@@ -228,13 +224,13 @@ export default function FeedbackPage() {
                 {/* Step 1: Type selection */}
                 <section>
                   <div className="flex items-center gap-3 mb-5">
-                    <span className="w-6 h-6 rounded-full bg-accent flex items-center justify-center text-[11px] font-bold text-accent-foreground flex-shrink-0">
+                    <span className="w-6 h-7 clip-hexagon bg-primary flex items-center justify-center font-display text-sm font-black text-ink flex-shrink-0">
                       1
                     </span>
-                    <h2 className="font-serif text-lg font-semibold text-foreground">
+                    <h2 className="font-display text-2xl font-black uppercase leading-none">
                       What kind of message is this?
                     </h2>
-                    <div className="h-px flex-1 bg-gradient-to-r from-border/50 to-transparent" />
+                    <div aria-hidden className="flex-1 border-t border-dashed border-foreground/25" />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {FEEDBACK_TYPES.map((type) => (
@@ -259,20 +255,20 @@ export default function FeedbackPage() {
                       transition={{ duration: 0.35 }}
                     >
                       <div className="flex items-center gap-3 mb-5">
-                        <span className="w-6 h-6 rounded-full bg-accent flex items-center justify-center text-[11px] font-bold text-accent-foreground flex-shrink-0">
+                        <span className="w-6 h-7 clip-hexagon bg-primary flex items-center justify-center font-display text-sm font-black text-ink flex-shrink-0">
                           2
                         </span>
-                        <h2 className="font-serif text-lg font-semibold text-foreground">
+                        <h2 className="font-display text-2xl font-black uppercase leading-none">
                           Tell me more
                         </h2>
-                        <div className="h-px flex-1 bg-gradient-to-r from-border/50 to-transparent" />
+                        <div aria-hidden className="flex-1 border-t border-dashed border-foreground/25" />
                       </div>
 
                       <div className="space-y-4">
                         {/* Subject */}
                         <div>
-                          <label className="block text-xs uppercase tracking-wider text-muted-foreground mb-1.5">
-                            Subject <span className="text-accent">*</span>
+                          <label className="block text-[10px] uppercase tracking-ticket text-muted-foreground mb-1.5">
+                            Subject <span className="text-primary">*</span>
                           </label>
                           <input
                             type="text"
@@ -280,14 +276,14 @@ export default function FeedbackPage() {
                             value={form.subject}
                             onChange={(e) => setForm((f) => ({ ...f, subject: e.target.value }))}
                             placeholder={selectedType?.subjectPlaceholder}
-                            className="w-full bg-card border border-border rounded-lg px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-colors"
+                            className="stock w-full border border-border rounded-[10px] px-4 py-3 text-sm placeholder:text-ink-muted/60 focus:outline-none focus:ring-2 focus:ring-primary transition-colors"
                           />
                         </div>
 
                         {/* Body */}
                         <div>
-                          <label className="block text-xs uppercase tracking-wider text-muted-foreground mb-1.5">
-                            Message <span className="text-accent">*</span>
+                          <label className="block text-[10px] uppercase tracking-ticket text-muted-foreground mb-1.5">
+                            Message <span className="text-primary">*</span>
                           </label>
                           <textarea
                             required
@@ -295,7 +291,7 @@ export default function FeedbackPage() {
                             value={form.body}
                             onChange={(e) => setForm((f) => ({ ...f, body: e.target.value }))}
                             placeholder={selectedType?.placeholder}
-                            className="w-full bg-card border border-border rounded-lg px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-colors resize-none leading-relaxed"
+                            className="stock w-full border border-border rounded-[10px] px-4 py-3 text-sm placeholder:text-ink-muted/60 focus:outline-none focus:ring-2 focus:ring-primary transition-colors resize-none leading-relaxed"
                           />
                         </div>
 
@@ -307,7 +303,7 @@ export default function FeedbackPage() {
                             exit={{ opacity: 0, height: 0 }}
                             transition={{ duration: 0.25 }}
                           >
-                            <label className="block text-xs uppercase tracking-wider text-muted-foreground mb-1.5">
+                            <label className="block text-[10px] uppercase tracking-ticket text-muted-foreground mb-1.5">
                               {form.type === "bug" ? "Page where this occurred" : "Page with the error"}
                               <span className="text-muted-foreground/50 ml-1 normal-case">(optional)</span>
                             </label>
@@ -315,8 +311,8 @@ export default function FeedbackPage() {
                               type="url"
                               value={form.pageUrl}
                               onChange={(e) => setForm((f) => ({ ...f, pageUrl: e.target.value }))}
-                              placeholder="https://richpicks.film/year/2023"
-                              className="w-full bg-card border border-border rounded-lg px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-colors font-mono"
+                              placeholder="https://www.richpicks.app/year/2023"
+                              className="stock w-full border border-border rounded-[10px] px-4 py-3 text-sm placeholder:text-ink-muted/60 focus:outline-none focus:ring-2 focus:ring-primary transition-colors font-mono"
                             />
                           </motion.div>
                         )}
@@ -336,17 +332,17 @@ export default function FeedbackPage() {
                       transition={{ duration: 0.35 }}
                     >
                       <div className="flex items-center gap-3 mb-5">
-                        <span className="w-6 h-6 rounded-full bg-accent flex items-center justify-center text-[11px] font-bold text-accent-foreground flex-shrink-0">
+                        <span className="w-6 h-7 clip-hexagon bg-primary flex items-center justify-center font-display text-sm font-black text-ink flex-shrink-0">
                           3
                         </span>
-                        <h2 className="font-serif text-lg font-semibold text-foreground">
+                        <h2 className="font-display text-2xl font-black uppercase leading-none">
                           How can I reach you back?
                         </h2>
-                        <div className="h-px flex-1 bg-gradient-to-r from-border/50 to-transparent" />
+                        <div aria-hidden className="flex-1 border-t border-dashed border-foreground/25" />
                       </div>
 
                       <div>
-                        <label className="block text-xs uppercase tracking-wider text-muted-foreground mb-1.5">
+                        <label className="block text-[10px] uppercase tracking-ticket text-muted-foreground mb-1.5">
                           Email address
                           <span className="text-muted-foreground/50 ml-1 normal-case">(optional — leave blank to submit anonymously)</span>
                         </label>
@@ -355,7 +351,7 @@ export default function FeedbackPage() {
                           value={form.email}
                           onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
                           placeholder="you@example.com"
-                          className="w-full bg-card border border-border rounded-lg px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-colors"
+                          className="stock w-full border border-border rounded-[10px] px-4 py-3 text-sm placeholder:text-ink-muted/60 focus:outline-none focus:ring-2 focus:ring-primary transition-colors"
                         />
                         <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
                           Your email is only used to reply to your message and will never be shared.
@@ -377,16 +373,16 @@ export default function FeedbackPage() {
                       className="flex items-center justify-between pt-2 border-t border-border/50"
                     >
                       <p className="text-xs text-muted-foreground">
-                        Fields marked <span className="text-accent">*</span> are required
+                        Fields marked <span className="text-primary">*</span> are required
                       </p>
                       <button
                         type="submit"
                         disabled={isSubmitting}
-                        className="inline-flex items-center gap-2 px-6 py-3 bg-accent text-accent-foreground font-medium text-sm rounded-lg hover:bg-accent/90 disabled:opacity-60 disabled:cursor-not-allowed transition-all"
+                        className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-ink font-semibold uppercase tracking-ticket text-sm rounded-md hover:bg-primary/90 disabled:opacity-60 disabled:cursor-not-allowed transition-all"
                       >
                         {isSubmitting ? (
                           <>
-                            <span className="w-4 h-4 border-2 border-accent-foreground/30 border-t-accent-foreground rounded-full animate-spin" />
+                            <span className="w-4 h-4 border-2 border-ink/30 border-t-ink rounded-full animate-spin" />
                             Sending
                           </>
                         ) : (
