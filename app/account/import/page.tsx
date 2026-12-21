@@ -17,8 +17,8 @@ export default async function ImportPage() {
       <Link href="/account" className="text-xs text-muted-foreground hover:text-foreground">← Your account</Link>
       <h1 className="mt-3 font-display text-6xl md:text-7xl font-black uppercase leading-[0.85]">Import your films</h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        Bring your ratings, reviews and watchlist from another site. Your file is read in your browser; only the films,
-        grades and reviews are sent to Rich Picks.
+        Bring your ratings, reviews, and watchlist from another site. Your file is read in your browser; only the films,
+        grades, and reviews are sent to Rich Picks.
       </p>
       {profile?.handle
         ? <ImportPanel handle={profile.handle} />
