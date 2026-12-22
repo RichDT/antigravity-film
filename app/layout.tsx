@@ -1,13 +1,13 @@
 import type { Metadata, Viewport } from 'next'
-import { Big_Shoulders, IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google'
+import { Big_Shoulders, IBM_Plex_Mono, Libre_Franklin } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { SiteHeader, SiteFooter } from '@/components/site-header'
 import { ServicePauseBanner } from '@/components/ServicePauseBanner'
 import './globals.css'
 
 // Admit One type, as on the original share card: Big Shoulders at its display
-// optical size for titles and grades, IBM Plex Mono for labels and cards, and its
-// companion IBM Plex Sans for passages read on the page itself (font-reading).
+// optical size for titles and grades, IBM Plex Mono for labels and cards, and
+// the wider Libre Franklin for passages read on the page itself (font-reading).
 const bigShoulders = Big_Shoulders({
   subsets: ["latin", "latin-ext"],
   weight: 'variable',
@@ -24,11 +24,10 @@ const plexMono = IBM_Plex_Mono({
   display: 'swap',
 });
 
-const plexSans = IBM_Plex_Sans({
+const libreFranklin = Libre_Franklin({
   subsets: ["latin", "latin-ext"],
-  weight: ['400', '600'],
   style: ['normal', 'italic'],
-  variable: '--font-plex-sans',
+  variable: '--font-libre-franklin',
   display: 'swap',
 });
 
@@ -66,7 +65,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className={`${bigShoulders.variable} ${plexMono.variable} ${plexSans.variable} font-sans antialiased`}>
+      <body className={`${bigShoulders.variable} ${plexMono.variable} ${libreFranklin.variable} font-sans antialiased`}>
         <div className="relative flex min-h-screen flex-col">
           <SiteHeader />
           <ServicePauseBanner />
