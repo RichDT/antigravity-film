@@ -195,7 +195,7 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
 
   // Names in reviews that match the wrong record in the people table: places, categories, and namesakes
   // (the novelist Thomas Mann, the actor Chris Evans, the tennis coach Richard Williams)
-  const NOT_THIS_PERSON = new Set(['new york', 'art direction', 'breakthrough performance', 'thomas mann', 'chris evans', 'richard williams'])
+  const NOT_THIS_PERSON = new Set(['new york', 'art direction', 'breakthrough performance', 'best screenplay', 'thomas mann', 'chris evans', 'richard williams'])
   // Series and books that share a title with one film in the database; cited with a year, they match by it
   const NOT_THIS_FILM = new Set(['the bear', 'sex and the city', 'pride and prejudice'])
 
