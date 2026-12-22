@@ -2,11 +2,12 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Loader2, Upload, RotateCcw, CheckCircle2 } from 'lucide-react';
+import { Loader2, Upload, RotateCcw, CheckCircle2, FolderInput, ListChecks, Star } from 'lucide-react';
 import { GRADE_SCALE } from '@/lib/community';
 import { readExport, type ImportItem, type ImportSource, type ParseResult } from '@/lib/import/parse';
 import { DEFAULT_STAR_GRADES, STAR_STEPS, starLabel } from '@/lib/import/grades';
 import { getGradeColor } from '@/components/grade-hex';
+import { HexIcon } from '@/components/admit-one/hex-icon';
 
 const SOURCES: { id: ImportSource; name: string; accept: string; how: React.ReactNode }[] = [
   {
@@ -97,7 +98,7 @@ export function ImportPanel({ handle }: { handle: string }) {
   if (totals) {
     return (
       <section className="mt-6 stock rounded-[14px] p-5 space-y-4">
-        <p className="flex items-center gap-2 font-medium"><CheckCircle2 className="w-5 h-5 text-emerald-700" /> Import finished</p>
+        <CardHead icon={CheckCircle2}>Import finished</CardHead>
         <ul className="text-sm space-y-1">
           <li>{n(totals.matched, 'film')} matched films already on Rich Picks{totals.created.length ? `; ${n(totals.created.length, 'film was', 'films were')} new to the site and added` : ''}.</li>
           <li>{n(totals.graded, 'grade')} saved{totals.gradesKept ? ` · ${totals.gradesKept.toLocaleString()} kept your existing Rich Picks grade` : ''}.</li>
@@ -120,7 +121,7 @@ export function ImportPanel({ handle }: { handle: string }) {
   return (
     <div className="mt-6 space-y-6">
       <section className="stock rounded-[14px] p-5 space-y-4">
-        <p className="text-[10px] uppercase tracking-ticket text-muted-foreground">1 · Where from?</p>
+        <CardHead icon={FolderInput}>Source</CardHead>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Import from">
           {SOURCES.map(s => (
             <button key={s.id} role="radio" aria-checked={source === s.id} disabled={busy}
@@ -142,7 +143,7 @@ export function ImportPanel({ handle }: { handle: string }) {
       {parsed && (
         <>
           <section className="stock rounded-[14px] p-5 space-y-2">
-            <p className="text-[10px] uppercase tracking-ticket text-muted-foreground">2 · What we found</p>
+            <CardHead icon={ListChecks}>What we found</CardHead>
             <p className="text-sm">
               {n(counts.films, 'film')} · {counts.rated.toLocaleString()} rated · {n(counts.reviews, 'review')} ·{' '}
               {counts.seen.toLocaleString()} seen · {counts.want.toLocaleString()} on your watchlist
@@ -152,8 +153,8 @@ export function ImportPanel({ handle }: { handle: string }) {
 
           {counts.rated > 0 && (
             <section className="stock rounded-[14px] p-5 space-y-3">
-              <div className="flex items-baseline justify-between gap-3">
-                <p className="text-[10px] uppercase tracking-ticket text-muted-foreground">3 · Stars to grades</p>
+              <div className="flex items-center justify-between gap-3">
+                <CardHead icon={Star}>Stars to grades</CardHead>
                 <button onClick={() => setMapping(DEFAULT_STAR_GRADES)} disabled={busy} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
                   <RotateCcw className="w-3 h-3" /> Reset
                 </button>
@@ -186,6 +187,7 @@ export function ImportPanel({ handle }: { handle: string }) {
           )}
 
           <section className="stock rounded-[14px] p-5 space-y-3">
+            <CardHead icon={Upload}>Import</CardHead>
             {counts.reviews > 0 && (
               <p className="text-sm text-foreground/80">
                 Your {counts.reviews === 1 ? 'review' : `${counts.reviews.toLocaleString()} reviews`} will be posted publicly as takes under <b>@{handle}</b>, at full length.
@@ -208,6 +210,15 @@ export function ImportPanel({ handle }: { handle: string }) {
         </>
       )}
     </div>
+  );
+}
+
+/** The same card header as on the account page. */
+function CardHead({ icon, children }: { icon: React.ElementType; children: React.ReactNode }) {
+  return (
+    <h2 className="font-display text-2xl font-black uppercase leading-none flex items-center gap-2.5">
+      <HexIcon icon={icon} size="sm" /> {children}
+    </h2>
   );
 }
 
