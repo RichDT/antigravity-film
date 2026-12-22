@@ -1,7 +1,7 @@
 'use client'
 import { gradeStock } from '@/lib/grade-tints'
 
-import { useRef, useState, useEffect } from 'react'
+import { useRef, useState, useEffect, useLayoutEffect } from 'react'
 import Link from 'next/link'
 import { AdminHeader } from '@/components/admin/AdminHeader'
 import { Download, Share2, Check, Loader2, Film } from 'lucide-react'
@@ -35,6 +35,11 @@ function preventOrphan(text: string): string {
   return words.slice(0, -1).join(' ') + ' ' + words[words.length - 1]
 }
 
+// Keeps a short opening word ("A", "The") with the word after it.
+function preventLoneOpener(text: string): string {
+  return text.replace(/^(\S{1,3}) (?=\S+ )/, '$1\u00a0')
+}
+
 function joinNames(names: string[]): string {
   if (names.length === 0) return ''
   if (names.length === 1) return names[0]
@@ -64,14 +69,55 @@ function quoteExcerpt(text: string, max = 190): string {
   return plain.slice(0, max).replace(/\s\S*$/, '') + '…'
 }
 
-/** The card's title is 200px; long titles step down so they stay within a few lines. */
+/** The title's starting size: 200px, with long titles stepped down to stay within a few lines. */
 function titleSize(title: string, scale = 1): number {
-  const longestWord = Math.max(...title.split(/\s+/).map(w => w.length))
   const n = title.length
-  let size = Math.round((n <= 10 ? 200 : n <= 18 ? 170 : n <= 28 ? 140 : n <= 40 ? 116 : 96) * scale)
-  // a single long word must still fit the 796px line (Big Shoulders caps ≈ 0.5em wide)
-  size = Math.min(size, Math.floor(796 / (longestWord * 0.5)))
-  return size
+  return Math.round((n <= 10 ? 200 : n <= 18 ? 170 : n <= 28 ? 140 : n <= 40 ? 116 : 96) * scale)
+}
+
+/**
+ * The card's title, fitted by measuring the rendered lines: it steps down from its starting size until
+ * no line passes `maxWidth` and the ticket's contents stay clear of the perforation. The last two words stay together
+ * unless that would cost more than a fifth of the size; then they may break.
+ */
+function CardTitle({ title, start, maxWidth }: { title: string; start: number; maxWidth: number }) {
+  const ref = useRef<HTMLHeadingElement>(null)
+  const [fit, setFit] = useState({ text: preventOrphan(title), size: start })
+  useLayoutEffect(() => {
+    let live = true
+    const measure = () => {
+      const el = ref.current
+      if (!live || !el?.parentElement) return
+      const box = el.parentElement
+      const last = box.lastElementChild as HTMLElement
+      // offsets are whole pixels, so a quote resting on the bottom margin can read 1px past it
+      const room = box.offsetTop + box.clientHeight - parseFloat(getComputedStyle(box).paddingBottom)
+      const tryFit = (text: string, min: number) => {
+        el.textContent = text
+        for (let size = start; size >= min; size -= 2) {
+          el.style.fontSize = `${size}px`
+          if (el.scrollWidth <= el.clientWidth && last.offsetTop + last.offsetHeight <= room + 2) return { text, size }
+        }
+        return null
+      }
+      const next = tryFit(preventOrphan(title), start * 0.8) ?? tryFit(preventLoneOpener(title), start * 0.7) ?? tryFit(title, 40) ?? { text: title, size: 40 }
+      el.textContent = next.text
+      el.style.fontSize = `${next.size}px`
+      setFit(next)
+    }
+    measure()
+    // the display face may still be loading on the first pass
+    document.fonts.ready.then(measure)
+    return () => { live = false }
+  }, [title, start, maxWidth])
+  return (
+    <h2 ref={ref} style={{
+      fontFamily: DISPLAY, fontVariationSettings: '"opsz" 72', fontWeight: 900, textTransform: 'uppercase',
+      fontSize: fit.size, lineHeight: 0.86, letterSpacing: '-.005em', margin: '6px 0 0', width: maxWidth, maxWidth: '100%',
+    }}>
+      {fit.text}
+    </h2>
+  )
 }
 
 // Approximate advance widths in Big Shoulders Display Black, in em, for fitting the grade to the stub
@@ -101,9 +147,9 @@ function CardGrade({ grade, maxWidth, maxSize }: { grade: string; maxWidth: numb
 
 export type CardFormat = 'story' | 'post'
 // Instagram sizes. A story keeps its content clear of the top and bottom ~250px, where the app draws its controls.
-const FORMATS: Record<CardFormat, { w: number; h: number; pad: string; stub: number; quote: number; label: string; scale: number; quoteSize: number }> = {
-  story: { w: 1080, h: 1920, pad: '230px 70px', stub: 330, quote: 300, label: 'Story', scale: 1.2, quoteSize: 31 },
-  post: { w: 1080, h: 1350, pad: '70px', stub: 300, quote: 190, label: 'Post', scale: 1, quoteSize: 27 },
+const FORMATS: Record<CardFormat, { w: number; h: number; pad: string; stub: number; quote: number; label: string; scale: number; quoteSize: number; titleWidth: number }> = {
+  story: { w: 1080, h: 1920, pad: '230px 70px', stub: 330, quote: 300, label: 'Story', scale: 1.2, quoteSize: 31, titleWidth: 724 },
+  post: { w: 1080, h: 1350, pad: '70px', stub: 300, quote: 190, label: 'Post', scale: 1, quoteSize: 27, titleWidth: 796 },
 }
 
 function DownloadCard({ film, format = 'story' }: { film: FilmShareData; format?: CardFormat }) {
@@ -129,12 +175,7 @@ function DownloadCard({ film, format = 'story' }: { film: FilmShareData; format?
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 22, letterSpacing: '.3em', textTransform: 'uppercase', fontWeight: 500 }}>
             <span>Admit One</span><span>{film.year}</span>
           </div>
-          <h2 style={{
-            fontFamily: DISPLAY, fontVariationSettings: '"opsz" 72', fontWeight: 900, textTransform: 'uppercase',
-            fontSize: titleSize(film.title, F.scale), lineHeight: 0.86, letterSpacing: '-.005em', margin: '6px 0 0',
-          }}>
-            {preventOrphan(film.title)}
-          </h2>
+          <CardTitle key={format} title={film.title} start={titleSize(film.title, F.scale)} maxWidth={F.titleWidth} />
           {rows.length > 0 && (
             <dl style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 14, fontSize: 26 }}>
               {rows.map(([k, v]) => (
