@@ -48,6 +48,9 @@ const CATEGORY_GROUPS = [
   { id: "sound", label: "Sound & Music", icons: ["piano", "micvocal", "headphones", "sliders"] },
 ];
 
+// The shared mapping leaves out the shorts; without them a short's awards had no card here
+const GROUP_OF: Record<string, string> = { ...CATEGORY_GROUPS_MAPPING, "Live-Action Short": "film", "Animated Short": "film" };
+
 function getCategoryIcon(iconName: string) {
   const icons: Record<string, React.ElementType> = {
     trophy: Trophy, clapperboard: Clapperboard, user: Award, camera: Camera,
@@ -276,7 +279,7 @@ export default async function FilmPage(props: Props) {
      }
   }
 
-  const ALL_RP_CATEGORIES = Object.keys(CATEGORY_GROUPS_MAPPING);
+  const ALL_RP_CATEGORIES = Object.keys(GROUP_OF);
   const nominationsMap = new Map();
 
   const canonicalNameOf = (r: any): string => {
@@ -439,7 +442,7 @@ export default async function FilmPage(props: Props) {
   const totalWins = nominations.filter(n => n.hasRichPick && n.win).length;
 
   const groupedNoms = CATEGORY_GROUPS.map(group => {
-    const noms = nominations.filter(n => (CATEGORY_GROUPS_MAPPING[n.category_name] ?? (n.category_name === NEUTRAL_SCREENPLAY ? 'writing' : undefined)) === group.id);
+    const noms = nominations.filter(n => (GROUP_OF[n.category_name] ?? (n.category_name === NEUTRAL_SCREENPLAY ? 'writing' : undefined)) === group.id);
     return { ...group, noms };
   }).filter(g => g.noms.length > 0);
 
