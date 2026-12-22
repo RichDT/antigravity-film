@@ -49,7 +49,7 @@ const STUB_SIDE = {
   },
   lg: {
     row: 'lg:flex-row',
-    stub: 'max-lg:py-4 lg:w-80 lg:rounded-bl-none lg:rounded-r-[22px] lg:border-t-0 lg:border-l-2',
+    stub: 'max-md:py-4 md:max-lg:py-5 lg:w-80 lg:rounded-bl-none lg:rounded-r-[22px] lg:border-t-0 lg:border-l-2',
     first: 'lg:-top-3.5 lg:-left-3.5',
     second: 'lg:right-auto lg:top-auto lg:-bottom-3.5 lg:-left-3.5',
   },
@@ -82,7 +82,7 @@ export function Ticket({ children, stub, className, bodyClassName, grade, sideFr
 export function StubContent({ label, line, mark, children }: { label: string; line: React.ReactNode; mark: React.ReactNode; children: React.ReactNode }) {
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 lg:hidden">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-3 lg:hidden">
         <div className="flex items-center gap-3">
           <TicketLabel as="span" className="rotate-180 whitespace-nowrap text-[10px] [writing-mode:vertical-rl]">{label}</TicketLabel>
           {line}
