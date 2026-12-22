@@ -171,7 +171,7 @@ function SeenRow({ item, userId, onSaved }: { item: Seen; userId: string | null;
           {error && <p className="text-sm text-destructive">{error}</p>}
           <div className="flex justify-end gap-2">
             <button onClick={() => { setOpen(false); setGrade(item.grade); setTake(item.take?.body ?? ''); setError(''); }} className="h-9 px-3 rounded-md text-xs text-muted-foreground hover:text-foreground">Cancel</button>
-            <button onClick={save} disabled={busy} className="h-9 px-4 rounded-md bg-primary text-ink text-xs font-semibold disabled:opacity-40 inline-flex items-center gap-1.5">
+            <button onClick={save} disabled={busy} className="h-9 px-4 rounded-md btn-gold disabled:opacity-40 inline-flex items-center gap-1.5">
               {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Save
             </button>
           </div>

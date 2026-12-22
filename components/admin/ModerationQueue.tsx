@@ -115,7 +115,7 @@ export function ModerationQueue() {
       <form onSubmit={addTerm} className="flex gap-2 mb-3">
         <input value={newTerm} onChange={e => setNewTerm(e.target.value)} placeholder="Add a term…" aria-label="New blocked term"
           className="flex-1 min-w-0 h-10 px-3 text-base sm:text-sm stock border border-border rounded-[10px] placeholder:text-ink-muted/60 focus:outline-none focus:ring-2 focus:ring-primary" />
-        <button className="h-10 px-3 rounded-md bg-primary text-ink text-xs font-semibold inline-flex items-center gap-1"><Plus className="w-3.5 h-3.5" />Add</button>
+        <button className="h-10 px-3 rounded-md btn-gold inline-flex items-center gap-1"><Plus className="w-3.5 h-3.5" />Add</button>
       </form>
       <details className="text-sm">
         <summary className="cursor-pointer text-muted-foreground">{terms.length} terms (click to show)</summary>

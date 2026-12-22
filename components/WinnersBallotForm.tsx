@@ -442,7 +442,7 @@ export default function WinnersBallotForm() {
           <button
             onClick={handleSubmit}
             disabled={loading || totalWinners === 0}
-            className="w-full py-3.5 bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed text-ink font-semibold uppercase tracking-ticket rounded-md transition-all flex items-center justify-center gap-2 text-sm"
+            className="w-full py-3.5 btn-gold text-[1.4rem]! disabled:opacity-50 disabled:cursor-not-allowed rounded-md transition-all flex items-center justify-center gap-2"
           >
             {loading ? (
               <div className="w-5 h-5 border-2 border-ink/30 border-t-ink rounded-full animate-spin" />

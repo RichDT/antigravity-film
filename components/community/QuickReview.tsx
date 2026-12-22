@@ -54,7 +54,7 @@ export function QuickReview({ userId, filmId, title, isAdmin = false, onClose }:
         <div className="flex justify-end gap-2">
           <button onClick={onClose} className="h-10 px-4 rounded-md text-sm text-muted-foreground hover:text-foreground">Skip</button>
           <button onClick={save} disabled={saving || (!grade && !take.trim())}
-            className="h-10 px-4 rounded-md bg-accent text-accent-foreground text-sm font-semibold disabled:opacity-40 inline-flex items-center gap-2">
+            className="h-10 px-4 rounded-md btn-gold disabled:opacity-40 inline-flex items-center gap-2">
             {saving && <Loader2 className="w-4 h-4 animate-spin" />} Save review
           </button>
         </div>

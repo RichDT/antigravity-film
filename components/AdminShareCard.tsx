@@ -320,7 +320,7 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
               <button
                 onClick={handleDownload}
                 disabled={downloading}
-                className="w-full flex items-center gap-3 px-4 py-3 bg-primary hover:bg-primary/90 disabled:opacity-60 disabled:cursor-not-allowed text-ink font-semibold rounded-md transition-all"
+                className="w-full flex items-center gap-3 px-4 py-3 btn-gold disabled:opacity-60 disabled:cursor-not-allowed rounded-md transition-all"
               >
                 {downloading
                   ? <Loader2 className="w-4 h-4 animate-spin" />

@@ -25,7 +25,7 @@ export default async function SignInPage(props: { searchParams: Promise<{ next?:
           <p className="mt-4 rounded-[10px] border-2 border-dashed border-primary/60 bg-primary/10 px-3.5 py-3 text-sm text-foreground/90 leading-relaxed">{why}</p>
         )}
         <p className="mt-3 text-sm text-muted-foreground">
-          {why ? 'New here? There’s no separate sign-up: continue with Google or your email and your account is ready. ' : ''}Keep a list of films you want to see, grade what you’ve seen on Rich’s A+–F scale, and share your take.
+          {why ? 'New here? There’s no separate sign-up: continue with Google or your email and your account is ready. ' : ''}Keep a list of films you want to see, grade what you’ve seen on Rich’s A+ to F- scale, and share your take.
         </p>
         {error === 'link' && (
           <p className="mt-4 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">

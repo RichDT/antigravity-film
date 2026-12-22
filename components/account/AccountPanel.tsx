@@ -74,7 +74,7 @@ export function AccountPanel({ email, handle: initialHandle, isAdmin }: { email:
               <input id="handle" value={draft} onChange={e => setDraft(e.target.value.toLowerCase())} maxLength={24}
                 className="flex-1 min-w-0 h-11 bg-transparent px-1 text-base focus:outline-none" />
             </div>
-            <button disabled={busy || draft === handle} className="h-11 px-4 rounded-md bg-primary text-ink text-sm font-semibold disabled:opacity-40">Save</button>
+            <button disabled={busy || draft === handle} className="h-11 px-4 rounded-md btn-gold disabled:opacity-40">Save</button>
           </div>
           <p className="mt-1 text-[11px] text-muted-foreground">Shown next to your takes and on your shared list.</p>
         </form>

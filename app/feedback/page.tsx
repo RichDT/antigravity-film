@@ -378,7 +378,7 @@ export default function FeedbackPage() {
                       <button
                         type="submit"
                         disabled={isSubmitting}
-                        className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-ink font-semibold uppercase tracking-ticket text-sm rounded-md hover:bg-primary/90 disabled:opacity-60 disabled:cursor-not-allowed transition-all"
+                        className="inline-flex items-center gap-2 px-6 py-3 btn-gold rounded-md disabled:opacity-60 disabled:cursor-not-allowed transition-all"
                       >
                         {isSubmitting ? (
                           <>

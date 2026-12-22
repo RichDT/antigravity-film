@@ -96,12 +96,13 @@ export default async function AboutPage() {
           <H2 id="year">How a year unfolds</H2>
           <p className="mt-4 font-reading text-[17px] leading-[1.65] text-foreground/90">Every year passes through the same four stages. Right now{' '}
             {shownYears.map((r, i) => (
-              <span key={r.yr}>{i > 0 && (i === shownYears.length - 1 ? ' and ' : ', ')}{r.yr} is in <span className={stageOf(r) === 'Decided' ? 'text-primary' : stageOf(r) === 'Considering' ? 'text-sky-300' : 'text-foreground'}>{stageOf(r)}</span></span>
+              <span key={r.yr}>{i > 0 && (i === shownYears.length - 1 ? ' and ' : ', ')}{r.yr} is in <span className={stageOf(r) === 'Decided' ? 'text-primary' : stageOf(r) === 'Nominated' ? 'text-foreground' : 'text-sky-300'}>{stageOf(r)}</span></span>
             ))}.</p>
           <ol className="mt-5 grid sm:grid-cols-2 gap-3">
             {stages.map((st, i) => {
-              // Blue is only ever for considerations and gold for what's settled; the other stages stay rose
-              const look = st.name === 'Considering' ? { card: 'ring-2 ring-sky-400/70', top: 'border-sky-700/40 bg-sky-300/35' }
+              // Blue: films to be considered, seen or not. Rose: nominees. Gold: what's settled
+              const blue = st.name === 'Watching' || st.name === 'Considering';
+              const look = blue ? { card: 'ring-2 ring-sky-400/70', top: 'border-sky-700/40 bg-sky-300/35' }
                 : st.name === 'Decided' ? { card: 'ring-2 ring-primary', top: 'border-[#8a6410]/50 bg-primary/40' }
                 : { card: '', top: 'border-perforation' };
               return (
@@ -109,7 +110,7 @@ export default async function AboutPage() {
                   <div className={`flex items-center gap-2.5 min-h-14 px-4 pt-1 border-b-2 border-dashed ${look.top}`}>
                     {st.name === 'Decided' ? (
                       <span aria-hidden className="w-7 h-8 clip-hexagon flex items-center justify-center shrink-0 bg-primary"><Trophy className="w-3.5 h-3.5 text-stock" strokeWidth={2.25} /></span>
-                    ) : <HexIcon icon={st.icon} tone={st.name === 'Considering' ? 'sky' : 'ink'} size="sm" />}
+                    ) : <HexIcon icon={st.icon} tone={blue ? 'sky' : 'ink'} size="sm" />}
                     <h3 className="font-display text-2xl font-black uppercase leading-none">{st.name}</h3>
                     <span className="ml-auto text-[10px] uppercase tracking-ticket text-muted-foreground">{i + 1} of 4</span>
                   </div>
@@ -118,7 +119,7 @@ export default async function AboutPage() {
               );
             })}
           </ol>
-          <p className="mt-4 font-reading text-[15px] text-muted-foreground">Across the site, blue marks what’s under consideration and gold marks what’s settled.</p>
+          <p className="mt-4 font-reading text-[15px] text-muted-foreground">Across the site, blue marks films Rich has yet to see or is considering, and gold marks what’s settled.</p>
         </section>
 
         <section className="mt-14">

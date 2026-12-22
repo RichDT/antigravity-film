@@ -77,8 +77,8 @@
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
   /* Pages not yet restyled used a serif for headings; they get the display face */
   --font-serif: var(--font-big-shoulders), Impact, sans-serif;
-  /* Longer passages outside a card (reviews, About): the monospace's serif companion */
-  --font-reading: var(--font-plex-serif), Georgia, serif;
+  /* Longer passages outside a card (reviews, About): the monospace's sans companion (on trial) */
+  --font-reading: var(--font-plex-sans), system-ui, sans-serif;
   --color-ink: var(--ink);
   --color-stock: var(--stock);
   --color-ink-muted: var(--ink-muted);
@@ -221,6 +221,20 @@ html {
 @utility font-display {
   font-family: var(--font-big-shoulders), Impact, sans-serif;
   font-variation-settings: "opsz" 72;
+}
+/* Gold buttons speak in the headline face */
+@utility btn-gold {
+  background-color: var(--primary);
+  color: var(--ink);
+  font-family: var(--font-big-shoulders), Impact, sans-serif;
+  font-variation-settings: "opsz" 72;
+  font-weight: 800;
+  font-size: 1.2rem;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  &:hover:not(:disabled) { background-color: color-mix(in srgb, var(--primary) 88%, white); }
 }
 ::selection {
   background: var(--stock);

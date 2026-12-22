@@ -23,7 +23,7 @@ export default function FAQPage() {
         <FAQ />
         <div className="mt-14 flex flex-col items-center gap-4 text-center">
           <p className="font-reading text-[17px] text-muted-foreground">Have a question that isn’t answered here?</p>
-          <Link href="/feedback" className="inline-flex items-center gap-2 h-11 px-6 rounded-md bg-primary text-ink text-sm font-semibold uppercase tracking-ticket">
+          <Link href="/feedback" className="inline-flex items-center gap-2 h-11 px-6 rounded-md btn-gold">
             <MessageSquare className="w-4 h-4" /> Get in touch
           </Link>
         </div>

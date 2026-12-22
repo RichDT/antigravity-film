@@ -14,7 +14,7 @@ export default function Error({ reset }: { error: Error & { digest?: string }; r
       </p>
       <div className="flex justify-center gap-3 text-sm">
         <button onClick={reset} className="rounded-md border border-border px-4 py-2 hover:bg-secondary/60">Try again</button>
-        <Link href="/" className="rounded-md bg-accent text-accent-foreground px-4 py-2 font-semibold">Go to the homepage</Link>
+        <Link href="/" className="rounded-md btn-gold px-4 py-2.5">Go to the homepage</Link>
       </div>
     </div>
   );

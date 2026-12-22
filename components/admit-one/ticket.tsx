@@ -107,14 +107,14 @@ function reach(g: string, corner: 'top-left' | 'bottom-right') {
  * the tighter half keeps a clear margin; each half then sits as far from its corner as from the
  * diagonal, so the spacing is even all round and nothing touches the line. Fills its (square) parent.
  */
-export function SplitGrade({ parts, margin = 7, stroke = 2.5 }: { parts: string[]; margin?: number; stroke?: number }) {
+export function SplitGrade({ parts, margin = 7, stroke = 2.5, solid = false }: { parts: string[]; margin?: number; stroke?: number; solid?: boolean }) {
   const [a, b] = parts.map(displayGrade)
   const ra = reach(a, 'top-left'), rb = reach(b, 'bottom-right')
   const f = (100 - margin * K) / Math.max(ra, rb)
   const pa = (100 - ra * f) / K, pb = (100 - rb * f) / K
   return (
     <svg aria-hidden viewBox="0 0 100 100" className="absolute inset-0 size-full overflow-visible" fill="currentColor">
-      <line x1="2" y1="98" x2="98" y2="2" stroke="currentColor" strokeOpacity="0.55" strokeWidth={stroke} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      <line x1="2" y1="98" x2="98" y2="2" stroke="currentColor" strokeOpacity={solid ? 1 : 0.55} strokeWidth={stroke} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
       <text x={pa} y={pa + CAP * f} fontSize={f}>{a}</text>
       <text x={100 - pb} y={100 - pb} fontSize={f} textAnchor="end">{b}</text>
     </svg>

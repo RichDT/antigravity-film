@@ -69,7 +69,7 @@ export function RichReviewSection({ filmId, rawText, children }: { filmId: numbe
             <button onClick={() => { setEditing(false); setError(null); }} disabled={busy}
               className="px-3 py-1.5 text-sm rounded-md border border-border text-muted-foreground hover:text-foreground disabled:opacity-50">Cancel</button>
             <button onClick={save} disabled={busy || draft === rawText}
-              className="px-3 py-1.5 text-sm font-semibold rounded-md bg-accent text-accent-foreground hover:opacity-90 disabled:opacity-50">
+              className="px-3 py-1.5 btn-gold rounded-md disabled:opacity-50">
               {saving ? 'Saving…' : refreshing ? 'Updating page…' : 'Save review'}
             </button>
           </div>

@@ -108,7 +108,7 @@ export default function AdminLoginPage() {
           <button
             type="submit"
             disabled={loading || (!!TURNSTILE_SITE_KEY && !captcha)}
-            className="w-full py-2.5 bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed text-ink font-semibold uppercase tracking-ticket text-sm rounded-md transition-all flex items-center justify-center gap-2"
+            className="w-full py-2.5 btn-gold disabled:opacity-50 disabled:cursor-not-allowed rounded-md transition-all flex items-center justify-center gap-2"
           >
             {loading ? (
               <div className="w-4 h-4 border-2 border-ink/30 border-t-ink rounded-full animate-spin" />

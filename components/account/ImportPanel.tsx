@@ -110,7 +110,7 @@ export function ImportPanel({ handle }: { handle: string }) {
         {totals.created.length > 0 && <Details title={`${totals.created.length} films added to Rich Picks`} rows={totals.created.map(c => `${c.title}${c.year ? ` (${c.year})` : ''}`)} />}
         <p className="text-xs text-muted-foreground">You can change any grade or edit or delete any take from your account page or the film’s page.</p>
         <div className="flex gap-3">
-          <Link href="/account" className="h-10 px-4 inline-flex items-center rounded-md bg-primary text-ink text-sm font-semibold">See your films</Link>
+          <Link href="/account" className="h-10 px-4 inline-flex items-center rounded-md btn-gold">See your films</Link>
           <button onClick={() => { setTotals(null); setParsed(null); }} className="h-10 px-4 rounded-md border border-border text-sm">Import another file</button>
         </div>
       </section>
@@ -201,7 +201,7 @@ export function ImportPanel({ handle }: { handle: string }) {
             )}
             {error && progress === null && totals === null && parsed && <p className="text-sm text-destructive">{error}</p>}
             <button onClick={run} disabled={busy}
-              className="h-11 px-5 rounded-md bg-primary text-ink text-sm font-semibold disabled:opacity-40 inline-flex items-center gap-2">
+              className="h-11 px-5 rounded-md btn-gold disabled:opacity-40 inline-flex items-center gap-2">
               {progress && <Loader2 className="w-4 h-4 animate-spin" />} Import {n(counts.films, 'film')}
             </button>
           </section>

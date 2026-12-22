@@ -72,8 +72,8 @@ export default async function WantListPage(props: Props) {
       ) : (
       <div className="mt-6 rounded-[14px] border-2 border-dashed border-primary/60 p-5 text-sm">
         <p className="font-display text-2xl font-black uppercase leading-none">Make your own list</p>
-        <p className="mt-1 text-muted-foreground text-xs">Sign in with Google or an email link to keep a want-to-see list, grade what you’ve seen on Rich’s A+–F scale, and share your take.</p>
-        <Link href={`/signin?next=/account`} className="mt-3 inline-flex h-10 items-center px-4 rounded-md bg-primary text-ink text-xs font-semibold uppercase tracking-ticket">Sign in</Link>
+        <p className="mt-1 text-muted-foreground text-xs">Sign in with Google or an email link to keep a want-to-see list, grade what you’ve seen on Rich’s A+ to F- scale, and share your take.</p>
+        <Link href={`/signin?next=/account`} className="mt-3 inline-flex h-10 items-center px-4 rounded-md btn-gold">Sign in</Link>
       </div>
       )}
     </div>

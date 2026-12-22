@@ -39,7 +39,7 @@ export function GradeHex({ grade, size = "sm" }: { grade: string; size?: "sm" | 
         <span className={`absolute inset-0 flex items-center justify-center leading-none ${size === "lg" ? "text-[1.6rem]" : "text-[1.15rem]"}`}>{parts[0] ? displayGrade(parts[0]) : "–"}</span>
       ) : (
         <span role="img" aria-label={`Grade: ${parts.join(" / ")}`} className="absolute inset-[2px]">
-          <SplitGrade parts={parts} margin={6} stroke={2.25} />
+          <SplitGrade parts={parts} margin={6} stroke={size === "lg" ? 3.25 : 2.5} solid />
         </span>
       )}
     </div>

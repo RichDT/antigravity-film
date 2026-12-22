@@ -75,7 +75,7 @@ export function SignInForm({ next }: { next: string }) {
           className="w-full h-11 rounded-md border border-border bg-white/50 px-3 text-base focus:outline-none focus:border-ink/50" />
         <Turnstile onToken={setCaptcha} resetKey={captchaReset} />
         <button type="submit" disabled={state === 'sending' || (!!TURNSTILE_SITE_KEY && !captcha)}
-          className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-md bg-primary text-ink text-sm font-semibold uppercase tracking-ticket disabled:opacity-60">
+          className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-md btn-gold disabled:opacity-60">
           {state === 'sending' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />} Send link
         </button>
       </form>
