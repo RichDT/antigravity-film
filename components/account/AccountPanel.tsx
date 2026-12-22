@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Download, IdCard, LogOut, Trash2, Loader2, Upload } from 'lucide-react';
+import { Download, IdCard, LogOut, Trash2, Loader2, Upload, Wrench } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { MyFilms } from '@/components/account/MyFilms';
 import { HexIcon } from '@/components/admit-one/hex-icon';
@@ -85,9 +85,12 @@ export function AccountPanel({ email, handle: initialHandle, isAdmin }: { email:
         {msg && <p className={`mt-2 text-sm ${msg.ok ? 'text-emerald-700' : 'text-destructive'}`}>{msg.text}</p>}
       </section>
 
-      <MyFilms handle={handle} />
+      <MyFilms handle={handle} isAdmin={isAdmin} />
 
-      <section className="stock rounded-[14px] p-5 space-y-3">
+      <section className="stock rounded-[14px] p-5 space-y-3" aria-labelledby="tools-heading">
+        <h2 id="tools-heading" className="font-display text-2xl font-black uppercase leading-none flex items-center gap-2.5 pb-1">
+          <HexIcon icon={Wrench} size="sm" /> Tools
+        </h2>
         {isAdmin && <Link href="/admin/add-review" className="block text-sm text-accent hover:underline">Admin tools</Link>}
         <Link href="/account/import" className="flex items-center gap-2 text-sm hover:text-accent"><Upload className="w-4 h-4" /> Import from Letterboxd, IMDb, or a CSV</Link>
         <button onClick={exportData} className="flex items-center gap-2 text-sm hover:text-accent"><Download className="w-4 h-4" /> Download my data</button>

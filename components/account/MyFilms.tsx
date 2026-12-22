@@ -11,6 +11,8 @@ import { HexIcon } from '@/components/admit-one/hex-icon';
 
 type FilmInfo = { title: string; release_year: number | null; us_release_date: string | null; release_venue: string | null; trailer_url: string | null };
 type Seen = { film_id: number; film: FilmInfo | null; grade: string | null; take: { id: number; body: string; hidden: boolean; imported_from: string | null } | null; at: string };
+/** Rich's official grade and review, shown on the admin's own list in place of a member grade */
+type Official = { grade: string | null; hasReview: boolean };
 type Want = { film_id: number; film: FilmInfo | null };
 
 const FILM_COLS = 'title, release_year, us_release_date, release_venue, trailer_url';
@@ -20,12 +22,24 @@ function formatDate(iso: string) {
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+async function officialVerdicts(ids: number[]): Promise<Map<number, Official>> {
+  if (!ids.length) return new Map();
+  const supabase = createClient();
+  const [all, reviewed] = await Promise.all([
+    supabase.from('reviews').select('film_id, grade').in('film_id', ids),
+    supabase.from('reviews').select('film_id').in('film_id', ids).not('review_text', 'is', null).neq('review_text', ''),
+  ]);
+  const withText = new Set((reviewed.data ?? []).map(r => r.film_id));
+  return new Map((all.data ?? []).map(r => [r.film_id, { grade: r.grade, hasReview: withText.has(r.film_id) }]));
+}
+
 /** The member's films on their account page: what they've seen (with grades and takes, editable in
  *  place) and their want-to-see list. */
-export function MyFilms({ handle }: { handle: string }) {
+export function MyFilms({ handle, isAdmin = false }: { handle: string; isAdmin?: boolean }) {
   const [userId, setUserId] = useState<string | null>(null);
   const [seen, setSeen] = useState<Seen[] | null>(null);
   const [want, setWant] = useState<Want[] | null>(null);
+  const [official, setOfficial] = useState<Map<number, Official>>(new Map());
   const [copied, setCopied] = useState(false);
 
   const load = useCallback(async () => {
@@ -47,11 +61,12 @@ export function MyFilms({ handle }: { handle: string }) {
     for (const s of (status.data ?? []) as any[]) if (s.status === 'seen') row(s.film_id, s.films, s.updated_at);
     for (const g of (ratings.data ?? []) as any[]) row(g.film_id, g.films, g.updated_at).grade = g.grade;
     for (const t of (takes.data ?? []) as any[]) row(t.film_id, t.films, t.created_at).take = { id: t.comment_id, body: t.body, hidden: t.hidden, imported_from: t.imported_from };
+    if (isAdmin) setOfficial(await officialVerdicts([...byFilm.keys()]));
     setSeen([...byFilm.values()].sort((a, b) => b.at.localeCompare(a.at)));
     setWant(((status.data ?? []) as any[]).filter(s => s.status === 'want')
       .map(s => ({ film_id: s.film_id, film: s.films as FilmInfo | null }))
       .sort((a, b) => (a.film?.us_release_date ?? '9999').localeCompare(b.film?.us_release_date ?? '9999') || (a.film?.title ?? '').localeCompare(b.film?.title ?? '')));
-  }, []);
+  }, [isAdmin]);
   useEffect(() => { load(); }, [load]);
 
   async function share() {
@@ -71,7 +86,7 @@ export function MyFilms({ handle }: { handle: string }) {
         <p className="mt-1 text-xs text-muted-foreground">Your grades and takes. Adjust any of them here.</p>
         {seen === null ? <p className="mt-4 text-sm text-muted-foreground">Loading…</p>
           : seen.length === 0 ? <p className="mt-4 text-sm text-muted-foreground">When you mark a film as seen, or grade it, it appears here.</p>
-          : <ul className="mt-3 divide-y-2 divide-dotted divide-perforation">{seen.map(s => <SeenRow key={s.film_id} item={s} userId={userId} onSaved={load} />)}</ul>}
+          : <ul className="mt-3 divide-y-2 divide-dotted divide-perforation">{seen.map(s => <SeenRow key={s.film_id} item={s} official={official.get(s.film_id)} userId={userId} onSaved={load} />)}</ul>}
       </section>
 
       <section className="stock rounded-[14px] p-5" aria-labelledby="want-heading">
@@ -109,8 +124,9 @@ export function MyFilms({ handle }: { handle: string }) {
   );
 }
 
-function SeenRow({ item, userId, onSaved }: { item: Seen; userId: string | null; onSaved: () => void }) {
+function SeenRow({ item, official, userId, onSaved }: { item: Seen; official?: Official; userId: string | null; onSaved: () => void }) {
   const [open, setOpen] = useState(false);
+  const shownGrade = official?.grade ?? item.grade;
   const [grade, setGrade] = useState<string | null>(item.grade);
   const [take, setTake] = useState(item.take?.body ?? '');
   const [busy, setBusy] = useState(false);
@@ -122,7 +138,8 @@ function SeenRow({ item, userId, onSaved }: { item: Seen; userId: string | null;
     setBusy(true); setError('');
     const supabase = createClient();
     const now = new Date().toISOString();
-    const g = grade
+    // an officially graded film keeps its grade on the film page; only the take is edited here
+    const g = official?.grade ? { error: null } : grade
       ? await supabase.from('user_ratings').upsert({ user_id: userId, film_id: item.film_id, grade, updated_at: now })
       : await supabase.from('user_ratings').delete().eq('user_id', userId).eq('film_id', item.film_id);
     const body = take.trim();
@@ -139,7 +156,7 @@ function SeenRow({ item, userId, onSaved }: { item: Seen; userId: string | null;
   return (
     <li className="py-3">
       <div className="flex items-start gap-3">
-        {item.grade ? <GradeHexLarge grade={item.grade} className="w-10 h-11 shrink-0" />
+        {shownGrade ? <GradeHexLarge grade={shownGrade} className="w-10 h-11 shrink-0" />
           : <div className="w-10 h-11 shrink-0 clip-hexagon bg-muted flex items-center justify-center text-[10px] text-muted-foreground">–</div>}
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
@@ -147,21 +164,27 @@ function SeenRow({ item, userId, onSaved }: { item: Seen; userId: string | null;
             {item.film?.release_year && <span className="font-display text-base font-black text-ink-muted leading-none">{item.film.release_year}</span>}
             {!open && (
               <button onClick={() => setOpen(true)} className="ml-auto touch-target inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-                <Pencil className="w-3.5 h-3.5" /> {item.grade || item.take ? 'Edit' : 'Grade it'}
+                <Pencil className="w-3.5 h-3.5" /> {official?.grade ? (item.take ? 'Edit take' : 'Add a take') : item.grade || item.take ? 'Edit' : 'Grade it'}
               </button>
             )}
           </div>
+          {(official?.grade || official?.hasReview) && (
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {official.grade && 'Rich Picks grade'}{official.grade && official.hasReview && ' · '}
+              {official.hasReview && <Link href={`/film/${item.film_id}#review`} className="text-accent hover:underline">Read my review</Link>}
+            </p>
+          )}
           {!open && item.take && (
             <p className="mt-1 text-sm text-foreground/80 whitespace-pre-line break-words">
               {item.take.body}{item.take.hidden && <span className="ml-1 text-[11px] text-orange-400">· Hidden by a moderator</span>}
             </p>
           )}
-          {!open && !item.grade && !item.take && <p className="mt-0.5 text-xs text-muted-foreground">Not graded yet.</p>}
+          {!open && !shownGrade && !item.take && <p className="mt-0.5 text-xs text-muted-foreground">Not graded yet.</p>}
         </div>
       </div>
       {open && (
         <div className="mt-3 space-y-3">
-          <GradePicker value={grade} onChange={setGrade} onClear={() => setGrade(null)} />
+          {!official?.grade && <GradePicker value={grade} onChange={setGrade} onClear={() => setGrade(null)} />}
           <div>
             <textarea value={take} onChange={e => setTake(e.target.value.slice(0, maxLen))} rows={item.take?.imported_from ? 6 : 3} maxLength={maxLen}
               placeholder="Your take (optional, 280 characters)…" aria-label="Your take"
