@@ -67,12 +67,13 @@ export default async function YearsPage() {
                   {s.noms > 0 ? <>{s.noms} nominations</> : s.unseen > 0 ? <>{s.unseen} to see</> : null}
                 </p>
               </div>
-              <div className="min-h-[7.25rem] px-6 pt-4 pb-3">
-                <p className="text-[10px] uppercase tracking-ticket text-ink-muted">{won.length ? "Rich Picks" : s.noms ? "Nominated · No. 1 so far" : "Considering · No. 1 so far"}</p>
+              {/* the title sits midway between the year and Elsewhere; the label keeps to the top */}
+              <div className="relative min-h-[7.25rem] px-6 py-9 flex flex-col justify-center gap-2">
+                <p className="absolute left-6 top-4 text-[10px] uppercase tracking-ticket text-ink-muted">{won.length ? "Rich Picks" : s.noms ? "Nominated · No. 1 so far" : "Considering · No. 1 so far"}</p>
                 {won.length ? won.map(w => (
-                  <p key={w.film_id} className="mt-1.5 flex items-center gap-2.5"><Stamp /><Link href={`/film/${w.film_id}`} className="font-display text-2xl font-black uppercase leading-[0.92] text-balance hover:opacity-75">{w.title}</Link></p>
-                )) : leader?.filmId ? <Link href={`/film/${leader.filmId}`} className="mt-1.5 block font-display text-2xl font-black uppercase leading-[0.92] text-balance hover:opacity-75">{leader.film}</Link>
-                  : <p className="mt-1.5 text-sm text-ink-muted">Nothing graded yet</p>}
+                  <p key={w.film_id} className="flex items-center justify-between gap-4"><Link href={`/film/${w.film_id}`} className="min-w-0 font-display text-2xl font-black uppercase leading-[0.92] text-balance hover:opacity-75">{w.title}</Link><Stamp /></p>
+                )) : leader?.filmId ? <Link href={`/film/${leader.filmId}`} className="font-display text-2xl font-black uppercase leading-[0.92] text-balance hover:opacity-75">{leader.film}</Link>
+                  : <p className="text-sm text-ink-muted">Nothing graded yet</p>}
               </div>
               <div className="relative px-6 pt-4 pb-5 border-t-2 border-dashed border-perforation">
                 <TicketNotches blue={considering} />

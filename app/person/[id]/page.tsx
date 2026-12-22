@@ -1,4 +1,5 @@
 import React from "react";
+import { displayYears, foldSiblings } from "@/lib/award-merge";
 import { getUndividedScreenplayCanonicals, getScreenplaySources, screenplayBucket, NEUTRAL_SCREENPLAY } from "@/lib/screenplay-source";
 import { notFound } from "next/navigation";
 import Image from "next/image";
@@ -190,7 +191,7 @@ export default async function PersonPage(props: Props) {
     rawNominations.filter((r: any) => r.cat_canonical_id && undividedScreenplay.has(Number(r.cat_canonical_id))).map((r: any) => r.film_id));
 
   const nominationsMap = new Map();
-  for (const r of rawNominations) {
+  const canonicalNameOf = (r: any): string => {
     const org = (r.org_name || "").toUpperCase();
     // Resolve to an RP canonical name via the DB-driven reverse map.
     // For Rich Picks rows, the category name is already canonical.
@@ -208,12 +209,20 @@ export default async function PersonPage(props: Props) {
       // (e.g. SAG ensemble award, BAFTA Rising Star — genuinely distinct)
       canonicalName = r.category_name;
     }
+    return canonicalName;
+  };
+  const shownYear = displayYears(rawNominations as any[], canonicalNameOf);
+  for (const r of rawNominations) {
+    const org = (r.org_name || "").toUpperCase();
+    const canonicalName = canonicalNameOf(r);
+    const year = shownYear.get(r)!;
 
-    const entryKey = `${canonicalName}-${r.film_id}-${r.year}-${r.song_title || ''}`;
+    const entryKey = `${canonicalName}-${r.film_id}-${year}-${r.song_title || ''}`;
 
     if (!nominationsMap.has(entryKey)) {
       nominationsMap.set(entryKey, {
         ...r,
+        year,
         category_name: canonicalName,
         hasRichPick: false,
         win: false,
@@ -223,6 +232,7 @@ export default async function PersonPage(props: Props) {
     }
 
     const entry = nominationsMap.get(entryKey);
+    if (year !== r.year) entry.lateGrammy = true;
     entry.allNominationIds.push(r.nomination_id);
     if (org) entry.contributingOrgs.push(org);
 
@@ -240,11 +250,12 @@ export default async function PersonPage(props: Props) {
     }
   }
 
+  foldSiblings(nominationsMap);
   const nominations = Array.from(nominationsMap.values());
   const totalNoms = nominations.filter(n => n.hasRichPick).length;
   const totalWins = nominations.filter(n => n.hasRichPick && n.win).length;
 
-  const yearsToFetch = Array.from(new Set(nominations.map(n => n.year)));
+  const yearsToFetch = Array.from(new Set<number>([...nominations.map(n => n.year), ...rawNominations.map((r: any) => r.year)]));
   const distinctCatNames = [...new Set(nominations.map(n => n.category_name as string).filter(n => ALL_RP_CATEGORIES.includes(n)))];
   const [externalBatchAll, catMappings] = await Promise.all([
     getExternalAwardsForYears(yearsToFetch),
@@ -269,9 +280,9 @@ export default async function PersonPage(props: Props) {
 
     const rpMappings = catMappings.get(n.category_name)
       ?? (n.category_name === NEUTRAL_SCREENPLAY ? new Map([...undividedScreenplay].map(id => [id, 'exact' as const])) : new Map());
-    const yearBatch = yearBatchMap.get(n.year) ?? [];
-    const badges = computeBadgesFromBatch(yearBatch, [n.film_id], [personId], n.category_name, rpMappings, n.song_title, peopleNames);
-    const awardContexts = buildAwardContextsFromBatch(yearBatch, n.category_name, rpMappings);
+    const yearBatch = [...(yearBatchMap.get(n.year) ?? []), ...(n.lateGrammy ? (yearBatchMap.get(n.year + 1) ?? []).filter(row => row.short_name === 'Grammy') : [])];
+    const badges = computeBadgesFromBatch(yearBatch, [n.film_id], [personId], n.category_name, rpMappings, n.song_title, peopleNames, n.year);
+    const awardContexts = buildAwardContextsFromBatch(yearBatch, n.category_name, rpMappings, n.year);
 
     for (const orgName of (n.contributingOrgs || [])) {
       // orgName is already uppercased (from o.short_name.toUpperCase() above)
@@ -576,7 +587,7 @@ export default async function PersonPage(props: Props) {
           <div id="awards" className="flex-1 min-w-0 scroll-mt-28">
             <h2 className="font-display text-3xl font-black uppercase leading-none mb-6 flex items-center gap-3">
               <HexIcon icon={Trophy} tone="gold" size="sm" />
-              Awards History
+              Award History
             </h2>
 
             <PersonAwardsBrowser groupedNoms={groupedNoms} wide />

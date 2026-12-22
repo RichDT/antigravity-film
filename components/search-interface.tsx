@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import type React from "react";
-import { Eye, Search, Film as FilmIcon, User, Loader2, X } from "lucide-react";
+import { ChevronDown, Eye, Search, Film as FilmIcon, User, Loader2, X } from "lucide-react";
 import { HexIcon } from "@/components/admit-one/hex-icon";
 import { GradeLine, Notches } from "@/components/admit-one/ticket";
 import { GRADE_STOCK, gradeStock } from "@/lib/grade-tints";
@@ -26,7 +26,8 @@ const SORT = [["newest", "Newest"], ["oldest", "Oldest"], ["grade", "Best grade"
 
 const tab = (on: boolean) => `px-3 py-1.5 rounded-[6px] border-2 text-[10px] uppercase tracking-ticket transition-colors ${
   on ? "border-stock bg-stock text-ink font-semibold" : "border-dashed border-border text-muted-foreground hover:text-foreground hover:border-foreground/40"}`;
-const select = "stock h-11 rounded-[10px] border border-border px-3 font-display text-xl font-black focus:outline-none focus:ring-2 focus:ring-primary";
+const select = "stock h-14 rounded-[14px] border border-border pl-4 pr-9 appearance-none font-display text-xl font-black focus:outline-none focus:ring-2 focus:ring-primary";
+const Chevron = () => <ChevronDown aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink" />;
 
 export function SearchInterface({ counts, years }: { counts: Record<Show, number>; years: number[] }) {
   const router = useRouter();
@@ -101,20 +102,24 @@ export function SearchInterface({ counts, years }: { counts: Record<Show, number
     <div className="mt-8">
       <div className="space-y-4">
         <div className="flex flex-wrap gap-3">
-          <label className="stock relative flex-1 min-w-[15rem] h-11 rounded-[10px] border border-border flex items-center focus-within:ring-2 focus-within:ring-primary">
-            <Search className="absolute left-3 w-4 h-4 text-ink-muted" />
-            <input type="search" aria-label="Search the archive" placeholder="Films, directors, actors…" value={query} onChange={e => setQuery(e.target.value)}
-              className="w-full h-full bg-transparent font-mono pl-10 pr-10 text-base focus:outline-none placeholder:text-ink-muted/60" />
-            {isLoading && <Loader2 className="absolute right-3 h-4 w-4 text-ink-muted animate-spin" />}
+          {/* a ticket, the magnifier on its stub */}
+          <label className="stock relative flex-1 basis-full md:basis-0 h-14 rounded-[14px] flex items-stretch focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary">
+            <span className="relative flex items-center justify-center w-14 shrink-0"><Search className="h-5 w-5 text-ink-muted" /></span>
+            <span className="relative flex-1 min-w-0 border-l-2 border-dashed border-perforation">
+              <Notches size="sm" axis="y" />
+              <input type="search" aria-label="Search the archive" placeholder="Films, directors, actors…" value={query} onChange={e => setQuery(e.target.value)}
+                className="w-full h-full bg-transparent font-mono pl-4 pr-12 text-lg focus:outline-none placeholder:text-ink-muted/70" />
+            </span>
+            {isLoading && <Loader2 className="absolute right-4 top-1/2 -translate-y-1/2 h-5 w-5 text-ink-muted animate-spin" />}
           </label>
-          <select value={year} onChange={e => setYear(e.target.value)} aria-label="Year" className={select}>
+          <span className="relative"><select value={year} onChange={e => setYear(e.target.value)} aria-label="Year" className={select}>
             <option value="">All years</option>
             {years.map(y => <option key={y} value={y}>{y}</option>)}
-          </select>
-          <select value={sort} onChange={e => setSort(e.target.value)} aria-label="Sort films by" className={select}>
+          </select><Chevron /></span>
+          <span className="relative"><select value={sort} onChange={e => setSort(e.target.value)} aria-label="Sort films by" className={select}>
             <option value="">{query.length >= 2 ? "Best match" : "Sort by"}</option>
             {SORT.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-          </select>
+          </select><Chevron /></span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button aria-pressed={!show} onClick={() => setShow("")} className={tab(!show)}>All</button>

@@ -5,11 +5,13 @@ import { useRouter } from 'next/navigation';
 import { Pencil } from 'lucide-react';
 import { useAuthStatus } from '@/lib/use-auth-status';
 import { pasteAsReviewMarkup } from '@/lib/paste-markup';
+import { useReviewDisclosure } from '@/components/film/ReviewDisclosure';
 
 /** "Rich's Review" on the film page. The formatted review comes in as children (rendered on the
  *  server); the admin gets an inline editor for the raw text. */
 export function RichReviewSection({ filmId, rawText, children }: { filmId: number; rawText: string; children: React.ReactNode }) {
   const { isAdmin } = useAuthStatus();
+  const { open } = useReviewDisclosure();
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(rawText);
@@ -33,7 +35,8 @@ export function RichReviewSection({ filmId, rawText, children }: { filmId: numbe
   const busy = saving || refreshing;
 
   return (
-    <section id="review" className="scroll-mt-28" aria-labelledby="review-heading">
+    // folded until asked for; the text stays in the page, so search engines and find-in-page still have it
+    <section id="review" hidden={!!rawText && !open && !editing} className="scroll-mt-28 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-4 motion-safe:duration-300" aria-labelledby="review-heading">
       <div className="flex flex-wrap items-end gap-x-4 gap-y-2 mb-8">
         <div className="flex flex-col gap-1">
           <p className="text-xs uppercase tracking-ticket text-muted-foreground">The review</p>
@@ -49,7 +52,7 @@ export function RichReviewSection({ filmId, rawText, children }: { filmId: numbe
       </div>
 
       {editing ? (
-        <div className="rounded-lg border border-accent/40 bg-card px-5 py-5 md:px-6 max-w-3xl space-y-3">
+        <div className="rounded-lg border border-accent/40 bg-card px-5 py-5 md:px-6 space-y-3">
           <textarea
             value={draft}
             onChange={e => setDraft(e.target.value)}
@@ -75,9 +78,7 @@ export function RichReviewSection({ filmId, rawText, children }: { filmId: numbe
           </div>
         </div>
       ) : rawText ? (
-        <div className="max-w-[68ch]">
-          {children}
-        </div>
+        children
       ) : (
         <p className="text-sm text-muted-foreground italic">No written review yet.</p>
       )}

@@ -1,3 +1,4 @@
+import { siblingCategory } from './award-merge';
 import { queryCached as query, query as queryUncached } from './db';
 import { FESTIVAL_COLUMNS, type FestivalPremiere } from './release';
 
@@ -463,23 +464,7 @@ export async function getReverseCanonicalMap(): Promise<Map<number, string>> {
 export async function getRPCategoryMappings(
     rpCategoryName: string,
 ): Promise<Map<number, 'exact' | 'slant'>> {
-    const cache = await getMappingCache();
-    const reverse = (cache as any)._reverse as Map<string, Map<string, 'exact' | 'slant'>>;
-    // Build extCanonicalId → matchType by scanning all reverse entries for this RP name
-    const result = new Map<number, 'exact' | 'slant'>();
-    const canonRows = await query(`
-        SELECT m.other_canonical_id, m.match_type
-        FROM category_mappings m
-        JOIN canonical_categories rp_cc ON m.rp_canonical_id = rp_cc.canonical_category_id
-        JOIN organizations o ON rp_cc.organization_id = o.organization_id
-        WHERE o.short_name = 'Rich Picks' AND rp_cc.name = $1
-    `, [rpCategoryName]);
-    for (const r of canonRows.rows) {
-        result.set(r.other_canonical_id, r.match_type);
-    }
-    // suppress unused warning
-    void reverse;
-    return result;
+    return (await getRPCategoryMappingsBatch([rpCategoryName])).get(rpCategoryName) ?? new Map();
 }
 
 /**
@@ -498,10 +483,16 @@ export async function getRPCategoryMappingsBatch(
         JOIN canonical_categories rp_cc ON m.rp_canonical_id = rp_cc.canonical_category_id
         JOIN organizations o ON rp_cc.organization_id = o.organization_id
         WHERE o.short_name = 'Rich Picks' AND rp_cc.name = ANY($1)
-    `, [rpCategoryNames]);
-    for (const r of canonRows.rows) {
-        if (!result.has(r.rp_name)) result.set(r.rp_name, new Map());
-        result.get(r.rp_name)!.set(r.other_canonical_id, r.match_type);
+    `, [[...new Set(rpCategoryNames.flatMap(n => [n, siblingCategory(n) ?? n]))]]);
+    for (const name of rpCategoryNames) {
+        const own = canonRows.rows.filter((r: any) => r.rp_name === name);
+        if (!own.length) continue;
+        const map = new Map<number, 'exact' | 'slant'>(own.map((r: any) => [r.other_canonical_id, r.match_type]));
+        // An award that belongs to the sibling category (Original / Adapted, leading / supporting) is a slant match here
+        for (const r of canonRows.rows) {
+            if (r.rp_name === siblingCategory(name) && r.match_type === 'exact' && !map.has(r.other_canonical_id)) map.set(r.other_canonical_id, 'slant');
+        }
+        result.set(name, map);
     }
     return result;
 }
@@ -726,7 +717,7 @@ export function buildAwardContextsFromBatch(
 
 const SHORTLIST_KEY = 'shortlist::';
 
-const BADGE_WEIGHTS = { "shortlisted": 0.5, "nominated": 1, "nominated_slant": 2, "won_slant": 3, "won": 4 } as const;
+const BADGE_WEIGHTS = { "shortlisted": 0.5, "nominated_slant": 1, "nominated": 2, "won_slant": 3, "won": 4 } as const;
 
 /**
  * Pure in-memory function — no DB calls.
@@ -787,7 +778,9 @@ export function computeBadgesFromBatch(
         }
 
         // Force slant for adjacent-year rows regardless of canonical mapping strength
-        const isAdjacentYear = scopeYear !== undefined && r.year !== undefined && r.year !== scopeYear;
+        // (except the Grammys, whose eligibility year runs a season late: the next year's are this film's own)
+        const isAdjacentYear = scopeYear !== undefined && r.year !== undefined && r.year !== scopeYear
+            && !(r.short_name === 'Grammy' && r.year === scopeYear + 1);
         // A shortlist counts only in its own year and exact category; any nomination outranks it
         if (r.shortlisted && (isAdjacentYear || matchStrength !== 'exact')) continue;
         const isSlant = matchStrength === 'slant' || isAdjacentYear;

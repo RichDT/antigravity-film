@@ -10,7 +10,7 @@ import { HexMark } from "@/components/admit-one/ticket";
 
 const navItems = [
   { href: "/about", label: "About", icon: Info },
-  { href: "/", label: "Years", icon: Calendar },
+  { href: "/years", label: "Years", icon: Calendar },
   { href: "/categories", label: "Categories", icon: Award },
   { href: "/search", label: "Search", icon: Search },
   { href: "/faq", label: "FAQ", icon: HelpCircle },
@@ -50,7 +50,7 @@ export function SiteHeader() {
         <div className="flex items-center gap-1 lg:gap-6">
           <nav aria-label="Primary" className="flex items-center gap-1 lg:gap-5 max-sm:gap-0">
             {navItems.map(({ href, label, icon: Icon }) => {
-              const isActive = href === "/" ? pathname === "/" : pathname.startsWith(href);
+              const isActive = pathname.startsWith(href) || (href === "/years" && pathname.startsWith("/year/"));
               return (
                 <Link key={href} href={href} title={label} aria-label={label} aria-current={isActive ? "page" : undefined} className={linkCls(isActive)}>
                   <Icon className="h-4 w-4 lg:hidden" />

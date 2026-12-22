@@ -25,11 +25,14 @@ import Link from "next/link";
 import { BackButton } from "@/components/back-button";
 import { FilmCommunity } from "@/components/community/FilmCommunity";
 import { RichReviewSection } from "@/components/film/RichReviewSection";
+import { ReviewDisclosure, ReviewToggle } from "@/components/film/ReviewDisclosure";
 import { Ticket, TicketLabel, TicketRows, GradeMark, SectionHeading, pillClass } from "@/components/admit-one/ticket";
 import { formatReview } from "@/lib/review-format";
 import { getUndividedScreenplayCanonicals, getScreenplaySources, screenplayBucket, NEUTRAL_SCREENPLAY } from "@/lib/screenplay-source";
+import { displayYears, foldSiblings } from "@/lib/award-merge";
 import { filmsData as filmsRawData } from "@/lib/films-data";
 import { isRankOnlyYear, getYearRanks } from "@/lib/year-rank";
+import { HexIcon } from "@/components/admit-one/hex-icon";
 import { RankLine } from "@/components/year/YearHeaderExtras";
 
 type Props = {
@@ -276,12 +279,11 @@ export default async function FilmPage(props: Props) {
   const ALL_RP_CATEGORIES = Object.keys(CATEGORY_GROUPS_MAPPING);
   const nominationsMap = new Map();
 
-  for (const r of rawAllNominations) {
-    const isRichPick = r.org_name === 'Rich Picks';
+  const canonicalNameOf = (r: any): string => {
     let canonicalName = r.category_name;
     const org = (r.org_name || "").toUpperCase();
 
-    if (org === 'ACE') canonicalName = "Film Editing";
+    if (org === 'ACE') canonicalName = "Editing";
     else if (org === 'ADG') canonicalName = "Art Direction";
     else if (org === 'ASC') canonicalName = "Cinematography";
     else if (org === 'CDG') canonicalName = "Costuming";
@@ -289,7 +291,7 @@ export default async function FilmPage(props: Props) {
     else if (org === 'MUAH') canonicalName = "Make-Up & Hairstyling";
     else if (org === 'CAS') canonicalName = "Sound Mixing";
     else if (org === 'MPSE') canonicalName = "Sound Editing";
-    else if (org === 'SCL') canonicalName = "Original Score";
+    else if (org === 'SCL') canonicalName = reverseMap.get(r.cat_canonical_id) ?? "Original Score";  // it honors songs too
     else if (org === 'VES') canonicalName = "Effects";
     // Undivided screenplay awards (Globes, early BAFTA/NBR/Spirit) go under Original or Adapted only
     // when the film's screenplay is known to be one or the other; otherwise a neutral "Screenplay" row.
@@ -301,17 +303,25 @@ export default async function FilmPage(props: Props) {
     } else {
       canonicalName = ALL_RP_CATEGORIES.find(rpCat => rpCat === r.category_name) || r.category_name;
     }
-    
+    return canonicalName;
+  };
+  const shownYear = displayYears(rawAllNominations as any[], canonicalNameOf);
+
+  for (const r of rawAllNominations) {
+    const isRichPick = r.org_name === 'Rich Picks';
+    const canonicalName = canonicalNameOf(r);
+    const year = shownYear.get(r)!;
     const isActing = canonicalName.toLowerCase().includes('actor') ||
                      canonicalName.toLowerCase().includes('actress') ||
                      canonicalName.toLowerCase().includes('performance');
 
     const personIdsKey = isActing ? [r.person_id].filter(Boolean).sort().join(',') : "";
-    const entryKey = `${canonicalName}-${r.year}-${personIdsKey}-${r.song_title || ''}`;
+    const entryKey = `${canonicalName}-${year}-${personIdsKey}-${r.song_title || ''}`;
 
     if (!nominationsMap.has(entryKey)) {
       nominationsMap.set(entryKey, {
         ...r,
+        year,
         category_name: canonicalName,
         hasRichPick: false,
         allNominationIds: [],
@@ -322,6 +332,7 @@ export default async function FilmPage(props: Props) {
 
     const entry = nominationsMap.get(entryKey);
 
+    if (year !== r.year) entry.lateGrammy = true;
     if (!entry.allNominationIds.includes(r.nomination_id)) {
       entry.allNominationIds.push(r.nomination_id);
     }
@@ -373,7 +384,7 @@ export default async function FilmPage(props: Props) {
 
 
   // Rich's considerations for years whose Rich Picks nominations aren't set yet — shown in
-  // Awards History until the nominations replace them.
+  // Award History until the nominations replace them.
   const considRes = await query(`
     SELECT c.consideration_id, c.year, d.name AS detail, c.character, cat.name AS category_name,
            (SELECT p.person_id FROM people p WHERE p.name = d.name ORDER BY p.person_id LIMIT 1) AS person_id
@@ -421,6 +432,7 @@ export default async function FilmPage(props: Props) {
     if (person) nominationsMap.get(key).people.push(person);
   }
 
+  foldSiblings(nominationsMap);
   const nominations = Array.from(nominationsMap.values());
   const considerationYears = [...new Set(nominations.filter((n: any) => n.considered && !n.hasRichPick).map((n: any) => n.year as number))].sort((a, b) => b - a);
   const totalNoms = nominations.filter(n => n.hasRichPick).length;
@@ -459,9 +471,9 @@ export default async function FilmPage(props: Props) {
       ?? (n.category_name === NEUTRAL_SCREENPLAY ? new Map([...undividedScreenplay].map(id => [id, 'exact' as const])) : new Map());
     // Each card only sees its own year's awards; otherwise a 1956 Oscar nomination would
     // stamp an Oscar chip on the same person's 1955 BAFTA card.
-    const externalBatch = externalBatchAll.filter(row => row.year === n.year);
-    const badges = computeBadgesFromBatch(externalBatch, [film.id], peopleIds, n.category_name, rpMappings, n.song_title, peopleNames);
-    const awardContexts = buildAwardContextsFromBatch(externalBatch, n.category_name, rpMappings);
+    const externalBatch = externalBatchAll.filter(row => row.year === n.year || (n.lateGrammy && row.short_name === 'Grammy' && row.year === n.year + 1));
+    const badges = computeBadgesFromBatch(externalBatch, [film.id], peopleIds, n.category_name, rpMappings, n.song_title, peopleNames, n.year);
+    const awardContexts = buildAwardContextsFromBatch(externalBatch, n.category_name, rpMappings, n.year);
 
     for (const orgName of (n.contributingOrgs || [])) {
       const guildKey = (
@@ -625,6 +637,7 @@ export default async function FilmPage(props: Props) {
   const CEREMONY_LABELS: Record<string, string> = { oscar: "Oscars", globe: "Golden Globes", sag: "SAG Awards", dga: "DGA Awards", bafta: "BAFTAs", spirit: "Spirit Awards", nbr: "National Board of Review" };
 
   return (
+    <ReviewDisclosure>
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-14 px-5 pt-6 pb-20 md:gap-20 md:px-8 md:pt-10">
       <div className="flex flex-col gap-4">
         <BackButton
@@ -644,6 +657,7 @@ export default async function FilmPage(props: Props) {
                 <RankLine rank={yearRank} className="text-[8.5rem] md:text-[10rem]" />
               </div>
               <Link href={`/year/${film.release_year}`} className={pillClass(true)}>of {yearRank.of} films · {film.release_year}</Link>
+              {reviewText && <ReviewToggle />}
             </>
             ) : (
             <>
@@ -652,7 +666,7 @@ export default async function FilmPage(props: Props) {
                 <GradeMark grade={grade} className="text-[8.5rem] md:text-[10rem]" splitClassName="w-44 md:w-56" />
               </div>
               {reviewText ? (
-                <a href="#review" className={pillClass(true)}>Read the review</a>
+                <ReviewToggle />
               ) : (
                 <TicketLabel>{grade ? "Rich Picks grade" : "Not yet graded"}</TicketLabel>
               )}
@@ -688,7 +702,7 @@ export default async function FilmPage(props: Props) {
       </div>
 
       <RichReviewSection filmId={filmId} rawText={reviewText}>
-        <p className="font-reading text-base leading-[1.85] text-foreground/90 whitespace-pre-line text-pretty">
+        <p className="font-reading text-lg leading-[1.8] text-foreground/90 whitespace-pre-line text-pretty">
           {reviewInitial && (
             <span aria-hidden className="float-left mr-3 mt-1.5 font-display text-[4.6em] font-black leading-[0.72] text-primary">{reviewInitial}</span>
           )}
@@ -702,18 +716,21 @@ export default async function FilmPage(props: Props) {
         </p>
       </RichReviewSection>
 
-      <section aria-labelledby="awards-history" className="flex flex-col gap-8">
-        <SectionHeading kicker="The record" title="Awards history" id="awards-history" />
+      <section aria-labelledby="award-history" className="flex flex-col gap-8">
+        <SectionHeading kicker="The record" title="Award history" id="award-history" />
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_280px] lg:gap-10">
           <div className="min-w-0">
             {considerationYears.map(cy => (
-              <div key={cy} className="mb-6 flex items-start gap-3 rounded-xl border-2 border-dashed border-sky-400/50 px-4 py-3 text-sm">
-                <Sparkles className="mt-0.5 h-4 w-4 flex-shrink-0 text-sky-400" />
-                <span className="text-sky-100/90 leading-relaxed">
-                  <span className="font-medium uppercase tracking-[0.18em] text-sky-300">Under consideration</span>
-                  {" "}— Rich Picks nominations for {cy} have not been announced yet. The categories below show where Rich is currently tracking this film as a consideration.
-                  {" "}<Link href="/picks" className="font-medium text-sky-300 underline underline-offset-2 hover:text-sky-200">Make your own community picks →</Link>
-                </span>
+              // the same blue as the header of each consideration card below it
+              <div key={cy} className="stock mb-6 overflow-hidden rounded-[14px] ring-2 ring-sky-400/70 text-sm">
+                <div className="flex items-start gap-3 bg-sky-300/35 px-4 py-3.5">
+                  <HexIcon icon={Sparkles} tone="sky" size="sm" />
+                  <p className="leading-relaxed">
+                    <span className="font-semibold uppercase tracking-[0.18em] text-sky-900">Under consideration</span>
+                    {" "}— Rich Picks nominations for {cy} have not been announced yet. The categories below show where Rich is currently tracking this film as a consideration.
+                    {" "}<Link href="/picks" className="font-semibold text-sky-900 underline underline-offset-2 hover:text-ink">Make your own community picks →</Link>
+                  </p>
+                </div>
               </div>
             ))}
             <FilmAwardsBrowser groupedNoms={groupedNoms} />
@@ -754,5 +771,6 @@ export default async function FilmPage(props: Props) {
 
       <FilmCommunity filmId={filmId} richGrade={grade || null} filmTitle={film.title} />
     </div>
+    </ReviewDisclosure>
   );
 }
