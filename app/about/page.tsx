@@ -80,7 +80,7 @@ export default async function AboutPage() {
 
         <section className="mt-14">
           <H2 id="what">What this is</H2>
-          <div className="mt-4 space-y-4 font-reading text-[17px] leading-[1.65] text-foreground/90">
+          <div className="mt-4 space-y-4 font-reading text-base leading-[1.85] text-foreground/90">
             <p>
               Every year Rich grades the films he sees, keeps a Top 10, and names his own nominees and winners across the categories the
               industry awards use, from Best Picture to Sound. There is no voting body: each pick is one person’s considered judgment.
@@ -94,7 +94,7 @@ export default async function AboutPage() {
 
         <section className="mt-14">
           <H2 id="year">How a year unfolds</H2>
-          <p className="mt-4 font-reading text-[17px] leading-[1.65] text-foreground/90">Every year passes through the same four stages. Right now{' '}
+          <p className="mt-4 font-reading text-base leading-[1.85] text-foreground/90">Every year passes through the same four stages. Right now{' '}
             {shownYears.map((r, i) => (
               <span key={r.yr}>{i > 0 && (i === shownYears.length - 1 ? ' and ' : ', ')}{r.yr} is in <span className={stageOf(r) === 'Decided' ? 'text-primary' : stageOf(r) === 'Nominated' ? 'text-foreground' : 'text-sky-300'}>{stageOf(r)}</span></span>
             ))}.</p>
@@ -133,7 +133,7 @@ export default async function AboutPage() {
               </div>
             ))}
           </dl>
-          <div className="mt-6 space-y-4 font-reading text-[17px] leading-[1.65] text-foreground/90">
+          <div className="mt-6 space-y-4 font-reading text-base leading-[1.85] text-foreground/90">
             <p>
               <span className="font-semibold text-foreground">Rich’s own records</span> start in 2005: grades, Top 10s, considerations,
               nominations, and winners, plus reviews. Grades use a 29-step scale from A+ to F-, including split grades like B//B- for films that
@@ -152,7 +152,7 @@ export default async function AboutPage() {
               </li>
             ))}
           </ul>
-          <div className="mt-6 space-y-4 font-reading text-[17px] leading-[1.65] text-foreground/90">
+          <div className="mt-6 space-y-4 font-reading text-base leading-[1.85] text-foreground/90">
             <p>
               <span className="font-semibold text-foreground">Film details</span> (credits, U.S. release dates, budgets, and box office) come from
               Wikipedia and the awards bodies’ own records, and recent films’ box office is refreshed daily. Preview screenings are tracked for
@@ -166,7 +166,7 @@ export default async function AboutPage() {
 
         <section className="mt-14">
           <H2 id="rich">About Rich</H2>
-          <div className="mt-4 space-y-4 font-reading text-[17px] leading-[1.65] text-foreground/90">
+          <div className="mt-4 space-y-4 font-reading text-base leading-[1.85] text-foreground/90">
             <p>
               Rich is a researcher, artist, and critic who has written about film for {year - 2005} years, since 2005: first on his blog{' '}
               <a href="https://ayearinfilm.blogspot.com/" target="_blank" rel="noopener noreferrer" className="text-accent hover:underline inline-flex items-center gap-0.5">A Year in Film<ExternalLink className="w-3 h-3" /></a>{' '}
@@ -174,7 +174,7 @@ export default async function AboutPage() {
               He attends the Sundance Film Festival every year.
             </p>
           </div>
-          <p className="mt-4 font-reading text-[17px] leading-[1.65] text-foreground/90">
+          <p className="mt-4 font-reading text-base leading-[1.85] text-foreground/90">
             Rich studied photography and film at Harvard University, where he earned a Bachelor of Arts in psychology, and holds a
             Master’s and a Doctorate in psychological research from Carnegie Mellon University.
           </p>

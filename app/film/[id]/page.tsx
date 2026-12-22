@@ -688,7 +688,7 @@ export default async function FilmPage(props: Props) {
       </div>
 
       <RichReviewSection filmId={filmId} rawText={reviewText}>
-        <p className="font-reading text-[15px] md:text-base leading-[1.85] text-foreground/90 whitespace-pre-line text-pretty">
+        <p className="font-reading text-base leading-[1.85] text-foreground/90 whitespace-pre-line text-pretty">
           {reviewInitial && (
             <span aria-hidden className="float-left mr-3 mt-1.5 font-display text-[4.6em] font-black leading-[0.72] text-primary">{reviewInitial}</span>
           )}
