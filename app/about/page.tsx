@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Eye, Sparkles, Trophy, Award, ExternalLink, MessageSquare } from 'lucide-react';
+import { Eye, Sparkles, Trophy, Award, ExternalLink } from 'lucide-react';
 import { HexIcon } from '@/components/admit-one/hex-icon';
-import { FAQ } from '@/components/about/FAQ';
 import { queryCached as query } from '@/lib/db';
 
 export const metadata: Metadata = {
@@ -51,13 +50,13 @@ export default async function AboutPage() {
   const open = (f.recent as Recent[]).filter(r => stageOf(r) !== 'Decided');
   const shownYears = open.length ? open : (f.recent as Recent[]).slice(0, 1);
   const stages = [
-    { icon: Eye, name: 'Watching', tone: 'text-sky-300', body: 'Films Rich is waiting to see: festival favorites, awards hopefuls, and anything with a pedigree. They sit on the Anticipation Board until he sees them.' },
-    { icon: Sparkles, name: 'Considering', tone: 'text-sky-300', body: 'Once seen, a film gets a grade and, if it’s in the running, a place under consideration in the categories it might contend in.' },
-    { icon: Award, name: 'Nominated', tone: 'text-sky-300', body: 'After the year’s films are in, Rich names his nominees, usually five per category, fewer when fewer films earn it.' },
-    { icon: Trophy, name: 'Decided', tone: 'text-primary', body: 'Then he names the winners, and the year settles into the record alongside every other year’s.' },
+    { icon: Eye, name: 'Watching', body: 'Films Rich is waiting to see: festival favorites, awards hopefuls, and anything with a pedigree. They sit on the Anticipation Board until he sees them.' },
+    { icon: Sparkles, name: 'Considering', body: 'Once seen, a film gets a grade and, if it’s in the running, a place under consideration in the categories it might contend in.' },
+    { icon: Award, name: 'Nominated', body: 'After the year’s films are in, Rich names his nominees, usually five per category, fewer when fewer films earn it.' },
+    { icon: Trophy, name: 'Decided', body: 'Then he names the winners, and the year settles into the record alongside every other year’s.' },
   ];
 
-  const SECTIONS = [['what', 'What this is'], ['year', 'How a year unfolds'], ['data', 'The data'], ['rich', 'About Rich'], ['faq', 'Questions']];
+  const SECTIONS = [['what', 'What this is'], ['year', 'How a year unfolds'], ['data', 'The data'], ['rich', 'About Rich']];
   const H2 = ({ id, children }: { id: string; children: React.ReactNode }) => (
     <h2 id={id} className="scroll-mt-28 flex items-center gap-3">
       <span className="font-display text-4xl md:text-5xl font-black uppercase leading-[0.9]">{children}</span>
@@ -70,7 +69,7 @@ export default async function AboutPage() {
       <main className="max-w-3xl mx-auto px-5 md:px-6 pt-10 pb-24">
         <p className="text-[10px] uppercase tracking-ticket text-muted-foreground">Admit one · since 2005</p>
         <h1 className="mt-2 font-display text-6xl md:text-8xl font-black uppercase leading-[0.85]">About Rich<span className="text-primary"> Picks</span></h1>
-        <p className="mt-5 text-lg text-muted-foreground leading-relaxed">
+        <p className="mt-5 font-reading text-xl text-muted-foreground leading-relaxed">
           One critic’s film awards, given every year since 2005, kept side by side with the record of the major awards back to {firstYear}.
         </p>
         <nav aria-label="On this page" className="mt-6 flex flex-wrap gap-2">
@@ -81,7 +80,7 @@ export default async function AboutPage() {
 
         <section className="mt-14">
           <H2 id="what">What this is</H2>
-          <div className="mt-4 space-y-4 text-[15px] leading-relaxed text-foreground/85">
+          <div className="mt-4 space-y-4 font-reading text-[17px] leading-[1.65] text-foreground/90">
             <p>
               Every year Rich grades the films he sees, keeps a Top 10, and names his own nominees and winners across the categories the
               industry awards use, from Best Picture to Sound. There is no voting body: each pick is one person’s considered judgment.
@@ -95,17 +94,22 @@ export default async function AboutPage() {
 
         <section className="mt-14">
           <H2 id="year">How a year unfolds</H2>
-          <p className="mt-4 text-sm text-muted-foreground">Every year passes through the same four stages. Right now{' '}
+          <p className="mt-4 font-reading text-[17px] leading-[1.65] text-foreground/90">Every year passes through the same four stages. Right now{' '}
             {shownYears.map((r, i) => (
-              <span key={r.yr}>{i > 0 && (i === shownYears.length - 1 ? ' and ' : ', ')}{r.yr} is in <span className={stageOf(r) === 'Decided' ? 'text-primary' : 'text-sky-300'}>{stageOf(r)}</span></span>
+              <span key={r.yr}>{i > 0 && (i === shownYears.length - 1 ? ' and ' : ', ')}{r.yr} is in <span className={stageOf(r) === 'Decided' ? 'text-primary' : stageOf(r) === 'Considering' ? 'text-sky-300' : 'text-foreground'}>{stageOf(r)}</span></span>
             ))}.</p>
           <ol className="mt-5 grid sm:grid-cols-2 gap-3">
             {stages.map((st, i) => {
-              const settled = st.name === 'Decided';
+              // Blue is only ever for considerations and gold for what's settled; the other stages stay rose
+              const look = st.name === 'Considering' ? { card: 'ring-2 ring-sky-400/70', top: 'border-sky-700/40 bg-sky-300/35' }
+                : st.name === 'Decided' ? { card: 'ring-2 ring-primary', top: 'border-[#8a6410]/50 bg-primary/40' }
+                : { card: '', top: 'border-perforation' };
               return (
-                <li key={st.name} className={`stock rounded-[14px] overflow-hidden ${settled ? '' : 'ring-2 ring-sky-400/70'}`}>
-                  <div className={`flex items-center gap-2.5 px-4 pt-3.5 pb-2.5 border-b-2 border-dashed ${settled ? 'border-perforation' : 'border-sky-700/40 bg-sky-300/35'}`}>
-                    <HexIcon icon={st.icon} tone={settled ? 'gold' : 'sky'} size="sm" />
+                <li key={st.name} className={`stock rounded-[14px] overflow-hidden ${look.card}`}>
+                  <div className={`flex items-center gap-2.5 min-h-14 px-4 pt-1 border-b-2 border-dashed ${look.top}`}>
+                    {st.name === 'Decided' ? (
+                      <span aria-hidden className="w-7 h-8 clip-hexagon flex items-center justify-center shrink-0 bg-primary"><Trophy className="w-3.5 h-3.5 text-stock" strokeWidth={2.25} /></span>
+                    ) : <HexIcon icon={st.icon} tone={st.name === 'Considering' ? 'sky' : 'ink'} size="sm" />}
                     <h3 className="font-display text-2xl font-black uppercase leading-none">{st.name}</h3>
                     <span className="ml-auto text-[10px] uppercase tracking-ticket text-muted-foreground">{i + 1} of 4</span>
                   </div>
@@ -114,7 +118,7 @@ export default async function AboutPage() {
               );
             })}
           </ol>
-          <p className="mt-3 text-xs text-muted-foreground">Across the site, blue marks what’s still open and gold marks what’s settled.</p>
+          <p className="mt-4 font-reading text-[15px] text-muted-foreground">Across the site, blue marks what’s under consideration and gold marks what’s settled.</p>
         </section>
 
         <section className="mt-14">
@@ -128,10 +132,10 @@ export default async function AboutPage() {
               </div>
             ))}
           </dl>
-          <div className="mt-6 space-y-4 text-[15px] leading-relaxed text-foreground/85">
+          <div className="mt-6 space-y-4 font-reading text-[17px] leading-[1.65] text-foreground/90">
             <p>
               <span className="font-semibold text-foreground">Rich’s own records</span> start in 2005: grades, Top 10s, considerations,
-              nominations, and winners, plus reviews. Grades use a 25-step scale from A+ to F, including split grades like B//B- for films that
+              nominations, and winners, plus reviews. Grades use a 29-step scale from A+ to F-, including split grades like B//B- for films that
               sit between two marks. These records began in Rich’s notes and blog, moved through earlier versions of this database, and now live here.
             </p>
             <p>
@@ -147,13 +151,13 @@ export default async function AboutPage() {
               </li>
             ))}
           </ul>
-          <div className="mt-6 space-y-4 text-[15px] leading-relaxed text-foreground/85">
+          <div className="mt-6 space-y-4 font-reading text-[17px] leading-[1.65] text-foreground/90">
             <p>
               <span className="font-semibold text-foreground">Film details</span> (credits, U.S. release dates, budgets, and box office) come from
               Wikipedia and the awards bodies’ own records, and recent films’ box office is refreshed daily. Preview screenings are tracked for
               San Francisco.
             </p>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-[15px] text-muted-foreground">
               Spot a mistake or a gap? <Link href="/feedback" className="text-accent hover:underline">Send feedback</Link>. Corrections are welcome.
             </p>
           </div>
@@ -161,7 +165,7 @@ export default async function AboutPage() {
 
         <section className="mt-14">
           <H2 id="rich">About Rich</H2>
-          <div className="mt-4 space-y-4 text-[15px] leading-relaxed text-foreground/85">
+          <div className="mt-4 space-y-4 font-reading text-[17px] leading-[1.65] text-foreground/90">
             <p>
               Rich is a researcher, artist, and critic who has written about film for {year - 2005} years, since 2005: first on his blog{' '}
               <a href="https://ayearinfilm.blogspot.com/" target="_blank" rel="noopener noreferrer" className="text-accent hover:underline inline-flex items-center gap-0.5">A Year in Film<ExternalLink className="w-3 h-3" /></a>{' '}
@@ -169,22 +173,10 @@ export default async function AboutPage() {
               He attends the Sundance Film Festival every year.
             </p>
           </div>
-          <p className="mt-4 text-[15px] leading-relaxed text-foreground/85">
+          <p className="mt-4 font-reading text-[17px] leading-[1.65] text-foreground/90">
             Rich studied photography and film at Harvard University, where he earned a Bachelor of Arts in psychology, and holds a
             Master’s and a Doctorate in psychological research from Carnegie Mellon University.
           </p>
-        </section>
-
-        <section className="mt-14">
-          <H2 id="faq">Questions</H2>
-          <p className="mt-4 mb-6 text-sm text-muted-foreground">Everything you need to know about Rich Picks.</p>
-          <FAQ />
-          <div className="mt-10 flex flex-col items-center gap-4 text-center">
-            <p className="text-sm text-muted-foreground">Have a question that isn’t answered here?</p>
-            <Link href="/feedback" className="inline-flex items-center gap-2 h-11 px-6 rounded-md bg-primary text-ink text-sm font-semibold uppercase tracking-ticket">
-              <MessageSquare className="w-4 h-4" /> Get in touch
-            </Link>
-          </div>
         </section>
       </main>
     </div>

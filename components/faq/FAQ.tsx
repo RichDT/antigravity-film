@@ -1,6 +1,5 @@
 "use client";
-// The FAQ, shown as a section of the About page (merged per Rich, Dec 2026). The questions and answers are
-// unchanged; to give the FAQ its own page again, render <FAQ /> from app/faq/page.tsx and drop its redirect.
+// The questions and answers on /faq.
 
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -99,7 +98,7 @@ const FAQ_SECTIONS: FAQSection[] = [
       },
       {
         question: "How do Rich Picks compare with other major awards, like the Oscars and the BAFTAs?",
-        answer: "Throughout the site, you can see badges indicating when a Rich Pick nominee or winner also received recognition from the Academy of Motion Picture Arts and Sciences (Oscars), the Hollywood Foreign Press Association (Globe), the British Academy of Film and Television Arts (BAFTAs), Film Independent (Spirit), or any of the major guilds (e.g., the Screen Actors Guild [SAG], the Directors Guild of America [DGA]). Gold badges indicate wins at those ceremonies, while outlined badges indicate nominations only.",
+        answer: "Throughout the site, you can see badges indicating when a Rich Pick nominee or winner also received recognition from the Academy of Motion Picture Arts and Sciences (Oscars), the Golden Globe Awards (Globe), the British Academy of Film and Television Arts (BAFTAs), Film Independent (Spirit), or any of the major guilds (e.g., the Screen Actors Guild [SAG], the Directors Guild of America [DGA]). Gold badges indicate wins at those ceremonies, while plain badges indicate nominations only.",
       },
     ],
   },
@@ -109,7 +108,7 @@ const FAQ_SECTIONS: FAQSection[] = [
     items: [
       {
         question: "How do I explore by year?",
-        answer: "Click on any year hexagon on the homepage or navigate to the Years section. Each year page shows my Top 10 films for that year along with all award category winners and nominees.",
+        answer: "Choose a year on the homepage timeline (Years in the menu), then open its page. Each year page shows my Top 10 films for that year along with all award category winners and nominees.",
       },
       {
         question: "How do I explore by category?",
@@ -121,7 +120,7 @@ const FAQ_SECTIONS: FAQSection[] = [
       },
       {
         question: "What do the award badges mean?",
-        answer: "The small badges next to nominees (e.g., Oscar, Globe, SAG, DGA, BAFTA, Spirit) indicate recognition from other awarding bodies. A filled/gold badge means the nominee won that award, while an outlined badge means they were nominated but didn't win. Click or hover above any badge to see the full nominee and winner list for that external award.",
+        answer: "The small badges next to nominees (e.g., Oscar, Globe, SAG, DGA, BAFTA, Spirit) indicate recognition from other awarding bodies. A gold badge means the nominee won that award, while a plain badge means they were nominated but didn't win. A dashed badge means they made that award's shortlist but weren't nominated. Click or hover above any badge to see the full nominee and winner list for that external award.",
       },
     ],
   },
@@ -134,7 +133,7 @@ function FAQAccordionItem({ item, isOpen, onToggle, id }: { item: FAQItem; isOpe
     <div className="border-t-2 border-dotted border-perforation first:border-t-0">
       <button onClick={onToggle} aria-expanded={isOpen} aria-controls={id}
         className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left group hover:bg-secondary transition-colors">
-        <h3 className="text-[15px] font-semibold leading-snug group-hover:text-accent transition-colors">{item.question}</h3>
+        <h3 className="font-display text-[1.4rem] font-extrabold leading-[1.05] text-balance group-hover:text-accent transition-colors">{item.question}</h3>
         <span aria-hidden className={`w-7 h-8 clip-hexagon shrink-0 flex items-center justify-center transition-colors ${isOpen ? "bg-primary" : "bg-muted group-hover:bg-primary/40"}`}>
           {isOpen ? <Minus className="w-3.5 h-3.5 text-ink" /> : <Plus className="w-3.5 h-3.5 text-ink-muted" />}
         </span>
@@ -157,11 +156,11 @@ export function FAQ() {
     <div className="space-y-10">
       {FAQ_SECTIONS.map((section, si) => (
         <section key={section.title}>
-          <h3 className="flex items-center gap-2.5 mb-3">
+          <h2 className="flex items-center gap-2.5 mb-3">
             <HexIcon icon={section.icon} tone="page" size="sm" />
             <span className="font-display text-2xl font-black uppercase leading-none">{section.title}</span>
             <span aria-hidden className="flex-1 border-t border-border" />
-          </h3>
+          </h2>
           <div className="stock rounded-[14px] overflow-hidden">
             {section.items.map((item, ii) => {
               const k = `${si}-${ii}`;

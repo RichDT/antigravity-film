@@ -77,8 +77,8 @@
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
   /* Pages not yet restyled used a serif for headings; they get the display face */
   --font-serif: var(--font-big-shoulders), Impact, sans-serif;
-  /* Reviews read in the design's monospace for now (Rich, 2026-12-20) */
-  --font-reading: var(--font-plex-mono), ui-monospace, monospace;
+  /* Longer passages outside a card (reviews, About): the monospace's serif companion */
+  --font-reading: var(--font-plex-serif), Georgia, serif;
   --color-ink: var(--ink);
   --color-stock: var(--stock);
   --color-ink-muted: var(--ink-muted);
