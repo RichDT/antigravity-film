@@ -5,8 +5,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
-import { Ticket, TicketLabel, TicketRows, GradeMark, GradeLine, Notches, StubContent, STUB_LINE, pillClass } from "@/components/admit-one/ticket";
-import type { QuotePart, TicketInfo } from "@/lib/home-rank";
+import { Ticket, TicketLabel, TicketRows, GradeMark, GradeLine, Notches, StubContent, pillClass } from "@/components/admit-one/ticket";
+import type { TicketInfo } from "@/lib/home-rank";
 import { gradeStock } from "@/lib/grade-tints";
 
 export type TicketFilm = { filmId: number; title: string; year: number; grade: string; rank?: number; stats?: { label: string; text: string } | null } & TicketInfo;
@@ -22,10 +22,10 @@ function creditRows(f: TicketFilm) {
   return rows;
 }
 
-/** The review's quote, in the reviews' own font. */
-function Quote({ parts, className }: { parts: QuotePart[]; className?: string }) {
-  return <p className={`font-review font-light text-pretty ${className ?? ""}`}>“{parts.map((s, i) => s.italic ? <em key={i}>{s.text}</em> : s.text)}”</p>;
-}
+// The title and the grade are always the same size on the hero, at every width
+const HERO_SIZE = "text-6xl sm:text-7xl md:text-8xl";
+// 6rem (the text-8xl above) in hundredths of the split grade's 13rem square
+const HERO_SPLIT = (6 / 13) * 100;
 
 function HeroTicket({ f, live }: { f: TicketFilm; live: boolean }) {
   const rows = creditRows(f);
@@ -38,8 +38,8 @@ function HeroTicket({ f, live }: { f: TicketFilm; live: boolean }) {
       // tickets with a quote are all as tall as the tallest, so spare height is shared out between the parts
       bodyClassName="justify-between"
       stub={
-        <StubContent label="Grade" line={<GradeLine grade={f.grade} className={STUB_LINE} />}
-          mark={<GradeMark grade={f.grade} className="text-[9.5rem]" splitClassName="w-52" />}>
+        <StubContent label="Grade" line={<GradeLine grade={f.grade} className={HERO_SIZE} />}
+          mark={<GradeMark grade={f.grade} className={HERO_SIZE} splitClassName="w-52" splitMax={HERO_SPLIT} />}>
           <Link href={f.quote ? `/film/${f.filmId}#review` : `/film/${f.filmId}`} tabIndex={live ? 0 : -1} className={pillClass(true)}>
             {f.quote ? "Read the review" : "View the film"}
           </Link>
@@ -50,11 +50,11 @@ function HeroTicket({ f, live }: { f: TicketFilm; live: boolean }) {
         <TicketLabel as="span">Admit one · No. {f.rank} so far</TicketLabel>
         <TicketLabel as="span">{f.year}</TicketLabel>
       </div>
-      <h2 className="font-display text-6xl font-black uppercase leading-[0.85] text-balance break-words md:text-8xl">
+      <h2 className={`font-display ${HERO_SIZE} font-black uppercase leading-[0.85] text-balance break-words`}>
         <Link href={`/film/${f.filmId}`} tabIndex={live ? 0 : -1} className="hover:opacity-80">{f.title}</Link>
       </h2>
       <TicketRows rows={rows} />
-      {f.quote && <Quote parts={f.quote} className="text-[17px] leading-[1.6]" />}
+      {f.quote && <p className="max-w-prose text-sm leading-relaxed text-pretty">“{f.quote}”</p>}
     </Ticket>
   );
 }
@@ -173,7 +173,7 @@ export function MiniTicket({ f, label = "Admit one" }: { f: TicketFilm; label?: 
           <Link href={`/film/${f.filmId}`} className="hover:opacity-75">{f.title}</Link>
         </h3>
         <TicketRows rows={rows} className="text-xs [&>div]:flex-col [&>div]:items-start [&>div]:gap-0.5 [&>div]:py-1.5 [&_dt]:w-auto [&_dt]:text-[10px]" />
-        {f.quote && <Quote parts={f.quote} className="line-clamp-4 text-[13px] leading-relaxed" />}
+        {f.quote && <p className="line-clamp-3 text-[11px] leading-relaxed">“{f.quote}”</p>}
       </div>
       <div aria-hidden className="relative h-0 border-t-2 border-dashed border-perforation"><Notches size="sm" /></div>
       <div style={gradeStock(f.grade) ? { backgroundColor: gradeStock(f.grade) } : undefined} className="flex items-center justify-between gap-3 rounded-b-[14px] px-5 py-4">

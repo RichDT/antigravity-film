@@ -3,7 +3,7 @@
 // Display only: every figure comes from data the page loads.
 import Link from "next/link";
 import { Trophy } from "lucide-react";
-import { Ticket, TicketLabel, GradeLine } from "@/components/admit-one/ticket";
+import { Ticket, TicketLabel, StubGrade } from "@/components/admit-one/ticket";
 import { HexIcon } from "@/components/admit-one/hex-icon";
 import { RankLine } from "@/components/year/YearHeaderExtras";
 import { groupIcon } from "@/components/person/group-icons";
@@ -35,7 +35,7 @@ function Stub({ t }: { t: PersonTicketItem }) {
   return (
     <>
       <TicketLabel className="text-[9px]">Grade</TicketLabel>
-      <GradeLine grade={t.grade} className="text-3xl" />
+      <StubGrade grade={t.grade} className="text-3xl" splitClassName="w-14" />
       {t.grade
         ? <Link href={`/film/${t.filmId}#review`} className="text-[9px] uppercase tracking-ticket text-ink-muted hover:text-ink">Review</Link>
         : <span className="text-[9px] uppercase tracking-ticket text-ink-muted">Not reviewed</span>}
@@ -65,7 +65,7 @@ export function PersonTickets({ items, more }: { items: PersonTicketItem[]; more
             <Ticket
               key={t.key}
               grade={t.grade}
-              className="rounded-[14px] [&>div:first-child]:relative [&>div:first-child]:gap-2 [&>div:first-child]:px-5 [&>div:first-child]:py-4 [&>div:last-child]:px-4 [&>div:last-child]:py-3 [&>div:last-child]:gap-1 max-md:[&>div:last-child]:flex-row max-md:[&>div:last-child]:items-center md:[&>div:last-child]:w-28 [&>div:last-child]:rounded-b-[14px] md:[&>div:last-child]:rounded-r-[14px] md:[&>div:last-child]:justify-center"
+              className="rounded-[14px] [&>div:first-child]:relative [&>div:first-child]:gap-2 [&>div:first-child]:px-5 [&>div:first-child]:py-4 [&>div:last-child]:px-4 [&>div:last-child]:py-3 [&>div:last-child]:gap-1 max-md:[&>div:last-child]:flex-row max-md:[&>div:last-child]:items-center md:[&>div:last-child]:w-28 md:[&>div:last-child]:px-3 md:[&>div:last-child]:[container-type:size] [&>div:last-child]:rounded-b-[14px] md:[&>div:last-child]:rounded-r-[14px] md:[&>div:last-child]:justify-center"
               stub={<Stub t={t} />}
             >
               {/* the winner's stamp, just left of the perforation */}

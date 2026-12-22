@@ -49,7 +49,7 @@ const STUB_SIDE = {
   },
   lg: {
     row: 'lg:flex-row',
-    stub: 'lg:w-80 lg:rounded-bl-none lg:rounded-r-[22px] lg:border-t-0 lg:border-l-2',
+    stub: 'max-lg:py-4 lg:w-80 lg:rounded-bl-none lg:rounded-r-[22px] lg:border-t-0 lg:border-l-2',
     first: 'lg:-top-3.5 lg:-left-3.5',
     second: 'lg:right-auto lg:top-auto lg:-bottom-3.5 lg:-left-3.5',
   },
@@ -75,20 +75,19 @@ export function Ticket({ children, stub, className, bodyClassName, grade, sideFr
 }
 
 /**
- * What a big ticket's stub holds (sideFrom="lg"), in the shape the stub has. Beside the ticket (wide screens) it is a tall
- * column: label, `mark`, button, all centred. Below the ticket it is a wide strip, laid out like the foot
- * of the share card: the label up the side of the one-line `line`, with the button at the right, or
- * centred underneath on phones.
+ * What a big ticket's stub holds (sideFrom="lg"), in the shape the stub has. Beside the ticket (wide
+ * screens) it is a tall column: label, `mark`, button. Below the ticket it is a strip no taller than it
+ * needs to be: the grade at the left and the button at the right, or under the grade if both don't fit.
  */
 export function StubContent({ label, line, mark, children }: { label: string; line: React.ReactNode; mark: React.ReactNode; children: React.ReactNode }) {
   return (
     <>
-      <div className="flex flex-col items-center justify-center gap-6 sm:flex-row sm:justify-between lg:hidden">
-        <div className="flex items-center gap-4">
-          <TicketLabel as="span" className="rotate-180 whitespace-nowrap [writing-mode:vertical-rl]">{label}</TicketLabel>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 lg:hidden">
+        <div className="flex items-center gap-3">
+          <TicketLabel as="span" className="rotate-180 whitespace-nowrap text-[10px] [writing-mode:vertical-rl]">{label}</TicketLabel>
           {line}
         </div>
-        <div className="flex flex-col items-center gap-3 sm:items-end">{children}</div>
+        <div className="flex flex-wrap items-center gap-3">{children}</div>
       </div>
       <div className="hidden flex-1 flex-col items-center gap-6 text-center lg:flex">
         <TicketLabel>{label}</TicketLabel>
@@ -99,8 +98,20 @@ export function StubContent({ label, line, mark, children }: { label: string; li
   )
 }
 
-/** The one-line grade's size on a stub that sits below its ticket: as large as a phone's width allows. */
-export const STUB_LINE = 'text-[min(7rem,24vw)]'
+/**
+ * A grade on a small stub, by the stub's own shape: a split grade is set on the diagonal while the stub is
+ * taller than it is wide, and on one line once it is wider than tall. The stub must be a size container
+ * ([container-type:size], with its size set from outside and even padding) for its shape to be read; without one, the grade is on one line.
+ */
+export function StubGrade({ grade, className, splitClassName }: { grade: string | null | undefined; className?: string; splitClassName?: string }) {
+  if (gradeParts(grade).length < 2) return <GradeLine grade={grade} className={className} />
+  return (
+    <>
+      <GradeLine grade={grade} className={cn(className, '[@container_(max-aspect-ratio:1/1)]:hidden')} />
+      <GradeMark grade={grade} splitClassName={cn('hidden [@container_(max-aspect-ratio:1/1)]:block', splitClassName)} />
+    </>
+  )
+}
 
 export function TicketLabel({ children, className, as: As = 'p' }: { children: React.ReactNode; className?: string; as?: 'p' | 'span' | 'dt' }) {
   return <As className={cn('text-xs uppercase tracking-ticket text-ink-muted', className)}>{children}</As>
@@ -149,14 +160,14 @@ function reach(g: string, corner: 'top-left' | 'bottom-right') {
 }
 
 /**
- * The two halves of a split grade on a diagonal across a square. Both halves share one size, set so
+ * The two halves of a split grade on a diagonal across a square. Both halves share one size (at most `max`, in hundredths of the square), set so
  * the tighter half keeps a clear margin; each half then sits as far from its corner as from the
  * diagonal, so the spacing is even all round and nothing touches the line. Fills its (square) parent.
  */
-export function SplitGrade({ parts, margin = 7, stroke = 2.5, solid = false }: { parts: string[]; margin?: number; stroke?: number; solid?: boolean }) {
+export function SplitGrade({ parts, margin = 7, stroke = 2.5, solid = false, max = Infinity }: { parts: string[]; margin?: number; stroke?: number; solid?: boolean; max?: number }) {
   const [a, b] = parts.map(displayGrade)
   const ra = reach(a, 'top-left'), rb = reach(b, 'bottom-right')
-  const f = (100 - margin * K) / Math.max(ra, rb)
+  const f = Math.min(max, (100 - margin * K) / Math.max(ra, rb))
   const pa = (100 - ra * f) / K, pb = (100 - rb * f) / K
   return (
     <svg aria-hidden viewBox="0 0 100 100" className="absolute inset-0 size-full overflow-visible" fill="currentColor">
@@ -174,7 +185,7 @@ export function SplitGrade({ parts, margin = 7, stroke = 2.5, solid = false }: {
  * `className` sizes it: give a font size for a single grade, and a width for a split
  * one (the split fills a square of that width).
  */
-export function GradeMark({ grade, className, splitClassName }: { grade: string | null | undefined; className?: string; splitClassName?: string }) {
+export function GradeMark({ grade, className, splitClassName, splitMax }: { grade: string | null | undefined; className?: string; splitClassName?: string; splitMax?: number }) {
   const parts = gradeParts(grade)
   if (parts.length < 2) {
     return (
@@ -190,7 +201,7 @@ export function GradeMark({ grade, className, splitClassName }: { grade: string 
       aria-label={`Grade: ${parts.join(' / ')}`}
       className={cn('relative aspect-square font-display font-black', splitClassName)}
     >
-      <SplitGrade parts={parts} margin={5} />
+      <SplitGrade parts={parts} margin={5} max={splitMax} />
     </div>
   )
 }

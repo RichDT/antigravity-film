@@ -2,7 +2,6 @@
 import { query } from "@/lib/db";
 import { FESTIVAL_COLUMNS, type FestivalPremiere } from "@/lib/release";
 import type { TicketInfo } from "@/lib/home-rank";
-import { formatReview } from "@/lib/review-format";
 import { reviewQuote } from "@/lib/review-quote";
 import { filmsData } from "@/lib/films-data";
 import { getAllRichPicksStats, getFilmIdMap, getDBFilmsForDisplay, getTopFilmPerYear, getAnticipationBoardFilms, getConsiderationCounts } from "@/lib/awards";
@@ -116,7 +115,7 @@ export async function loadTickets(ids: number[], considerationYear?: number): Pr
   const [crew, reviews, considered] = await Promise.all([
     query(`SELECT fc.film_id, fc.crew_role, p.name FROM film_crew fc JOIN people p USING (person_id)
            WHERE fc.film_id = ANY($1::int[]) AND fc.crew_role IN ('Director', 'Writer') ORDER BY fc.film_id, fc.crew_role, p.person_id`, [ids]),
-    query(`SELECT film_id, f.title, r.review_text, r.pull_quote FROM reviews r JOIN films f USING (film_id)
+    query(`SELECT film_id, r.review_text, r.pull_quote FROM reviews r
            WHERE film_id = ANY($1::int[]) AND coalesce(trim(r.review_text), '') <> ''`, [ids]),
     considerationYear
       ? query(`SELECT DISTINCT c.film_id, cat.name FROM considerations c JOIN categories cat USING (category_id)
@@ -124,13 +123,11 @@ export async function loadTickets(ids: number[], considerationYear?: number): Pr
       : Promise.resolve({ rows: [] as any[] }),
   ]);
   for (const r of crew.rows) (r.crew_role === 'Director' ? out[r.film_id].directors : out[r.film_id].writers).push(r.name);
-  await Promise.all(reviews.rows.map(async (r: any) => {
-    const quote = reviewQuote(r.review_text, r.pull_quote);
-    if (!quote) return;
+  for (const r of reviews.rows) {
     // quotation marks inside the quote become single ones, since the ticket sets it in double
-    const { segments } = await formatReview(quote.replace(/“/g, '‘').replace(/”/g, '’'), { filmTitle: r.title });
-    out[r.film_id].quote = segments.map(s => s.italic ? { text: s.text, italic: true } : { text: s.text });
-  }));
+    out[r.film_id].quote = reviewQuote(r.review_text, r.pull_quote)?.replace(/\*/g, '').replace(/“/g, '‘').replace(/”/g, '’')
+      .replace(/"([^"]*)"/g, '‘$1’') ?? null;
+  }
   const rank = (n: string) => { const i = CATEGORY_PROMINENCE.indexOf(n); return i < 0 ? 99 : i; };
   for (const r of considered.rows) (out[r.film_id].consideredIn ??= []).push(r.name);
   for (const t of Object.values(out)) t.consideredIn?.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));

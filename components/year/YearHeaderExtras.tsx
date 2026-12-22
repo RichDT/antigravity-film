@@ -3,7 +3,7 @@ import type React from "react";
 // season is open, the highest-graded film so far) and the spread of the year's grades. Display only: every figure
 // comes from data the page already loads.
 import Link from "next/link";
-import { Ticket, TicketLabel, TicketRows, GradeLine } from "@/components/admit-one/ticket";
+import { Ticket, TicketLabel, TicketRows, StubGrade } from "@/components/admit-one/ticket";
 import { GRADE_STOCK } from "@/lib/grade-tints";
 
 export type YearTicketFilm = {
@@ -29,7 +29,7 @@ export function YearTicket({ film, label, year }: { film: YearTicketFilm; label:
   return (
     <Ticket
       grade={film.grade}
-      className="rounded-[16px] [&>div:first-child]:gap-3 [&>div:first-child]:p-5 md:[&>div:first-child]:p-6 [&>div:last-child]:p-5 max-md:[&>div:last-child]:flex-row max-md:[&>div:last-child]:items-center max-md:[&>div:last-child]:py-4 md:[&>div:last-child]:w-40 md:[&>div:last-child]:p-6 [&>div:last-child]:rounded-b-[16px] md:[&>div:last-child]:rounded-r-[16px]"
+      className="rounded-[16px] md:min-h-[13rem] md:[&>div:last-child]:[container-type:size] md:[&>div:last-child]:gap-3 [&>div:first-child]:gap-3 [&>div:first-child]:p-5 md:[&>div:first-child]:p-6 [&>div:last-child]:p-5 max-md:[&>div:last-child]:flex-row max-md:[&>div:last-child]:items-center max-md:[&>div:last-child]:py-4 md:[&>div:last-child]:w-40 md:[&>div:last-child]:p-6 [&>div:last-child]:rounded-b-[16px] md:[&>div:last-child]:rounded-r-[16px]"
       stub={
         <>
           {!film.grade && film.rank ? (
@@ -41,8 +41,7 @@ export function YearTicket({ film, label, year }: { film: YearTicketFilm; label:
           ) : (
             <>
               <TicketLabel className="text-[10px]">Grade</TicketLabel>
-              {/* a split grade is set smaller, so it fits the narrow stub on one line */}
-              <GradeLine grade={film.grade} className={film.grade?.includes("//") ? "text-5xl md:text-[2.5rem]" : "text-5xl md:text-6xl"} />
+              <StubGrade grade={film.grade} className={film.grade?.includes("//") ? "text-5xl md:text-[2.5rem]" : "text-5xl md:text-6xl"} splitClassName="w-24" />
               <Link href={`/film/${film.filmId}#review`} className="text-[10px] uppercase tracking-ticket text-ink-muted hover:text-ink">Full review</Link>
             </>
           )}

@@ -21,6 +21,5 @@ export function rankYear(year: number, { rawFilmsData, dbStats, filmIdMap, dbFil
   return src.sort((a, b) => gv(b.grade) - gv(a.grade) || b.wins - a.wins || b.noms - a.noms).slice(0, limit).map((x, i) => ({ ...x, rank: i + 1 }));
 }
 
-/** Credits and a short quote from the review (with its titles in italics), for drawing a film as a ticket. */
-export type QuotePart = { text: string; italic?: boolean };
-export type TicketInfo = { directors: string[]; writers: string[]; quote: QuotePart[] | null; consideredIn?: string[] };
+/** Credits and a short quote from the review, for drawing a film as a ticket. */
+export type TicketInfo = { directors: string[]; writers: string[]; quote: string | null; consideredIn?: string[] };

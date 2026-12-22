@@ -27,7 +27,7 @@ import { FilmCommunity } from "@/components/community/FilmCommunity";
 import { RichReviewSection } from "@/components/film/RichReviewSection";
 import { ReviewDisclosure, ReviewToggle } from "@/components/film/ReviewDisclosure";
 import { ReviewInitial } from "@/components/film/ReviewInitial";
-import { Ticket, TicketLabel, TicketRows, GradeMark, SectionHeading, pillClass, StubContent, STUB_LINE, GradeLine } from "@/components/admit-one/ticket";
+import { Ticket, TicketLabel, TicketRows, GradeMark, SectionHeading, pillClass, StubContent, GradeLine } from "@/components/admit-one/ticket";
 import { formatReview } from "@/lib/review-format";
 import { getUndividedScreenplayCanonicals, getScreenplaySources, screenplayBucket, NEUTRAL_SCREENPLAY } from "@/lib/screenplay-source";
 import { displayYears, foldSiblings } from "@/lib/award-merge";
@@ -227,7 +227,8 @@ export default async function FilmPage(props: Props) {
   let reviewInitial: string | null = null;
   const firstSeg = reviewSegments.find(seg => seg.text.trim());
   if (firstSeg) {
-    const m = firstSeg.text.match(/^(\s*)(\p{L})/u);
+    // an opening quotation mark before the letter is dropped, as is usual with a decorated initial
+    const m = firstSeg.text.match(/^(\s*[“‘]?)(\p{L})/u);
     if (m) {
       reviewInitial = m[2].toUpperCase();
       firstSeg.text = firstSeg.text.slice(m[0].length);
@@ -655,13 +656,13 @@ export default async function FilmPage(props: Props) {
           className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-700"
           stub={
             yearRank ? (
-            <StubContent label="Rank in year" line={<RankLine rank={yearRank} className={STUB_LINE} />}
+            <StubContent label="Rank in year" line={<RankLine rank={yearRank} className="text-6xl md:text-8xl" />}
               mark={<RankLine rank={yearRank} className="text-[10rem]" />}>
               <Link href={`/year/${film.release_year}`} className={pillClass(true)}>of {yearRank.of} films · {film.release_year}</Link>
               {reviewText && <ReviewToggle />}
             </StubContent>
             ) : (
-            <StubContent label="Grade" line={<GradeLine grade={grade} className={STUB_LINE} />}
+            <StubContent label="Grade" line={<GradeLine grade={grade} className="text-6xl md:text-8xl" />}
               mark={<GradeMark grade={grade} className="text-[10rem]" splitClassName="w-56" />}>
               {reviewText ? (
                 <ReviewToggle />

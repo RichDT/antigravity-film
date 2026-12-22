@@ -193,6 +193,9 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
     }
   }
 
+  // Places that share their name with a record in the people table
+  const PLACES = new Set(['new york'])
+
   // ── 2. Person-name candidates (2–5 word capitalized runs) ─────────────────
   const nameCands: { s: number; e: number; key: string }[] = []
   for (let i = 0; i < toks.length; i++) {
@@ -256,6 +259,8 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
       if (f && (!best || c.e - c.s > best.e - best.s)) best = { ...c, href: `/film/${f.id}`, official: f.title, year: f.year }
     }
     if (a.backOnly && citedCloses.has(a.close)) continue
+    // After a quoted work, “Rhapsody in Blue” (Gershwin, 1924), the name is a credit too
+    if (a.backOnly && /”\s*$/.test(text.slice(0, text.lastIndexOf('(', a.yearStart)))) continue
     // A capitalized title right before the "(" claims the parenthetical, even when that
     // title isn't in the database
     if (!a.backOnly && a.dir === 'back' && (best || a.fallback)) citedCloses.add(a.close)
@@ -290,7 +295,7 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
     }
   }
   // People
-  const sortedNames = nameCands.filter(c => personByName.has(c.key)).sort((a, b) => (b.e - b.s) - (a.e - a.s))
+  const sortedNames = nameCands.filter(c => personByName.has(c.key) && !PLACES.has(c.key)).sort((a, b) => (b.e - b.s) - (a.e - a.s))
   for (const c of sortedNames) { const p = personByName.get(c.key)!; ranges.push({ start: c.s, end: c.e, italic: false, href: `/person/${p.id}`, priority: 1, replace: p.name }) }
   // Loanwords
   for (const w of LOANWORDS) {
