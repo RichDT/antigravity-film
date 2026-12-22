@@ -26,6 +26,7 @@ import { BackButton } from "@/components/back-button";
 import { FilmCommunity } from "@/components/community/FilmCommunity";
 import { RichReviewSection } from "@/components/film/RichReviewSection";
 import { ReviewDisclosure, ReviewToggle } from "@/components/film/ReviewDisclosure";
+import { ReviewInitial } from "@/components/film/ReviewInitial";
 import { Ticket, TicketLabel, TicketRows, GradeMark, SectionHeading, pillClass } from "@/components/admit-one/ticket";
 import { formatReview } from "@/lib/review-format";
 import { getUndividedScreenplayCanonicals, getScreenplaySources, screenplayBucket, NEUTRAL_SCREENPLAY } from "@/lib/screenplay-source";
@@ -222,7 +223,7 @@ export default async function FilmPage(props: Props) {
   const dbGrade = reviewRes.rows[0]?.grade || "";
   const reviewText: string = (reviewRes.rows[0]?.review_text || "").trim();
   const reviewSegments = reviewText ? (await formatReview(reviewText, { filmTitle: filmRes.rows[0]?.title ?? "" })).segments : [];
-  // Illuminated initial: the review's first letter moves out of the text into the laurel plaque
+  // Illuminated initial: the review's first letter moves out of the text onto a ticket stub
   let reviewInitial: string | null = null;
   const firstSeg = reviewSegments.find(seg => seg.text.trim());
   if (firstSeg) {
@@ -706,10 +707,7 @@ export default async function FilmPage(props: Props) {
 
       <RichReviewSection filmId={filmId} rawText={reviewText}>
         <p className="font-review text-[19px] leading-[1.75] text-foreground/90 whitespace-pre-line text-pretty">
-          {reviewInitial && (
-            <span aria-hidden className="float-left mr-3 mt-1.5 font-display text-[4.6em] font-black leading-[0.72] text-primary">{reviewInitial}</span>
-          )}
-          {reviewInitial && <span className="sr-only">{reviewInitial}</span>}
+          {reviewInitial && <ReviewInitial letter={reviewInitial} />}
           {reviewSegments.map((seg, i) => {
             const inner = seg.italic ? <em>{seg.text}</em> : seg.text;
             return seg.href
