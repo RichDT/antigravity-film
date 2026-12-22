@@ -38,23 +38,69 @@ export function Perforation({ className }: { className?: string }) {
   )
 }
 
-/** The full ticket: main body and a tear-off stub (right on wide screens, below on phones). */
-export function Ticket({ children, stub, className, grade }: { children: React.ReactNode; stub: React.ReactNode; className?: string; grade?: string | null }) {
+// The stub moves from below the ticket to its right at md, or at lg for the big tickets, whose
+// long titles need the full width of a tablet
+const STUB_SIDE = {
+  md: {
+    row: 'md:flex-row',
+    stub: 'md:w-80 md:rounded-bl-none md:rounded-r-[22px] md:border-t-0 md:border-l-2',
+    first: 'md:-top-3.5 md:-left-3.5',
+    second: 'md:right-auto md:top-auto md:-bottom-3.5 md:-left-3.5',
+  },
+  lg: {
+    row: 'lg:flex-row',
+    stub: 'lg:w-80 lg:rounded-bl-none lg:rounded-r-[22px] lg:border-t-0 lg:border-l-2',
+    first: 'lg:-top-3.5 lg:-left-3.5',
+    second: 'lg:right-auto lg:top-auto lg:-bottom-3.5 lg:-left-3.5',
+  },
+}
+
+/** The full ticket: main body and a tear-off stub (at the side from `sideFrom` up, below it on narrower screens). */
+export function Ticket({ children, stub, className, bodyClassName, grade, sideFrom = 'md' }: { sideFrom?: 'md' | 'lg'; children: React.ReactNode; stub: React.ReactNode; className?: string; bodyClassName?: string; grade?: string | null }) {
   const tint = gradeStock(grade)
+  const side = STUB_SIDE[sideFrom]
   return (
-    <article className={cn('stock flex flex-col rounded-[22px] md:flex-row', className)}>
-      <div className="flex min-w-0 flex-1 flex-col gap-6 p-6 md:p-10">{children}</div>
+    <article className={cn('stock flex flex-col rounded-[22px]', side.row, className)}>
+      <div className={cn("flex min-w-0 flex-1 flex-col gap-6 p-6 md:p-10", bodyClassName)}>{children}</div>
       {/* the stub prints on the grade's colour of stock, when grade colours are on (lib/grade-tints.ts) */}
       <div style={tint ? { backgroundColor: tint } : undefined}
-        className="relative flex flex-col justify-between gap-6 rounded-b-[22px] border-t-2 border-dashed border-perforation p-6 md:w-80 md:rounded-bl-none md:rounded-r-[22px] md:border-t-0 md:border-l-2 md:p-10">
-        {/* notches: left/right on phones (perforation across), top/bottom on wide screens (perforation down) */}
-        <span aria-hidden className="pointer-events-none absolute -left-3.5 -top-3.5 size-7 rounded-full bg-background md:-top-3.5 md:-left-3.5" />
-        <span aria-hidden className="pointer-events-none absolute -right-3.5 -top-3.5 size-7 rounded-full bg-background md:right-auto md:top-auto md:-bottom-3.5 md:-left-3.5" />
+        className={cn('relative flex flex-col justify-between gap-6 rounded-b-[22px] border-t-2 border-dashed border-perforation p-6 md:p-10', side.stub)}>
+        {/* notches: left/right while the stub is below (perforation across), top/bottom beside it (perforation down) */}
+        <span aria-hidden className={cn('pointer-events-none absolute -left-3.5 -top-3.5 size-7 rounded-full bg-background', side.first)} />
+        <span aria-hidden className={cn('pointer-events-none absolute -right-3.5 -top-3.5 size-7 rounded-full bg-background', side.second)} />
         {stub}
       </div>
     </article>
   )
 }
+
+/**
+ * What a big ticket's stub holds (sideFrom="lg"), in the shape the stub has. Beside the ticket (wide screens) it is a tall
+ * column: label, `mark`, button, all centred. Below the ticket it is a wide strip, laid out like the foot
+ * of the share card: the label up the side of the one-line `line`, with the button at the right, or
+ * centred underneath on phones.
+ */
+export function StubContent({ label, line, mark, children }: { label: string; line: React.ReactNode; mark: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <>
+      <div className="flex flex-col items-center justify-center gap-6 sm:flex-row sm:justify-between lg:hidden">
+        <div className="flex items-center gap-4">
+          <TicketLabel as="span" className="rotate-180 whitespace-nowrap [writing-mode:vertical-rl]">{label}</TicketLabel>
+          {line}
+        </div>
+        <div className="flex flex-col items-center gap-3 sm:items-end">{children}</div>
+      </div>
+      <div className="hidden flex-1 flex-col items-center gap-6 text-center lg:flex">
+        <TicketLabel>{label}</TicketLabel>
+        <div className="flex flex-1 items-center justify-center">{mark}</div>
+        <div className="flex flex-col items-center gap-3">{children}</div>
+      </div>
+    </>
+  )
+}
+
+/** The one-line grade's size on a stub that sits below its ticket: as large as a phone's width allows. */
+export const STUB_LINE = 'text-[min(7rem,24vw)]'
 
 export function TicketLabel({ children, className, as: As = 'p' }: { children: React.ReactNode; className?: string; as?: 'p' | 'span' | 'dt' }) {
   return <As className={cn('text-xs uppercase tracking-ticket text-ink-muted', className)}>{children}</As>

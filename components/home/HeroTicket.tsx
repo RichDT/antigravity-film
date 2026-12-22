@@ -5,8 +5,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
-import { Ticket, TicketLabel, TicketRows, GradeMark, GradeLine, Notches, pillClass } from "@/components/admit-one/ticket";
-import type { TicketInfo } from "@/lib/home-rank";
+import { Ticket, TicketLabel, TicketRows, GradeMark, GradeLine, Notches, StubContent, STUB_LINE, pillClass } from "@/components/admit-one/ticket";
+import type { QuotePart, TicketInfo } from "@/lib/home-rank";
 import { gradeStock } from "@/lib/grade-tints";
 
 export type TicketFilm = { filmId: number; title: string; year: number; grade: string; rank?: number; stats?: { label: string; text: string } | null } & TicketInfo;
@@ -22,24 +22,28 @@ function creditRows(f: TicketFilm) {
   return rows;
 }
 
+/** The review's quote, in the reviews' own font. */
+function Quote({ parts, className }: { parts: QuotePart[]; className?: string }) {
+  return <p className={`font-review font-light text-pretty ${className ?? ""}`}>“{parts.map((s, i) => s.italic ? <em key={i}>{s.text}</em> : s.text)}”</p>;
+}
+
 function HeroTicket({ f, live }: { f: TicketFilm; live: boolean }) {
   const rows = creditRows(f);
   rows.push({ label: "Rank", value: <Link href={`/year/${f.year}`} tabIndex={live ? 0 : -1} className="hover:underline underline-offset-2">No. {f.rank} of {f.year} so far</Link> });
   if (f.stats) rows.push({ label: f.stats.label, value: f.stats.text });
   return (
-    <Ticket
+    <Ticket sideFrom="lg"
       grade={f.grade}
       className="h-full"
+      // tickets with a quote are all as tall as the tallest, so spare height is shared out between the parts
+      bodyClassName="justify-between"
       stub={
-        <>
-          <TicketLabel>Grade</TicketLabel>
-          <div className="flex flex-1 items-center">
-            <GradeMark grade={f.grade} className="text-[8rem] md:text-[9.5rem]" splitClassName="w-40 md:w-52" />
-          </div>
+        <StubContent label="Grade" line={<GradeLine grade={f.grade} className={STUB_LINE} />}
+          mark={<GradeMark grade={f.grade} className="text-[9.5rem]" splitClassName="w-52" />}>
           <Link href={f.quote ? `/film/${f.filmId}#review` : `/film/${f.filmId}`} tabIndex={live ? 0 : -1} className={pillClass(true)}>
             {f.quote ? "Read the review" : "View the film"}
           </Link>
-        </>
+        </StubContent>
       }
     >
       <div className="flex items-center justify-between gap-4">
@@ -50,7 +54,7 @@ function HeroTicket({ f, live }: { f: TicketFilm; live: boolean }) {
         <Link href={`/film/${f.filmId}`} tabIndex={live ? 0 : -1} className="hover:opacity-80">{f.title}</Link>
       </h2>
       <TicketRows rows={rows} />
-      {f.quote && <p className="max-w-prose text-sm leading-relaxed text-pretty">“{f.quote}”</p>}
+      {f.quote && <Quote parts={f.quote} className="text-[17px] leading-[1.6]" />}
     </Ticket>
   );
 }
@@ -71,6 +75,23 @@ export function HeroCarousel({ films, year }: { films: TicketFilm[]; year: numbe
   const ref = useRef<HTMLElement>(null);
   const swipe = useRef<number | null>(null);
   const n = films.length;
+
+  // Tickets with a quote share the tallest one's height, so turning between them moves nothing. One
+  // without a quote would be left with a hole, so the carousel closes up to that ticket's own height.
+  const deck = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number>();
+  useEffect(() => {
+    const el = deck.current; if (!el) return;
+    const measure = () => {
+      const slide = el.children[i] as HTMLElement | undefined;
+      const h = slide && !films[i]?.quote ? slide.offsetHeight : el.offsetHeight;
+      if (h) setHeight(h);
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    if (el.children[i]) ro.observe(el.children[i]);
+    return () => ro.disconnect();
+  }, [i, films]);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -98,17 +119,19 @@ export function HeroCarousel({ films, year }: { films: TicketFilm[]; year: numbe
       onMouseEnter={() => setHeld(true)} onMouseLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setHeld(false); }}
       className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-700">
-      {/* every ticket shares one grid cell, so the tallest sets the height and nothing jumps; a sideways swipe turns it */}
-      <div className="grid" style={{ touchAction: "pan-y" }}
+      {/* every ticket shares one grid cell; a sideways swipe turns it */}
+      <div style={{ height }} className="motion-safe:transition-[height] motion-safe:duration-300">
+      <div ref={deck} className="grid grid-cols-[minmax(0,1fr)]" style={{ touchAction: "pan-y" }}
         onPointerDown={e => { if (e.pointerType !== "mouse") swipe.current = e.clientX; }}
         onPointerUp={e => { const x0 = swipe.current; swipe.current = null; if (x0 == null) return; const dx = e.clientX - x0; if (Math.abs(dx) > 48) go(i + (dx < 0 ? 1 : -1)); }}
         onPointerCancel={() => { swipe.current = null; }}>
         {films.map((f, k) => (
           <div key={f.filmId} role="group" aria-roledescription="slide" aria-label={`No. ${f.rank}: ${f.title}`} aria-hidden={k !== i}
-            className={`[grid-area:1/1] transition-opacity ${k === i ? "opacity-100 duration-500 delay-200 ease-out" : "pointer-events-none opacity-0 duration-200 ease-in"}`}>
+            className={`[grid-area:1/1] ${f.quote ? "" : "self-start"} transition-opacity ${k === i ? "opacity-100 duration-500 delay-200 ease-out" : "pointer-events-none opacity-0 duration-200 ease-in"}`}>
             <HeroTicket f={f} live={k === i} />
           </div>
         ))}
+      </div>
       </div>
       {n > 1 && (
         <div className="mt-4 flex items-center gap-3">
@@ -150,7 +173,7 @@ export function MiniTicket({ f, label = "Admit one" }: { f: TicketFilm; label?: 
           <Link href={`/film/${f.filmId}`} className="hover:opacity-75">{f.title}</Link>
         </h3>
         <TicketRows rows={rows} className="text-xs [&>div]:flex-col [&>div]:items-start [&>div]:gap-0.5 [&>div]:py-1.5 [&_dt]:w-auto [&_dt]:text-[10px]" />
-        {f.quote && <p className="line-clamp-3 text-[11px] leading-relaxed">“{f.quote}”</p>}
+        {f.quote && <Quote parts={f.quote} className="line-clamp-4 text-[13px] leading-relaxed" />}
       </div>
       <div aria-hidden className="relative h-0 border-t-2 border-dashed border-perforation"><Notches size="sm" /></div>
       <div style={gradeStock(f.grade) ? { backgroundColor: gradeStock(f.grade) } : undefined} className="flex items-center justify-between gap-3 rounded-b-[14px] px-5 py-4">

@@ -32,7 +32,7 @@ const wixText = Wix_Madefor_Text({
   display: 'swap',
 });
 
-// Only film pages with an opened review use it, so it isn't preloaded everywhere.
+// Only reviews and the homepage ticket's quote use it, so it isn't preloaded everywhere.
 const fraunces = Fraunces({
   subsets: ["latin", "latin-ext"],
   style: ['normal', 'italic'],

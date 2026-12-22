@@ -3,6 +3,7 @@ import { refreshSiteData } from '@/lib/refresh-site'
 import { query } from '@/lib/db'
 import { getAdminUser } from '@/lib/auth'
 import { formatReview } from '@/lib/review-format'
+import { quoteProblem } from '@/lib/review-quote'
 
 // A whole grade, or a split grade between two (e.g. B//B-)
 const G = '(?:A\\+|A|A-|B\\+|B|B-|C\\+|C|C-|D\\+|D|D-|F)'
@@ -14,7 +15,7 @@ export async function POST(request: NextRequest) {
   const user = await getAdminUser()
   if (!user) return NextResponse.json({ error: 'Admin only' }, { status: 403 })
 
-  const { filmId, grade, reviewText, replaceReview } = await request.json()
+  const { filmId, grade, reviewText, pullQuote, replaceReview } = await request.json()
   const id = parseInt(filmId)
   if (isNaN(id)) return NextResponse.json({ error: 'filmId is required' }, { status: 400 })
   if (grade != null && !GRADE_RE.test(grade)) return NextResponse.json({ error: 'Invalid grade' }, { status: 400 })
@@ -28,10 +29,16 @@ export async function POST(request: NextRequest) {
     const text = typeof reviewText === 'string' ? reviewText.replace(/\r\n/g, '\n').trim() : ''
     // Names, titles and cited years are corrected to the database's official versions
     const corrected = text ? (await formatReview(text, { filmTitle: film.rows[0].title })).correctedRaw : ''
+    // The homepage quote gets the same corrections, so it still matches; left out of the request, it isn't touched
+    const setsQuote = typeof pullQuote === 'string'
+    const quote = setsQuote && pullQuote.trim() ? (await formatReview(pullQuote.trim(), { filmTitle: film.rows[0].title })).correctedRaw : ''
+    const problem = quoteProblem(corrected, quote)
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 })
     await query(
-      `INSERT INTO reviews (film_id, review_text) VALUES ($1, $2)
-       ON CONFLICT (film_id) DO UPDATE SET review_text = EXCLUDED.review_text, updated_at = CURRENT_TIMESTAMP`,
-      [id, corrected || null]
+      `INSERT INTO reviews (film_id, review_text, pull_quote) VALUES ($1, $2, $3)
+       ON CONFLICT (film_id) DO UPDATE SET review_text = EXCLUDED.review_text,
+         pull_quote = CASE WHEN $4 THEN EXCLUDED.pull_quote ELSE reviews.pull_quote END, updated_at = CURRENT_TIMESTAMP`,
+      [id, corrected || null, quote || null, setsQuote]
     )
     await refreshSiteData({ films: [id] })
     return NextResponse.json({ ok: true })

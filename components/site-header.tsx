@@ -63,27 +63,27 @@ export function SiteHeader() {
           {/* Account: "Sign in" for visitors; @handle (+ Admin for the admin) when signed in */}
           <div className="ml-1 pl-2 max-sm:pl-1 border-l border-dashed border-foreground/25 flex items-center gap-1 lg:gap-4 max-sm:gap-0">
             {isAdmin && (
-              <Link href="/admin/add-review" title="Admin tools" className={cn(linkCls(pathname.startsWith('/admin')), "text-primary hover:text-primary")}>
+              <Link href="/admin/add-review" title="Admin tools" aria-label="Admin tools" className={cn(linkCls(pathname.startsWith('/admin')), "text-primary hover:text-primary")}>
                 <LockOpen className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Admin</span>
+                <span className="hidden lg:inline">Admin</span>
               </Link>
             )}
             {signedIn ? (
-              <Link href="/account" title="Your account" className={linkCls(pathname === '/account')}>
+              <Link href="/account" title="Your account" aria-label="Your account" className={linkCls(pathname === '/account')}>
                 <UserRound className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline max-w-[10rem] truncate normal-case tracking-normal">{handle ? `@${handle}` : 'Account'}</span>
+                <span className="hidden lg:inline max-w-[10rem] truncate normal-case tracking-normal">{handle ? `@${handle}` : 'Account'}</span>
               </Link>
             ) : (
-              <Link href={`/signin?next=${encodeURIComponent(pathname)}`} title="Sign in" className={linkCls(pathname === '/signin')}>
+              <Link href={`/signin?next=${encodeURIComponent(pathname)}`} title="Sign in" aria-label="Sign in" className={linkCls(pathname === '/signin')}>
                 <LogIn className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Sign in</span>
+                <span className="hidden lg:inline">Sign in</span>
               </Link>
             )}
             {signedIn && (
-              <button type="button" onClick={handleSignOut} title="Log out"
+              <button type="button" onClick={handleSignOut} title="Log out" aria-label="Log out"
                 className="hidden sm:inline-flex items-center gap-1.5 text-xs uppercase tracking-ticket text-muted-foreground hover:text-foreground">
                 <LogOut className="h-3.5 w-3.5" />
-                <span>Log out</span>
+                <span className="hidden lg:inline">Log out</span>
               </button>
             )}
           </div>

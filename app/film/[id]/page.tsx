@@ -27,7 +27,7 @@ import { FilmCommunity } from "@/components/community/FilmCommunity";
 import { RichReviewSection } from "@/components/film/RichReviewSection";
 import { ReviewDisclosure, ReviewToggle } from "@/components/film/ReviewDisclosure";
 import { ReviewInitial } from "@/components/film/ReviewInitial";
-import { Ticket, TicketLabel, TicketRows, GradeMark, SectionHeading, pillClass } from "@/components/admit-one/ticket";
+import { Ticket, TicketLabel, TicketRows, GradeMark, SectionHeading, pillClass, StubContent, STUB_LINE, GradeLine } from "@/components/admit-one/ticket";
 import { formatReview } from "@/lib/review-format";
 import { getUndividedScreenplayCanonicals, getScreenplaySources, screenplayBucket, NEUTRAL_SCREENPLAY } from "@/lib/screenplay-source";
 import { displayYears, foldSiblings } from "@/lib/award-merge";
@@ -191,7 +191,7 @@ export default async function FilmPage(props: Props) {
   `, [filmId]),
     query(`SELECT person_id, crew_role FROM film_crew WHERE film_id = $1`, [filmId]),
     getAllRichPicksStats(),
-    query(`SELECT grade, review_text FROM reviews WHERE film_id = $1`, [filmId]),
+    query(`SELECT grade, review_text, pull_quote FROM reviews WHERE film_id = $1`, [filmId]),
     getReverseCanonicalMap(),
     getUndividedScreenplayCanonicals(),
     getScreenplaySources([filmId]),
@@ -650,31 +650,25 @@ export default async function FilmPage(props: Props) {
         />
 
         {/* The film as a ticket: the same card the review is shared as */}
-        <Ticket
+        <Ticket sideFrom="lg"
           grade={grade}
           className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-700"
           stub={
             yearRank ? (
-            <>
-              <TicketLabel>Rank in year</TicketLabel>
-              <div className="flex flex-1 items-center">
-                <RankLine rank={yearRank} className="text-[8.5rem] md:text-[10rem]" />
-              </div>
+            <StubContent label="Rank in year" line={<RankLine rank={yearRank} className={STUB_LINE} />}
+              mark={<RankLine rank={yearRank} className="text-[10rem]" />}>
               <Link href={`/year/${film.release_year}`} className={pillClass(true)}>of {yearRank.of} films · {film.release_year}</Link>
               {reviewText && <ReviewToggle />}
-            </>
+            </StubContent>
             ) : (
-            <>
-              <TicketLabel>Grade</TicketLabel>
-              <div className="flex flex-1 items-center">
-                <GradeMark grade={grade} className="text-[8.5rem] md:text-[10rem]" splitClassName="w-44 md:w-56" />
-              </div>
+            <StubContent label="Grade" line={<GradeLine grade={grade} className={STUB_LINE} />}
+              mark={<GradeMark grade={grade} className="text-[10rem]" splitClassName="w-56" />}>
               {reviewText ? (
                 <ReviewToggle />
               ) : (
                 <TicketLabel>{grade ? "Rich Picks grade" : "Not yet graded"}</TicketLabel>
               )}
-            </>
+            </StubContent>
             )
           }
         >
@@ -705,7 +699,7 @@ export default async function FilmPage(props: Props) {
         </Ticket>
       </div>
 
-      <RichReviewSection filmId={filmId} rawText={reviewText}>
+      <RichReviewSection filmId={filmId} rawText={reviewText} pullQuote={reviewRes.rows[0]?.pull_quote ?? ""}>
         <p className="font-review text-[19px] leading-[1.75] text-foreground/90 whitespace-pre-line text-pretty">
           {reviewInitial && <ReviewInitial letter={reviewInitial} />}
           {reviewSegments.map((seg, i) => {

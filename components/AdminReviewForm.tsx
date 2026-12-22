@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import { pasteAsReviewMarkup } from '@/lib/paste-markup';
 import { useRouter } from 'next/navigation'
 import { AdminHeader } from '@/components/admin/AdminHeader'
+import { QuoteField } from '@/components/admin/QuoteField'
 import { HexIcon } from '@/components/admit-one/hex-icon'
 import { GradeHex } from '@/components/home/YearLens'
 import {
@@ -163,6 +164,8 @@ export default function AdminReviewForm() {
   const [year, setYear] = useState(new Date().getFullYear())
   const [grade, setGrade] = useState('')
   const [reviewText, setReviewText] = useState('')
+  const [pullQuote, setPullQuote] = useState('')
+  const reviewRef = useRef<HTMLTextAreaElement>(null)
   const [selectedCategories, setSelectedCategories] = useState<SelectedCategory[]>([])
 
   // UI state
@@ -283,6 +286,7 @@ export default function AdminReviewForm() {
           year,
           grade: grade || null,
           reviewText: reviewText || null,
+          pullQuote: pullQuote || null,
           considerations: selectedCategories.map(c => ({
             name: c.name,
             details: c.details.filter(d => d.trim() !== ''),
@@ -509,6 +513,7 @@ export default function AdminReviewForm() {
             Written Review <span className="opacity-50">(optional)</span>
           </label>
           <textarea
+            ref={reviewRef}
             value={reviewText}
             onChange={(e) => setReviewText(e.target.value)}
             onPaste={(e) => pasteAsReviewMarkup(e, reviewText, setReviewText)}
@@ -516,6 +521,12 @@ export default function AdminReviewForm() {
             className="stock border border-border rounded-[10px] placeholder:text-ink-muted/60 focus:outline-none focus:ring-2 focus:ring-primary w-full px-4 py-3 resize-y"
             placeholder="Write your review here..."
           />
+          {reviewText.trim() && (
+            <div className="mt-4">
+              <QuoteField review={reviewText} value={pullQuote} onChange={setPullQuote} reviewRef={reviewRef}
+                className="stock border border-border rounded-[10px] placeholder:text-ink-muted/60 focus:outline-none focus:ring-2 focus:ring-primary w-full px-4 py-3 resize-y" />
+            </div>
+          )}
         </div>
 
         {/* Error / Success */}

@@ -1,5 +1,6 @@
 import { refreshSiteData } from '@/lib/refresh-site'
 import { formatReview } from '@/lib/review-format'
+import { quoteProblem } from '@/lib/review-quote'
 import { NextRequest, NextResponse } from 'next/server'
 import { query } from '@/lib/db'
 import { fetchWikipediaCrew } from '@/lib/wikipedia-crew'
@@ -18,11 +19,14 @@ const CREW_ROLE_MAP: Record<string, string> = {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
-    const { filmTitle, year, grade, reviewText, considerations } = body
+    const { filmTitle, year, grade, reviewText, pullQuote, considerations } = body
 
     if (!filmTitle || !year) {
       return NextResponse.json({ error: 'Film title and year are required' }, { status: 400 })
     }
+
+    const quoteIssue = quoteProblem(reviewText ?? '', pullQuote ?? '')
+    if (quoteIssue) return NextResponse.json({ error: quoteIssue }, { status: 400 })
 
     const yearInt = parseInt(year)
     if (isNaN(yearInt)) {
@@ -49,15 +53,17 @@ export async function POST(request: NextRequest) {
     // 2. Upsert the review (grade + review text); names, titles and cited years are corrected
     //    to the database's official spellings
     const cleanReview = reviewText?.trim() ? (await formatReview(reviewText.trim(), { filmTitle: filmTitle.trim() })).correctedRaw : reviewText
+    const cleanQuote = pullQuote?.trim() ? (await formatReview(pullQuote.trim(), { filmTitle: filmTitle.trim() })).correctedRaw : null
     if (grade || cleanReview) {
       await query(
-        `INSERT INTO reviews (film_id, grade, review_text)
-         VALUES ($1, $2, $3)
+        `INSERT INTO reviews (film_id, grade, review_text, pull_quote)
+         VALUES ($1, $2, $3, $4)
          ON CONFLICT (film_id) DO UPDATE SET
            grade = COALESCE(EXCLUDED.grade, reviews.grade),
            review_text = COALESCE(EXCLUDED.review_text, reviews.review_text),
+           pull_quote = COALESCE(EXCLUDED.pull_quote, reviews.pull_quote),
            updated_at = CURRENT_TIMESTAMP`,
-        [filmId, grade || null, cleanReview || null]
+        [filmId, grade || null, cleanReview || null, cleanQuote]
       )
     }
 

@@ -41,7 +41,8 @@ export function YearTicket({ film, label, year }: { film: YearTicketFilm; label:
           ) : (
             <>
               <TicketLabel className="text-[10px]">Grade</TicketLabel>
-              <GradeLine grade={film.grade} className="text-5xl md:text-6xl" />
+              {/* a split grade is set smaller, so it fits the narrow stub on one line */}
+              <GradeLine grade={film.grade} className={film.grade?.includes("//") ? "text-5xl md:text-[2.5rem]" : "text-5xl md:text-6xl"} />
               <Link href={`/film/${film.filmId}#review`} className="text-[10px] uppercase tracking-ticket text-ink-muted hover:text-ink">Full review</Link>
             </>
           )}
