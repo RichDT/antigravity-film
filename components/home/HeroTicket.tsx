@@ -179,7 +179,7 @@ export function MiniTicket({ f, label = "Admit one" }: { f: TicketFilm; label?: 
       <div style={gradeStock(f.grade) ? { backgroundColor: gradeStock(f.grade) } : undefined} className="flex items-center justify-between gap-3 rounded-b-[14px] px-5 py-4">
         <div className="flex items-center gap-2.5">
           <TicketLabel as="span" className="text-[9px] [writing-mode:vertical-rl] rotate-180">Grade</TicketLabel>
-          <GradeLine grade={f.grade} className="text-6xl" />
+          <GradeLine grade={f.grade} className="text-6xl lg:max-xl:text-5xl" />
         </div>
         <Link href={f.quote ? `/film/${f.filmId}#review` : `/film/${f.filmId}`} className="text-right text-[10px] uppercase tracking-ticket text-ink-muted hover:text-ink">
           {f.quote ? <>Full<br />review</> : <>View<br />film</>}

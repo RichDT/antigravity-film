@@ -7,7 +7,7 @@ import './globals.css'
 
 // Admit One type, as on the original share card: Big Shoulders at its display
 // optical size for titles and grades, IBM Plex Mono for labels and cards, and
-// the wide, roomy Wix Madefor Text for passages read on the page itself (font-reading).
+// the wide, roomy Wix Madefor Text for passages read on the page itself and the top menu (font-reading).
 // Rich's reviews alone are set in Fraunces, a softer, more personal serif (font-review).
 const bigShoulders = Big_Shoulders({
   subsets: ["latin", "latin-ext"],

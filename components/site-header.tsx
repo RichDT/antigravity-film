@@ -27,10 +27,10 @@ export function SiteHeader() {
     router.refresh();
   }
 
-  // Nav links in the Admit One style: ticket-label caps, underlined when current.
+  // Nav links: small capitals in Wix Madefor Text, underlined when current.
   // Below 1024px they stay icons only (Rich's header rule), labelled for screen readers.
   const linkCls = (active: boolean) => cn(
-    "touch-target inline-flex items-center gap-2 border-b pb-1 text-xs uppercase tracking-ticket transition-colors whitespace-nowrap",
+    "touch-target inline-flex items-center gap-2 border-b pb-1 font-reading text-[12.5px] font-semibold uppercase tracking-[0.1em] transition-colors whitespace-nowrap",
     "max-lg:h-10 max-lg:w-9 max-lg:justify-center max-lg:border-b-2 max-lg:pb-0",
     active ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
   );
@@ -81,7 +81,7 @@ export function SiteHeader() {
             )}
             {signedIn && (
               <button type="button" onClick={handleSignOut} title="Log out" aria-label="Log out"
-                className="hidden sm:inline-flex items-center gap-1.5 text-xs uppercase tracking-ticket text-muted-foreground hover:text-foreground">
+                className="hidden sm:inline-flex items-center gap-1.5 font-reading text-[12.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground">
                 <LogOut className="h-3.5 w-3.5" />
                 <span className="hidden lg:inline">Log out</span>
               </button>

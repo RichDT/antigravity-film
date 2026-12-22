@@ -262,4 +262,10 @@ html {
   --accent-foreground: var(--stock);
   background-color: var(--stock);
   color: var(--ink);
+  &::-webkit-scrollbar-track, & ::-webkit-scrollbar-track { background: transparent; }
+}
+/* The pale blue stock, for films still to be seen */
+.stock-sky {
+  --card: #e4eef3;
+  background-color: #e4eef3;
 }

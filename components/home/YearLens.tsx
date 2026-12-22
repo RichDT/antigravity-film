@@ -159,11 +159,15 @@ export function MetaLinks({ f, season }: { f: Pick<AnticipationFilm, "us_release
   );
 }
 
+// The year's sections under the timeline sit on quiet tinted cards; Still to see is on pale blue ticket stock
+const PANEL = "min-w-0 rounded-[14px] bg-card p-4 lg:p-5";
+const SKY_PANEL = "stock stock-sky min-w-0 rounded-[14px] p-4 lg:p-5";
+
 function StillRow({ f, dense = false, links = false }: { f: AnticipationFilm; dense?: boolean; links?: boolean }) {
   const groups = groupBySource(f.accolades);
   return (
     <li className={`group flex items-start gap-2.5 min-w-0 ${dense ? "py-1.5" : "py-2.5"}`}>
-      <Eye className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
+      <Eye className="w-4 h-4 text-sky-400 [.stock_&]:text-sky-700 shrink-0 mt-0.5" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
           <Link href={`/film/${f.film_id}`} className="text-sm font-medium hover:text-accent">{f.title}</Link>
@@ -399,7 +403,7 @@ export default function YearLens(p: Props) {
     return "";
   };
   const topTenBlock = (cols: 1 | 2 = 1) => shown < RP_START ? (
-    <div>
+    <div className={PANEL}>
       <SectionHead title="Most honored films" sub={`Before Rich Picks: the films the major awards honored most in ${shown}`} />
       <ol className={cols === 2 ? "grid grid-cols-2 grid-rows-5 grid-flow-col gap-x-8 gap-y-2.5" : "space-y-2.5"}>
         {preTop.filter(t => t.yr === shown).map((t, i) => (
@@ -412,7 +416,7 @@ export default function YearLens(p: Props) {
       </ol>
     </div>
   ) : (
-    <div>
+    <div className={PANEL}>
       <SectionHead title={open ? "Top 10 so far" : "Top 10"} icon={<Star className={`w-4 h-4 ${open ? "text-sky-400" : "text-accent"}`} />}
         sub={open ? `Rich’s highest-graded ${shown} films to date` : `Rich’s ten best films of ${shown}`} />
       <ol className={cols === 2 ? "grid grid-cols-2 grid-rows-5 grid-flow-col gap-x-8 gap-y-2.5" : "space-y-2.5"}>
@@ -468,7 +472,7 @@ export default function YearLens(p: Props) {
       </div>
     );
     return (
-      <div className={shown < RP_START ? "rounded-[14px] border border-dashed border-border p-5" : "px-1"}>
+      <div className={PANEL}>
         <p className="text-[11px] uppercase tracking-ticket text-muted-foreground mb-2">{title}</p>
         {empty ? <p className="text-xs text-muted-foreground">None announced yet for {shown}.</p> : (
           <ul className="space-y-1">
@@ -495,7 +499,7 @@ export default function YearLens(p: Props) {
       : st === "nominated" ? [{ n: s.reviewed, l: "films graded so far", m: "graded" }, { n: ys.nominated, l: "distinct films nominated", m: "nominated" }, { n: stillN, l: "still to see", blue: true }]
       : [{ n: s.reviewed, l: "films graded so far", m: "graded" }, { n: s.consid, l: "in the running" }, { n: stillN, l: "still to see", blue: true }];
     return (
-      <div>
+      <div className="rounded-[14px] bg-card p-3">
         <div className="grid grid-cols-3 gap-2 text-center">
           {cells.map(x => {
             const body = <><p className={`font-display text-3xl font-black ${x.blue ? "text-sky-300" : ""}`}>{x.n}</p><p className="text-[10px] uppercase tracking-[0.14em] leading-tight text-muted-foreground">{x.l}</p></>;
@@ -686,17 +690,17 @@ export default function YearLens(p: Props) {
     </div>
   );
   const stillPanel = (full: boolean) => open && still.length > 0 && (
-    <div className={full ? "" : "rounded-[14px] border-2 border-dashed border-sky-500/35 bg-sky-500/[0.04] p-4"}>
-      {!full && <SectionHead title="Still to see" icon={<Eye className="w-4 h-4 text-sky-400" />} sub={`Pending ${shown} films · most festival honors first`} />}
+    <div className={SKY_PANEL}>
+      {!full && <SectionHead title="Still to see" icon={<Eye className="w-4 h-4 text-sky-700" />} sub={`Pending ${shown} films · most festival honors first`} />}
       <div className="flex flex-wrap gap-1.5 mb-2">
         {([{ key: "all", label: "All" }, ...GROUPS] as { key: GroupKey | "all"; label: string }[]).map(g => {
           const n = g.key === "all" ? still.length : still.filter(f => groupOf(f, today) === g.key).length;
           if (!n) return null;
-          return <button key={g.key} onClick={() => setFilter(g.key)} className={`touch-target px-2.5 py-1 rounded-full text-[11px] border ${filter === g.key ? "border-sky-400 bg-sky-500/15 text-sky-200" : "border-border text-muted-foreground"}`}>{g.label} {n}</button>;
+          return <button key={g.key} onClick={() => setFilter(g.key)} className={`touch-target px-2.5 py-1 rounded-full text-[11px] border ${filter === g.key ? "border-sky-700 bg-sky-700/10 text-sky-800" : "border-border text-muted-foreground"}`}>{g.label} {n}</button>;
         })}
       </div>
-      <ul className="divide-y divide-border/40">{still.filter(f => filter === "all" || groupOf(f, today) === filter).slice(0, 12).map(f => <StillRow key={f.film_id} f={f} links />)}</ul>
-      <Link href="/season" className="mt-3 pt-3 border-t border-dashed border-sky-500/30 flex items-center justify-center gap-1 text-xs text-accent">The full {shown} season <ChevronRight className="w-3 h-3" /></Link>
+      <ul className="divide-y divide-border">{still.filter(f => filter === "all" || groupOf(f, today) === filter).slice(0, 12).map(f => <StillRow key={f.film_id} f={f} links />)}</ul>
+      <Link href="/season" className="mt-3 pt-3 border-t border-dashed border-sky-700/40 flex items-center justify-center gap-1 text-xs text-accent">The full {shown} season <ChevronRight className="w-3 h-3" /></Link>
     </div>
   );
   const picksPanel = (
@@ -796,7 +800,7 @@ export default function YearLens(p: Props) {
           {scrubber}
           <motion.div key={shown} {...fade} className="mt-8">
             {stageHead}
-            <div className={`grid gap-8 items-start ${open && still.length ? "grid-cols-[1.1fr_0.95fr_1fr]" : "grid-cols-[1.3fr_1fr]"}`}>
+            <div className={`grid gap-5 items-start ${open && still.length ? "grid-cols-[1.1fr_0.95fr_1fr]" : "grid-cols-[1.3fr_1fr]"}`}>
               {topTenBlock()}
               <div className="space-y-5 min-w-0">
                 {numbers}
@@ -804,19 +808,19 @@ export default function YearLens(p: Props) {
                 {peersBlock("stack")}
               </div>
               {open && still.length > 0 && (
-                <div className="rounded-[14px] border-2 border-dashed border-sky-500/35 bg-sky-500/[0.04] p-4 min-w-0">
-                  <SectionHead title="Still to see" icon={<Eye className="w-4 h-4 text-sky-400" />} sub={`Pending ${shown} films · most festival honors first`} />
+                <div className={SKY_PANEL}>
+                  <SectionHead title="Still to see" icon={<Eye className="w-4 h-4 text-sky-700" />} sub={`Pending ${shown} films · most festival honors first`} />
                   <div className="flex flex-wrap gap-1 mb-2">
                     {([{ key: "all", label: "All" }, ...GROUPS] as { key: GroupKey | "all"; label: string }[]).map(g => {
                       const n = g.key === "all" ? still.length : still.filter(f => groupOf(f, today) === g.key).length;
                       if (!n) return null;
-                      return <button key={g.key} onClick={() => setFilter(g.key)} className={`px-2 py-0.5 rounded-full text-[11px] border ${filter === g.key ? "border-sky-400 bg-sky-500/15 text-sky-200" : "border-border text-muted-foreground hover:text-foreground"}`}>{g.label} {n}</button>;
+                      return <button key={g.key} onClick={() => setFilter(g.key)} className={`px-2 py-0.5 rounded-full text-[11px] border ${filter === g.key ? "border-sky-700 bg-sky-700/10 text-sky-800" : "border-border text-muted-foreground hover:text-foreground"}`}>{g.label} {n}</button>;
                     })}
                   </div>
-                  <ul className="divide-y divide-border/40 max-h-[520px] overflow-y-auto pr-1">
+                  <ul className="divide-y divide-border max-h-[520px] overflow-y-auto pr-1">
                     {still.filter(f => filter === "all" || groupOf(f, today) === filter).map(f => <StillRow key={f.film_id} f={f} links />)}
                   </ul>
-                  <Link href="/season" className="mt-3 pt-3 border-t border-dashed border-sky-500/30 flex items-center justify-center gap-1 text-xs text-accent hover:underline">The full {shown} season: seen and still to see <ChevronRight className="w-3 h-3" /></Link>
+                  <Link href="/season" className="mt-3 pt-3 border-t border-dashed border-sky-700/40 flex items-center justify-center gap-1 text-xs text-accent hover:underline">The full {shown} season: seen and still to see <ChevronRight className="w-3 h-3" /></Link>
                 </div>
               )}
             </div>
