@@ -1,42 +1,26 @@
-// Read-only data for the /films and /years browsing pages.
+// Read-only data for the /search filters and the /years page.
 import { queryCached as query } from "@/lib/db";
-import { getYearRanks, RANK_ONLY_FIRST, RANK_ONLY_LAST } from "@/lib/year-rank";
 
-export interface BrowseFilm {
-  id: number; title: string; original: string | null; year: number; grade: string | null; directors: string[];
-  noms: number; wins: number; considering: boolean; unseen: boolean;
-  /** 2012–2014 only, when no grades were recorded */ rank: number | null;
-}
+/** SQL conditions on a film `f` (with its review joined as `r`) for each of Rich's groups of films. */
+const RICH_NOM = `from nominations n join ceremonies c using (ceremony_id) join awards a on a.award_id = c.award_id
+  join organizations o on o.organization_id = a.organization_id where o.short_name = 'Rich Picks'`;
+export const SHOW_SQL = {
+  graded: `coalesce(r.grade, '') <> ''`,
+  won: `f.film_id in (select n.film_id ${RICH_NOM} and n.win)`,
+  nominated: `f.film_id in (select n.film_id ${RICH_NOM})`,
+  // under consideration only until that year's nominees are named
+  considering: `f.film_id in (select k.film_id from considerations k where k.year not in (select c.year ${RICH_NOM}))`,
+  unseen: `(coalesce(r.grade, '') = '' and f.film_id in (select film_id from unseen_films))`,
+} as const;
+export type Show = keyof typeof SHOW_SQL;
 
-/** Every film with something of Rich's own on it (a grade, a nomination, or a consideration), plus those he has yet to see. */
-export async function loadBrowseFilms(): Promise<BrowseFilm[]> {
-  const rankYears = Array.from({ length: RANK_ONLY_LAST - RANK_ONLY_FIRST + 1 }, (_, i) => RANK_ONLY_FIRST + i);
-  const [res, ...ranks] = await Promise.all([
-    query(`
-      with rp as (
-        select n.film_id, count(distinct n.nomination_id)::int noms, count(distinct n.nomination_id) filter (where n.win)::int wins
-        from nominations n join ceremonies c using (ceremony_id) join awards a on a.award_id = c.award_id
-        join organizations o on o.organization_id = a.organization_id
-        where o.short_name = 'Rich Picks' and n.film_id is not null group by 1),
-      open as (
-        select distinct k.film_id from considerations k where not exists (
-          select 1 from nominations n join ceremonies c using (ceremony_id) join awards a on a.award_id = c.award_id
-          join organizations o on o.organization_id = a.organization_id where o.short_name = 'Rich Picks' and c.year = k.year)),
-      dir as (
-        select fc.film_id, json_agg(p.name order by p.person_id) names from film_crew fc join people p using (person_id)
-        where fc.crew_role = 'Director' group by 1)
-      select f.film_id id, f.title, nullif(f.original_title, f.title) original, f.release_year as year, nullif(r.grade, '') grade,
-        coalesce(dir.names, '[]'::json) directors, coalesce(rp.noms, 0) noms, coalesce(rp.wins, 0) wins,
-        open.film_id is not null considering,
-        (nullif(r.grade, '') is null and exists (select 1 from unseen_films u where u.film_id = f.film_id)) unseen
-      from films f left join reviews r using (film_id) left join rp using (film_id) left join open using (film_id) left join dir using (film_id)
-      where nullif(r.grade, '') is not null or rp.film_id is not null
-        or exists (select 1 from considerations k where k.film_id = f.film_id)
-        or exists (select 1 from unseen_films u where u.film_id = f.film_id)
-      order by f.release_year desc, f.title`),
-    ...rankYears.map(y => getYearRanks(y)),
+/** How many films each filter holds, and the years there are to choose from. */
+export async function loadSearchFilters(): Promise<{ counts: Record<Show, number>; years: number[] }> {
+  const [counts, years] = await Promise.all([
+    query(`select ${Object.entries(SHOW_SQL).map(([k, sql]) => `count(*) filter (where ${sql})::int as ${k}`).join(", ")} from films f left join reviews r using (film_id)`),
+    query(`select distinct release_year y from films where release_year is not null order by 1 desc`),
   ]);
-  return (res.rows as any[]).map(f => ({ ...f, rank: f.grade ? null : ranks[f.year - RANK_ONLY_FIRST]?.get(f.id)?.rank ?? null }));
+  return { counts: counts.rows[0], years: years.rows.map((r: any) => r.y) };
 }
 
 export interface TopPick { yr: number; title: string; film_id: number; orgs: string[] }

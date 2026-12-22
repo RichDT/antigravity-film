@@ -1,125 +1,172 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import type React from "react";
-import { Search, Film as FilmIcon, User, Loader2 } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { Eye, Search, Film as FilmIcon, User, Loader2, X } from "lucide-react";
 import { HexIcon } from "@/components/admit-one/hex-icon";
+import { GradeLine, Notches } from "@/components/admit-one/ticket";
+import { GRADE_STOCK, gradeStock } from "@/lib/grade-tints";
+import type { Show } from "@/lib/browse-data";
 import type { Film, Person } from "@/lib/types";
 import { inServicePause } from "@/lib/service-pause";
 
 interface SearchResults {
   films: Film[];
   people: Person[];
+  filmTotal: number;
+  peopleTotal: number;
 }
+const NONE: SearchResults = { films: [], people: [], filmTotal: 0, peopleTotal: 0 };
 
-export function SearchInterface() {
+const LETTERS = ["A", "B", "C", "D", "F"] as const;
+const SHOW: [Show, string][] = [["graded", "Graded"], ["won", "Won"], ["nominated", "Nominated"], ["considering", "Considering"], ["unseen", "To see"]];
+const SORT = [["newest", "Newest"], ["oldest", "Oldest"], ["grade", "Best grade"], ["title", "Title"]];
+
+const tab = (on: boolean) => `px-3 py-1.5 rounded-[6px] border-2 text-[10px] uppercase tracking-ticket transition-colors ${
+  on ? "border-stock bg-stock text-ink font-semibold" : "border-dashed border-border text-muted-foreground hover:text-foreground hover:border-foreground/40"}`;
+const select = "stock h-11 rounded-[10px] border border-border px-3 font-display text-xl font-black focus:outline-none focus:ring-2 focus:ring-primary";
+
+export function SearchInterface({ counts, years }: { counts: Record<Show, number>; years: number[] }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialQuery = searchParams.get("q") || "";
-  
-  const [query, setQuery] = useState(initialQuery);
-  const [results, setResults] = useState<SearchResults>({ films: [], people: [] });
+
+  const [query, setQuery] = useState(searchParams.get("q") || "");
+  const [show, setShow] = useState<Show | "">(() => SHOW.find(([k]) => k === searchParams.get("show"))?.[0] ?? "");
+  const [grades, setGrades] = useState((searchParams.get("grade") ?? "").replace(/[^ABCDF]/g, ""));
+  const [year, setYear] = useState(searchParams.get("year") || "");
+  const [sort, setSort] = useState(searchParams.get("sort") || "");
+  const [results, setResults] = useState<SearchResults>(NONE);
   const [isLoading, setIsLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  const performSearch = useCallback(async (searchQuery: string) => {
-    if (searchQuery.length < 2) {
-      setResults({ films: [], people: [] });
-      setHasSearched(false);
-      return;
-    }
+  const params = new URLSearchParams(Object.entries({ q: query, show, grade: grades, year, sort }).filter(([, v]) => v)).toString();
+  const filtered = !!(show || grades || year);
+  const active = query.length >= 2 || filtered;
+  const latest = useRef(params);
+  latest.current = params;
 
-    setIsLoading(true);
-    setHasSearched(true);
-
-    try {
-      const res = await fetch(`/api/search?q=${encodeURIComponent(searchQuery)}`);
-      if (res.ok) {
-        const data = await res.json();
+  // Debounced search; an answer that arrives after the search has changed again is dropped
+  useEffect(() => {
+    const abort = new AbortController();
+    const timer = setTimeout(async () => {
+      router.replace(params ? `/search?${params}` : "/search", { scroll: false });
+      if (!active) {
+        setResults(NONE);
+        setHasSearched(false);
+        setIsLoading(false);
+        return;
+      }
+      setIsLoading(true);
+      setHasSearched(true);
+      try {
+        const res = await fetch(`/api/search?${params}`, { signal: abort.signal });
+        const data = res.ok ? await res.json() : NONE;
+        if (abort.signal.aborted) return;
         setResults(data);
-        setFailed(false);
-      } else {
-        setResults({ films: [], people: [] });
+        setFailed(!res.ok);
+      } catch (error) {
+        if (abort.signal.aborted) return;
+        console.error("Search error:", error);
+        setResults(NONE);
         setFailed(true);
+      }
+      setIsLoading(false);
+    }, 300);
+    return () => { clearTimeout(timer); abort.abort(); };
+  }, [params, active, router]);
+
+  const showMore = async () => {
+    setLoadingMore(true);
+    try {
+      const res = await fetch(`/api/search?${params}&offset=${results.films.length}`);
+      if (res.ok && latest.current === params) {
+        const more = (await res.json()).films as Film[];
+        setResults(r => ({ ...r, films: [...r.films, ...more.filter(m => !r.films.some(f => f.id === m.id))] }));
       }
     } catch (error) {
       console.error("Search error:", error);
-      setFailed(true);
     } finally {
-      setIsLoading(false);
+      setLoadingMore(false);
     }
-  }, []);
+  };
 
-  // Debounced search
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      performSearch(query);
-      
-      // Update URL
-      if (query) {
-        router.replace(`/search?q=${encodeURIComponent(query)}`, { scroll: false });
-      } else {
-        router.replace("/search", { scroll: false });
-      }
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [query, performSearch, router]);
-
-  const totalResults = results.films.length + results.people.length;
+  const clearFilters = () => { setShow(""); setGrades(""); setYear(""); };
+  const totalResults = results.filmTotal + results.peopleTotal;
 
   return (
-    <div className="max-w-3xl">
-      {/* Search field: a ticket, the magnifier on its stub */}
-      <div className="stock relative flex items-stretch rounded-[14px] mb-8">
-        <span className="flex items-center justify-center w-14 shrink-0 border-r-2 border-dashed border-perforation">
-          <Search className="h-5 w-5 text-ink-muted" />
-        </span>
-        <span aria-hidden className="absolute left-14 -top-2 -translate-x-1/2 w-4 h-4 rounded-full bg-background" />
-        <span aria-hidden className="absolute left-14 -bottom-2 -translate-x-1/2 w-4 h-4 rounded-full bg-background" />
-        <Input
-          type="search"
-          aria-label="Search the archive"
-          placeholder="Films, directors, actors…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="h-14 flex-1 pl-4 pr-12 text-lg bg-transparent dark:bg-transparent border-0 shadow-none rounded-none rounded-r-[14px] text-ink placeholder:text-ink-muted/70 focus-visible:ring-0 focus-visible:ring-offset-0"
-        />
-        {isLoading && (
-          <Loader2 className="absolute right-4 top-1/2 -translate-y-1/2 h-5 w-5 text-ink-muted animate-spin" />
-        )}
+    <div className="mt-8">
+      <div className="space-y-4">
+        <div className="flex flex-wrap gap-3">
+          <label className="stock relative flex-1 min-w-[15rem] h-11 rounded-[10px] border border-border flex items-center focus-within:ring-2 focus-within:ring-primary">
+            <Search className="absolute left-3 w-4 h-4 text-ink-muted" />
+            <input type="search" aria-label="Search the archive" placeholder="Films, directors, actors…" value={query} onChange={e => setQuery(e.target.value)}
+              className="w-full h-full bg-transparent font-mono pl-10 pr-10 text-base focus:outline-none placeholder:text-ink-muted/60" />
+            {isLoading && <Loader2 className="absolute right-3 h-4 w-4 text-ink-muted animate-spin" />}
+          </label>
+          <select value={year} onChange={e => setYear(e.target.value)} aria-label="Year" className={select}>
+            <option value="">All years</option>
+            {years.map(y => <option key={y} value={y}>{y}</option>)}
+          </select>
+          <select value={sort} onChange={e => setSort(e.target.value)} aria-label="Sort films by" className={select}>
+            <option value="">{query.length >= 2 ? "Best match" : "Sort by"}</option>
+            {SORT.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button aria-pressed={!show} onClick={() => setShow("")} className={tab(!show)}>All</button>
+          {SHOW.map(([k, l]) => (
+            <button key={k} aria-pressed={show === k} onClick={() => setShow(show === k ? "" : k)} className={tab(show === k)}>{l} <span className="tracking-normal opacity-70">{counts[k]}</span></button>
+          ))}
+          <span aria-hidden className="mx-1 h-7 border-l border-dashed border-foreground/25 max-sm:hidden" />
+          <div className="flex gap-2" role="group" aria-label="Rich’s grade">
+            {LETTERS.map(l => {
+              const on = grades.includes(l);
+              return (
+                <button key={l} aria-pressed={on} aria-label={`Grade ${l}`} style={{ background: GRADE_STOCK[l] }}
+                  onClick={() => setGrades(LETTERS.filter(x => (x === l ? !on : grades.includes(x))).join(""))}
+                  className={`w-9 h-9 rounded-[5px] font-display text-xl font-black leading-none text-ink transition-all ${on ? "ring-[3px] ring-primary" : grades ? "opacity-45 hover:opacity-100" : "hover:scale-105"}`}>{l}</button>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       {/* Results */}
-      {hasSearched && !isLoading && (
-        <>
-          <p className="text-[11px] uppercase tracking-ticket text-muted-foreground mb-6">
+      {hasSearched && !(isLoading && totalResults === 0) && (
+        <div className={`mt-10 transition-opacity ${isLoading ? "opacity-60" : ""}`}>
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] uppercase tracking-ticket text-muted-foreground mb-6" aria-live="polite">
             {failed
               ? (inServicePause() ? "Search is paused until about December 8." : "Search isn’t available right now. Please try again shortly.")
               : totalResults === 0
               ? "No results found"
-              : `Found ${totalResults} result${totalResults === 1 ? "" : "s"}`}
+              : `Found ${totalResults.toLocaleString("en-US")} result${totalResults === 1 ? "" : "s"}`}
+            {filtered && <button onClick={clearFilters} className="inline-flex items-center gap-1 whitespace-nowrap uppercase tracking-ticket text-accent hover:underline"><X className="w-3 h-3" />Clear filters</button>}
           </p>
 
           <div className="space-y-10">
             {results.films.length > 0 && (
               <section>
-                <SectionHead icon={FilmIcon} label="Films" count={results.films.length} />
-                <ul className="stock rounded-[14px] overflow-hidden">
-                  {results.films.map((film, i) => (
-                    <FilmResult key={film.id} film={film} first={i === 0} />
-                  ))}
+                <SectionHead icon={FilmIcon} label="Films" count={results.filmTotal} />
+                <ul className="space-y-3">
+                  {results.films.map(film => <FilmResult key={film.id} film={film} />)}
                 </ul>
+                {results.films.length < results.filmTotal && (
+                  <div className="mt-6 flex justify-center">
+                    <button onClick={showMore} disabled={loadingMore || isLoading} className="btn-gold h-11 px-6 rounded-md disabled:opacity-60">
+                      Show {Math.min(20, results.filmTotal - results.films.length)} more
+                    </button>
+                  </div>
+                )}
               </section>
             )}
 
             {results.people.length > 0 && (
               <section>
-                <SectionHead icon={User} label="People" count={results.people.length} />
+                <SectionHead icon={User} label="People" count={results.people.length} of={results.peopleTotal} />
                 <ul className="stock rounded-[14px] overflow-hidden grid sm:grid-cols-2">
                   {results.people.map((person, i) => (
                     <PersonResult key={person.id} person={person} index={i} />
@@ -128,41 +175,50 @@ export function SearchInterface() {
               </section>
             )}
           </div>
-        </>
+        </div>
       )}
 
       {/* Initial state */}
       {!hasSearched && (
-        <div className="flex flex-col items-center text-center py-12 gap-4">
+        <div className="flex flex-col items-center text-center py-16 gap-4">
           <HexIcon icon={Search} tone="page" size="lg" />
-          <p className="text-sm text-muted-foreground">Start typing to search the archive</p>
+          <p className="text-sm text-muted-foreground">Start typing to search the archive, or pick a filter to browse films</p>
         </div>
       )}
     </div>
   );
 }
 
-function SectionHead({ icon, label, count }: { icon: React.ElementType; label: string; count: number }) {
+function SectionHead({ icon, label, count, of }: { icon: React.ElementType; label: string; count: number; of?: number }) {
   return (
     <h2 className="flex items-center gap-2.5 mb-3">
       <HexIcon icon={icon} tone="page" size="sm" />
       <span className="font-display text-2xl font-black uppercase leading-none">{label}</span>
-      <span className="text-xs text-muted-foreground tabular-nums">{count}</span>
+      <span className="text-xs text-muted-foreground tabular-nums">{of && of > count ? `${count} of ${of.toLocaleString("en-US")}` : count.toLocaleString("en-US")}</span>
       <span aria-hidden className="flex-1 border-t border-border" />
     </h2>
   );
 }
 
-function FilmResult({ film, first }: { film: Film; first: boolean }) {
+/** A film as a wide ticket: the year, the film, and the grade on a tear-off stub. */
+function FilmResult({ film }: { film: Film }) {
   return (
-    <li className={first ? "" : "border-t-2 border-dotted border-perforation"}>
-      <Link href={`/film/${film.id}`} className="group flex items-baseline gap-4 px-5 py-3.5 hover:bg-secondary transition-colors">
-        <span className="font-display text-2xl font-black leading-none w-14 shrink-0 tabular-nums text-ink-muted">{film.year ?? "—"}</span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-display text-xl font-black uppercase leading-tight group-hover:text-accent">{film.title}</span>
-          {film.aka && <span className="block text-xs italic text-muted-foreground">{film.aka}</span>}
-          {film.director && <span className="block text-xs text-muted-foreground mt-0.5">Dir. {film.director}</span>}
+    <li>
+      <Link href={`/film/${film.id}`} className="stock group relative flex min-h-20 rounded-[14px] hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-transform">
+        <span className="flex items-center justify-center w-20 sm:w-28 shrink-0 font-display text-3xl sm:text-4xl font-black leading-none tabular-nums text-ink-muted">{film.year ?? "—"}</span>
+        <span className="min-w-0 flex-1 self-center py-3.5 pr-5">
+          <span className="block font-display text-xl sm:text-2xl font-black uppercase leading-[0.95] break-words group-hover:text-accent">{film.title}</span>
+          {film.aka && <span className="block mt-1 text-xs italic text-muted-foreground">{film.aka}</span>}
+          {film.director && <span className="block mt-1 text-xs text-muted-foreground">Dir. {film.director}</span>}
           {film.synopsis && <span className="block mt-1 text-xs text-muted-foreground line-clamp-2">{film.synopsis}</span>}
+        </span>
+        <span style={{ backgroundColor: gradeStock(film.grade) }}
+          className="relative w-24 sm:w-36 shrink-0 flex items-center justify-center rounded-r-[14px] border-l-2 border-dashed border-perforation">
+          <Notches size="sm" axis="y" />
+          {film.grade ? <GradeLine grade={film.grade} className={film.grade.includes("//") ? "text-2xl sm:text-3xl" : "text-4xl"} />
+            : film.rank ? <span className="text-center"><span className="block text-[9px] uppercase tracking-ticket text-ink-muted">Rank in year</span><span className="mt-1 block font-display text-2xl font-black leading-none">No. {film.rank}</span></span>
+            : film.unseen ? <span className="flex flex-col items-center gap-1 text-[9px] uppercase tracking-ticket text-sky-800"><HexIcon icon={Eye} tone="sky" size="sm" />To see</span>
+            : <span className="text-[9px] uppercase tracking-ticket text-ink-muted/80">Not graded</span>}
         </span>
       </Link>
     </li>

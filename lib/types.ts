@@ -6,6 +6,10 @@ export interface Film {
   backdrop_url: string | null;
   director: string | null;
   aka?: string | null;
+  grade?: string | null;
+  /** 2012–2014 only, when no grades were recorded */
+  rank?: number | null;
+  unseen?: boolean;
   synopsis: string | null;
   created_at: string;
   updated_at: string;

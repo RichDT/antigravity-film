@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Trophy } from "lucide-react";
+import { Notches } from "@/components/admit-one/ticket";
 import { loadLens, type PeerWin } from "@/lib/home-data";
 import { loadRichTopPicks } from "@/lib/browse-data";
 import { rankYear } from "@/lib/home-rank";
@@ -21,6 +22,15 @@ function byFilm(wins: PeerWin[]): Pick[] {
   }
   return [...m.values()].map(p => ({ ...p, orgs: p.orgs.sort((a, b) => a.localeCompare(b)) })).sort((a, b) => b.orgs.length - a.orgs.length || a.title.localeCompare(b.title));
 }
+
+/** Punched half-circles at the ends of a card's perforation, outlined in blue when the card is. */
+const TicketNotches = ({ blue }: { blue: boolean }) => (
+  <>
+    {["-left-3.5 [clip-path:inset(0_0_0_calc(50%-2px))]", "-right-3.5 [clip-path:inset(0_calc(50%-2px)_0_0)]"].map(side => (
+      <span key={side} aria-hidden className={`absolute -top-3.5 size-7 rounded-full bg-background ${blue ? "border-2 border-[#6bb7e6]" : ""} ${side}`} />
+    ))}
+  </>
+);
 
 const Stamp = () => <span aria-hidden className="w-7 h-8 shrink-0 clip-hexagon flex items-center justify-center bg-primary"><Trophy className="w-3.5 h-3.5 text-stock" strokeWidth={2.25} /></span>;
 
@@ -49,22 +59,23 @@ export default async function YearsPage() {
           const considering = !won.length && !s.noms;
           const leader = won.length ? null : rankYear(s.yr, data, 1)[0];
           return (
-            <article key={s.yr} className={`stock rounded-[14px] overflow-hidden flex flex-col ${considering ? "ring-2 ring-sky-400/70" : ""}`}>
-              <div className={`flex items-end justify-between gap-3 px-5 pt-4 pb-3 border-b-2 border-dashed ${considering ? "border-sky-700/40 bg-sky-300/35" : "border-perforation"}`}>
+            <article key={s.yr} className={`stock rounded-[18px] flex flex-col ${considering ? "ring-2 ring-sky-400/70" : ""}`}>
+              <div className={`flex items-end justify-between gap-3 px-6 pt-5 pb-4 rounded-t-[18px] border-b-2 border-dotted ${considering ? "border-sky-700/40 bg-sky-300/35" : "border-perforation"}`}>
                 <h2 className="font-display text-6xl font-black leading-[0.8]"><Link href={`/year/${s.yr}`} className="hover:opacity-75">{s.yr}</Link></h2>
                 <p className="text-right text-[11px] leading-snug text-ink-muted">
                   {s.reviewed > 0 && <>{s.reviewed} graded<br /></>}
                   {s.noms > 0 ? <>{s.noms} nominations</> : s.unseen > 0 ? <>{s.unseen} to see</> : null}
                 </p>
               </div>
-              <div className="flex-1 px-5 py-4">
+              <div className="min-h-[7.25rem] px-6 pt-4 pb-3">
                 <p className="text-[10px] uppercase tracking-ticket text-ink-muted">{won.length ? "Rich Picks" : s.noms ? "Nominated · No. 1 so far" : "Considering · No. 1 so far"}</p>
                 {won.length ? won.map(w => (
                   <p key={w.film_id} className="mt-1.5 flex items-center gap-2.5"><Stamp /><Link href={`/film/${w.film_id}`} className="font-display text-2xl font-black uppercase leading-[0.92] text-balance hover:opacity-75">{w.title}</Link></p>
                 )) : leader?.filmId ? <Link href={`/film/${leader.filmId}`} className="mt-1.5 block font-display text-2xl font-black uppercase leading-[0.92] text-balance hover:opacity-75">{leader.film}</Link>
                   : <p className="mt-1.5 text-sm text-ink-muted">Nothing graded yet</p>}
               </div>
-              <div className="px-5 pt-3 pb-4 border-t-2 border-dotted border-perforation">
+              <div className="relative px-6 pt-4 pb-5 border-t-2 border-dashed border-perforation">
+                <TicketNotches blue={considering} />
                 <p className="text-[10px] uppercase tracking-ticket text-ink-muted">Elsewhere</p>
                 {others.length ? <ul className="mt-1.5 space-y-1.5">
                   {others.map(o => (
@@ -85,9 +96,11 @@ export default async function YearsPage() {
       {[...older].map(([d, ys]) => (
         <section key={d} id={`d${d}`} className="mt-14 scroll-mt-28">
           <h2 className="flex items-center gap-3 mb-4"><span className="font-display text-5xl font-black leading-none">{d}s</span><span aria-hidden className="flex-1 border-t border-dashed border-foreground/25" /></h2>
-          <ul className="stock rounded-[14px] overflow-hidden">
+          <ul className="stock relative rounded-[14px]">
+            {/* the years sit on the ticket's stub: one perforation down the whole decade */}
+            <span aria-hidden className="absolute inset-y-0 left-24 border-l-2 border-dashed border-perforation"><Notches size="sm" axis="y" /></span>
             {ys.map(s => (
-              <li key={s.yr} className="flex gap-4 px-5 py-3 border-b-2 border-dotted border-perforation last:border-b-0">
+              <li key={s.yr} className="flex gap-9 px-5 py-3 border-b-2 border-dotted border-perforation last:border-b-0">
                 <Link href={`/year/${s.yr}`} className="w-16 shrink-0 font-display text-3xl font-black leading-none hover:opacity-75">{s.yr}</Link>
                 <ul className="min-w-0 flex-1 flex flex-wrap gap-x-6 gap-y-1.5">
                   {byFilm(peers.get(s.yr) ?? []).map(o => (
