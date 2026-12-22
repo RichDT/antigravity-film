@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Download, LogOut, Trash2, Loader2, Upload } from 'lucide-react';
+import { Download, IdCard, LogOut, Trash2, Loader2, Upload } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { MyFilms } from '@/components/account/MyFilms';
+import { HexIcon } from '@/components/admit-one/hex-icon';
 
 const HANDLE_RE = /^[a-z0-9_.]{3,24}$/;
 
@@ -63,8 +64,11 @@ export function AccountPanel({ email, handle: initialHandle, isAdmin }: { email:
 
   return (
     <div className="mt-6 space-y-6">
-      <section className="stock rounded-[14px] p-5">
-        <p className="text-[10px] uppercase tracking-ticket text-muted-foreground">Signed in as</p>
+      <section className="stock rounded-[14px] p-5" aria-labelledby="account-id-heading">
+        <h2 id="account-id-heading" className="font-display text-2xl font-black uppercase leading-none flex items-center gap-2.5">
+          <HexIcon icon={IdCard} size="sm" /> Account ID
+        </h2>
+        <p className="mt-4 text-[10px] uppercase tracking-ticket text-muted-foreground">Signed in as</p>
         <p className="text-sm font-semibold">{email}</p>
         <form onSubmit={saveHandle} className="mt-4">
           <label htmlFor="handle" className="block text-[10px] uppercase tracking-ticket text-muted-foreground mb-1">Public handle</label>
