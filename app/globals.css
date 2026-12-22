@@ -77,7 +77,9 @@
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
   /* Pages not yet restyled used a serif for headings; they get the display face */
   --font-serif: var(--font-big-shoulders), Impact, sans-serif;
-  /* Longer passages outside a card (reviews, About): a wide sans, against the tall headlines */
+  /* Rich's reviews only */
+  --font-review: var(--font-fraunces), Georgia, serif;
+  /* Longer passages outside a card (About, FAQ): a wide sans, against the tall headlines */
   --font-reading: var(--font-wix-text), system-ui, sans-serif;
   --color-ink: var(--ink);
   --color-stock: var(--stock);

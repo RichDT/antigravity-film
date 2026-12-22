@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Big_Shoulders, IBM_Plex_Mono, Wix_Madefor_Text } from 'next/font/google'
+import { Big_Shoulders, Fraunces, IBM_Plex_Mono, Wix_Madefor_Text } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { SiteHeader, SiteFooter } from '@/components/site-header'
 import { ServicePauseBanner } from '@/components/ServicePauseBanner'
@@ -8,6 +8,7 @@ import './globals.css'
 // Admit One type, as on the original share card: Big Shoulders at its display
 // optical size for titles and grades, IBM Plex Mono for labels and cards, and
 // the wide, roomy Wix Madefor Text for passages read on the page itself (font-reading).
+// Rich's reviews alone are set in Fraunces, a softer, more personal serif (font-review).
 const bigShoulders = Big_Shoulders({
   subsets: ["latin", "latin-ext"],
   weight: 'variable',
@@ -29,6 +30,15 @@ const wixText = Wix_Madefor_Text({
   style: ['normal', 'italic'],
   variable: '--font-wix-text',
   display: 'swap',
+});
+
+// Only film pages with an opened review use it, so it isn't preloaded everywhere.
+const fraunces = Fraunces({
+  subsets: ["latin", "latin-ext"],
+  style: ['normal', 'italic'],
+  variable: '--font-fraunces',
+  display: 'swap',
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -65,7 +75,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className={`${bigShoulders.variable} ${plexMono.variable} ${wixText.variable} font-sans antialiased`}>
+      <body className={`${bigShoulders.variable} ${plexMono.variable} ${wixText.variable} ${fraunces.variable} font-sans antialiased`}>
         <div className="relative flex min-h-screen flex-col">
           <SiteHeader />
           <ServicePauseBanner />

@@ -59,7 +59,7 @@ export function RichReviewSection({ filmId, rawText, children }: { filmId: numbe
             onPaste={e => pasteAsReviewMarkup(e, draft, setDraft)}
             rows={16}
             autoFocus
-            className="w-full font-reading text-base leading-[1.85] bg-background/60 border border-border rounded-md px-4 py-3 text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 resize-y"
+            className="w-full font-review text-[17px] leading-[1.75] bg-background/60 border border-border rounded-md px-4 py-3 text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 resize-y"
             placeholder="Write the review…"
           />
           <p className="text-xs text-muted-foreground leading-relaxed">
