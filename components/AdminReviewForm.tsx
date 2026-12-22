@@ -3,11 +3,12 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { pasteAsReviewMarkup } from '@/lib/paste-markup';
 import { useRouter } from 'next/navigation'
-import Link from 'next/link'
-import { createClient } from '@/lib/supabase/client'
+import { AdminHeader } from '@/components/admin/AdminHeader'
+import { HexIcon } from '@/components/admit-one/hex-icon'
+import { GradeHex } from '@/components/home/YearLens'
 import {
   Trophy, Film, Star, User, Clapperboard, Camera, Music, Scissors, Sparkles,
-  PenTool, Palette, Globe, FileText, Wand2, Brush, Volume2, Calendar, Check, LogOut, Search, Plus, X,
+  PenTool, Palette, Globe, FileText, Wand2, Brush, Volume2, Calendar, Check, Search, Plus, X,
   FileVideoCamera, UserStar, BookOpen, Theater, Shirt, MirrorRound, Piano, MicVocal, Headphones, SlidersHorizontal
 } from 'lucide-react'
 
@@ -19,24 +20,6 @@ const GRADE_ROWS = [
   ['D+', 'D+//D', 'D', 'D//D-', 'D-', 'D-//F+'],
   ['F+', 'F+//F', 'F', 'F//F-', 'F-'],
 ]
-
-function getGradeColor(grade: string): string {
-  const g = grade.split('//')[0]
-  if (g.startsWith('A')) return 'bg-green-600/80 text-green-100'
-  if (g.startsWith('B')) return 'bg-blue-600/80 text-blue-100'
-  if (g.startsWith('C')) return 'bg-yellow-600/80 text-yellow-100'
-  if (g.startsWith('D')) return 'bg-orange-600/80 text-orange-100'
-  return 'bg-red-600/80 text-red-100'
-}
-
-function getGradeRingColor(grade: string): string {
-  const g = grade.split('//')[0]
-  if (g.startsWith('A')) return 'ring-green-500/60'
-  if (g.startsWith('B')) return 'ring-blue-500/60'
-  if (g.startsWith('C')) return 'ring-yellow-500/60'
-  if (g.startsWith('D')) return 'ring-orange-500/60'
-  return 'ring-red-500/60'
-}
 
 // Category groups matching Year page ordering
 const CATEGORY_GROUPS = [
@@ -322,58 +305,10 @@ export default function AdminReviewForm() {
     }
   }
 
-  // Sign out
-  async function handleSignOut() {
-    const supabase = createClient()
-    await supabase.auth.signOut()
-    router.push('/admin/login')
-    router.refresh()
-  }
 
   return (
     <div className="container max-w-3xl mx-auto px-4 py-12">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-10">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-12 clip-hexagon bg-primary/30 flex items-center justify-center">
-            <div className="clip-hexagon bg-primary/20 flex items-center justify-center" style={{ width: "calc(100% - 3px)", height: "calc(100% - 3px)" }}>
-              <Film className="w-5 h-5 text-primary" />
-            </div>
-          </div>
-          <div>
-            <h1 className="font-serif text-2xl font-semibold text-foreground">Add Review</h1>
-            <p className="text-sm text-muted-foreground">Grade a film & mark categories for consideration</p>
-          </div>
-        </div>
-        <button
-          onClick={handleSignOut}
-          className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors px-3 py-2 rounded-lg hover:bg-secondary"
-        >
-          <LogOut className="w-4 h-4" />
-          Sign Out
-        </button>
-      </div>
-
-      {/* Admin Nav */}
-      <div className="flex gap-2 mb-8 text-sm flex-wrap">
-        <span className="px-3 py-1.5 rounded-lg bg-primary/10 text-primary font-medium">Add Review</span>
-        <Link href="/admin/nominations" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">
-          Nominations
-        </Link>
-        <Link href="/admin/winners" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">
-          Winners
-        </Link>
-        <Link href="/admin/share" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">
-          Share
-        </Link>
-        <Link href="/admin/feedback" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">
-          Feedback
-        </Link>
-        <Link href="/admin/moderation" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">
-          Moderation
-        </Link>
-        <Link href="/admin/screenplays" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">Screenplays</Link>
-      </div>
+      <AdminHeader icon={Film} title="Add Review" sub="Grade a film & mark categories for consideration" active="add-review" />
 
       <form onSubmit={handleSubmit} className="space-y-8">
         {/* Film Title with Autocomplete */}
@@ -390,16 +325,16 @@ export default function AdminReviewForm() {
               onChange={(e) => handleFilmInputChange(e.target.value)}
               onFocus={() => { if (filmResults.length > 0) setShowFilmDropdown(true) }}
               required
-              className="w-full px-4 py-3 bg-card/50 border border-border rounded-xl text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all text-lg"
+              className="stock border border-border rounded-[10px] placeholder:text-ink-muted/60 focus:outline-none focus:ring-2 focus:ring-primary w-full px-4 py-3 text-lg"
               placeholder="Start typing a film title..."
             />
-            <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/50" />
+            <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted" />
           </div>
 
           {showFilmDropdown && filmResults.length > 0 && (
             <div
               ref={dropdownRef}
-              className="absolute z-50 w-full mt-1 bg-card border border-border rounded-xl shadow-xl overflow-hidden max-h-60 overflow-y-auto"
+              className="absolute z-50 w-full mt-1 stock border border-border rounded-[10px] shadow-xl overflow-hidden max-h-60 overflow-y-auto"
             >
               {filmResults.map((f) => (
                 <button
@@ -435,7 +370,7 @@ export default function AdminReviewForm() {
             onChange={(e) => setYear(parseInt(e.target.value) || new Date().getFullYear())}
             min={1900}
             max={2099}
-            className="w-32 px-4 py-3 bg-card/50 border border-border rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all text-lg font-serif"
+            className="stock border border-border rounded-[10px] placeholder:text-ink-muted/60 focus:outline-none focus:ring-2 focus:ring-primary w-32 px-4 py-2 font-display text-2xl font-black"
           />
         </div>
 
@@ -447,30 +382,20 @@ export default function AdminReviewForm() {
           </label>
           <div className="space-y-2">
             {GRADE_ROWS.map((row, rowIdx) => (
-              <div key={rowIdx} className="flex flex-wrap gap-1.5 justify-start">
+              <div key={rowIdx} className="flex flex-wrap gap-2.5 justify-start">
                 {row.map((g) => {
-                  const isFractional = g.includes('//')
                   const isSelected = grade === g
                   return (
                     <button
                       key={g}
                       type="button"
+                      aria-label={g}
+                      aria-pressed={isSelected}
+                      title={g}
                       onClick={() => setGrade(grade === g ? '' : g)}
-                      className={`flex items-center justify-center text-[10px] font-bold transition-all ${
-                        isFractional
-                          ? `px-2 py-1 rounded-md min-w-[44px] h-12 ${
-                              isSelected
-                                ? `${getGradeColor(g)} ring-2 ${getGradeRingColor(g)} scale-105`
-                                : 'bg-muted/30 text-muted-foreground/70 hover:bg-muted/50 border border-dashed border-border/50'
-                            }`
-                          : `w-10 h-12 clip-hexagon ${
-                              isSelected
-                                ? `${getGradeColor(g)} ring-2 ${getGradeRingColor(g)} scale-110`
-                                : 'bg-muted/40 text-muted-foreground hover:bg-muted/60 hover:scale-105'
-                            }`
-                      }`}
+                      className={`rounded-[7px] transition-all ${isSelected ? 'ring-[3px] ring-primary scale-110' : grade ? 'opacity-45 hover:opacity-100' : 'hover:scale-105'}`}
                     >
-                      {g}
+                      <GradeHex grade={g} size="lg" />
                     </button>
                   )
                 })}
@@ -495,12 +420,10 @@ export default function AdminReviewForm() {
               return (
                 <div key={group.label}>
                   {/* Group Header */}
-                  <div className="flex items-center gap-2 mb-3">
-                    <div className="w-5 h-6 clip-hexagon bg-muted/60 flex items-center justify-center">
-                      <GroupIcon className="w-3 h-3 text-muted-foreground" />
-                    </div>
-                    <span className="text-sm font-serif font-medium text-foreground/80">{group.label}</span>
-                    <div className="h-px flex-1 bg-border/50" />
+                  <div className="flex items-center gap-2.5 mb-3">
+                    <HexIcon icon={GroupIcon} tone="page" size="sm" />
+                    <span className="font-display text-2xl font-black uppercase leading-none">{group.label}</span>
+                    <span aria-hidden className="flex-1 border-t border-border" />
                   </div>
 
                   {/* Category Checkboxes */}
@@ -516,34 +439,26 @@ export default function AdminReviewForm() {
                         <div key={cat} className="space-y-0">
                           {/* Category row */}
                           <div
-                            className={`flex items-center gap-3 p-3 border transition-all cursor-pointer ${
+                            className={`stock flex items-center gap-3 px-3 py-2.5 rounded-[10px] transition-all cursor-pointer ${
                               selected
-                                ? 'bg-primary/5 border-primary/30 rounded-xl'
-                                : 'bg-card/30 border-border/50 hover:border-border rounded-xl'
-                            } ${selected && hasDetailInput && catData && catData.details.length > 0 ? 'rounded-b-none border-b-0' : ''}`}
+                                ? 'ring-2 ring-sky-400/70 bg-linear-to-r from-sky-300/35 to-sky-300/35'
+                                : 'hover:bg-linear-to-r from-white/30 to-white/30'
+                            } ${selected && hasDetailInput && catData && catData.details.length > 0 ? 'rounded-b-none' : ''}`}
                             onClick={() => toggleCategory(cat)}
                           >
-                            <div className={`w-6 h-7 clip-hexagon flex items-center justify-center shrink-0 transition-colors ${
-                              selected ? 'bg-primary/20 text-primary' : 'bg-muted/40 text-muted-foreground'
-                            }`}>
-                              <CatIcon className="w-3 h-3" />
-                            </div>
-                            <span className={`text-sm flex-1 transition-colors ${
-                              selected ? 'text-foreground font-medium' : 'text-muted-foreground'
-                            }`}>
+                            <HexIcon icon={CatIcon} tone={selected ? 'sky' : 'ink'} size="sm" />
+                            <span className={`font-display text-lg uppercase leading-none flex-1 ${selected ? 'font-black' : 'font-extrabold text-ink-muted'}`}>
                               {cat}
                             </span>
                             {selected && (
-                              <span className="text-[9px] uppercase tracking-wider font-bold px-2 py-0.5 rounded bg-primary/10 text-primary">
-                                Considering
-                              </span>
+                              <Check aria-label="Under consideration" className="w-4 h-4 text-sky-800" strokeWidth={2.5} />
                             )}
                           </div>
 
                           {/* Detail inputs for acting/song categories */}
                           {selected && hasDetailInput && catData && (
-                            <div className="bg-card/20 border border-t-0 border-primary/20 rounded-b-xl px-4 py-3 space-y-2">
-                              <p className="text-[11px] text-muted-foreground/70 font-medium uppercase tracking-wider">
+                            <div className="stock ring-2 ring-sky-400/70 rounded-b-[10px] border-t-2 border-dashed border-sky-700/40 px-4 py-3 space-y-2">
+                              <p className="text-[10px] uppercase tracking-ticket text-muted-foreground">
                                 {getDetailLabel(cat)}
                               </p>
                               {catData.details.map((detail, idx) => (
@@ -554,13 +469,13 @@ export default function AdminReviewForm() {
                                     onChange={(e) => updateDetail(cat, idx, e.target.value)}
                                     onClick={(e) => e.stopPropagation()}
                                     placeholder={getDetailPlaceholder(cat)}
-                                    className="flex-1 px-3 py-1.5 bg-background/50 border border-border/50 rounded-lg text-sm text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:ring-1 focus:ring-primary/40 transition-all"
+                                    className="flex-1 min-w-0 px-3 py-1.5 bg-white/50 border border-border rounded-md text-sm placeholder:text-ink-muted/60 focus:outline-none focus:ring-2 focus:ring-primary"
                                   />
                                   {catData.details.length > 1 && (
                                     <button
                                       type="button"
                                       onClick={(e) => { e.stopPropagation(); removeDetail(cat, idx) }}
-                                      className="p-1 text-muted-foreground/50 hover:text-red-400 transition-colors"
+                                      className="p-1 text-ink-muted hover:text-red-700 transition-colors"
                                     >
                                       <X className="w-3.5 h-3.5" />
                                     </button>
@@ -570,7 +485,7 @@ export default function AdminReviewForm() {
                               <button
                                 type="button"
                                 onClick={(e) => { e.stopPropagation(); addDetail(cat) }}
-                                className="flex items-center gap-1.5 text-xs text-primary/70 hover:text-primary transition-colors mt-1"
+                                className="flex items-center gap-1.5 text-xs text-accent hover:underline mt-1"
                               >
                                 <Plus className="w-3 h-3" />
                                 Add another {cat === 'Original Song' ? 'song' : 'performance'}
@@ -598,19 +513,19 @@ export default function AdminReviewForm() {
             onChange={(e) => setReviewText(e.target.value)}
             onPaste={(e) => pasteAsReviewMarkup(e, reviewText, setReviewText)}
             rows={5}
-            className="w-full px-4 py-3 bg-card/50 border border-border rounded-xl text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all resize-y"
+            className="stock border border-border rounded-[10px] placeholder:text-ink-muted/60 focus:outline-none focus:ring-2 focus:ring-primary w-full px-4 py-3 resize-y"
             placeholder="Write your review here..."
           />
         </div>
 
         {/* Error / Success */}
         {error && (
-          <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-xl text-sm text-red-400">
+          <div className="stock p-4 rounded-[10px] ring-2 ring-red-600/70 text-sm font-medium">
             {error}
           </div>
         )}
         {success && (
-          <div className="p-4 bg-green-500/10 border border-green-500/30 rounded-xl text-sm text-green-400 flex items-center gap-2">
+          <div className="stock p-4 rounded-[10px] ring-2 ring-primary text-sm font-medium flex items-center gap-2">
             <Check className="w-4 h-4" />
             Review & considerations submitted successfully!
           </div>
@@ -620,10 +535,10 @@ export default function AdminReviewForm() {
         <button
           type="submit"
           disabled={loading || !filmTitle}
-          className="w-full py-3.5 bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed text-primary-foreground font-medium rounded-xl transition-all flex items-center justify-center gap-2 text-lg"
+          className="w-full py-3.5 bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed text-ink font-semibold uppercase tracking-ticket rounded-md transition-all flex items-center justify-center gap-2 text-sm"
         >
           {loading ? (
-            <div className="w-5 h-5 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
+            <div className="w-5 h-5 border-2 border-ink/30 border-t-ink rounded-full animate-spin" />
           ) : (
             <>
               <Trophy className="w-5 h-5" />

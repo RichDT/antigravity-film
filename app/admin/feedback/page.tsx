@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import Link from "next/link";
+import { AdminHeader } from "@/components/admin/AdminHeader";
 import {
   Film,
   Award,
@@ -47,17 +47,17 @@ interface FeedbackItem {
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const TYPE_CONFIG: Record<FeedbackType, { label: string; icon: React.ElementType; color: string }> = {
-  thought: { label: "Thought", icon: Sparkles, color: "text-purple-400" },
-  question: { label: "Question", icon: HelpCircle, color: "text-sky-400" },
-  bug: { label: "Bug", icon: Bug, color: "text-red-400" },
-  factual_error: { label: "Factual Error", icon: AlertTriangle, color: "text-amber-400" },
+  thought: { label: "Thought", icon: Sparkles, color: "text-ink-muted" },
+  question: { label: "Question", icon: HelpCircle, color: "text-ink-muted" },
+  bug: { label: "Bug", icon: Bug, color: "text-red-800" },
+  factual_error: { label: "Factual Error", icon: AlertTriangle, color: "text-orange-800" },
 };
 
 const STATUS_CONFIG: Record<FeedbackStatus, { label: string; icon: React.ElementType; bgClass: string; textClass: string }> = {
-  new: { label: "New", icon: Circle, bgClass: "bg-accent/20", textClass: "text-accent" },
-  in_progress: { label: "In Progress", icon: Clock, bgClass: "bg-sky-500/20", textClass: "text-sky-400" },
-  resolved: { label: "Resolved", icon: CheckCircle2, bgClass: "bg-emerald-500/20", textClass: "text-emerald-400" },
-  archived: { label: "Archived", icon: Archive, bgClass: "bg-muted/50", textClass: "text-muted-foreground" },
+  new: { label: "New", icon: Circle, bgClass: "bg-primary", textClass: "text-ink" },
+  in_progress: { label: "In Progress", icon: Clock, bgClass: "bg-rose-gold", textClass: "text-ink" },
+  resolved: { label: "Resolved", icon: CheckCircle2, bgClass: "bg-ink", textClass: "text-stock" },
+  archived: { label: "Archived", icon: Archive, bgClass: "bg-perforation/30", textClass: "text-muted-foreground" },
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -117,7 +117,7 @@ function FilterPills({
             onClick={() => onToggleType(type)}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all ${
               isSelected
-                ? "bg-accent text-accent-foreground"
+                ? "bg-stock text-ink"
                 : "bg-card border border-border text-muted-foreground hover:border-accent/50 hover:text-foreground"
             }`}
           >
@@ -179,8 +179,8 @@ function FeedbackRow({
   return (
     <button
       onClick={onSelect}
-      className={`w-full text-left p-4 border-b border-border/50 transition-all ${
-        isSelected ? "bg-accent/10" : "hover:bg-secondary/30"
+      className={`w-full text-left p-4 border-b-2 border-dotted border-perforation transition-all ${
+        isSelected ? "bg-secondary" : "hover:bg-secondary"
       }`}
     >
       <div className="flex items-start gap-3">
@@ -196,7 +196,7 @@ function FeedbackRow({
               {item.subject}
             </span>
             {item.status === "new" && (
-              <span className="w-2 h-2 rounded-full bg-accent flex-shrink-0" />
+              <span className="w-2 h-2 rounded-full bg-primary flex-shrink-0" />
             )}
           </div>
           <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
@@ -253,7 +253,7 @@ function DetailPanel({
               <span className={`text-[10px] uppercase tracking-wider ${typeConfig.color}`}>
                 {typeConfig.label}
               </span>
-              <h2 className="font-serif text-lg font-semibold text-foreground leading-snug mt-0.5">
+              <h2 className="font-display text-2xl font-black uppercase leading-none mt-1">
                 {item.subject}
               </h2>
             </div>
@@ -282,7 +282,7 @@ function DetailPanel({
 
       {/* Body */}
       <div className="flex-1 overflow-y-auto p-5">
-        <div className="prose prose-sm prose-invert max-w-none">
+        <div className="text-sm">
           <p className="text-foreground/90 leading-relaxed whitespace-pre-wrap">
             {item.body}
           </p>
@@ -342,7 +342,7 @@ function DetailPanel({
           {item.email && (
             <a
               href={`mailto:${item.email}?subject=Re: ${encodeURIComponent(item.subject)}`}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-accent text-accent-foreground font-medium text-sm rounded-lg hover:bg-accent/90 transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary text-ink font-semibold text-sm rounded-md hover:bg-primary/90 transition-colors"
             >
               <Reply className="w-4 h-4" />
               Reply via Email
@@ -453,69 +453,34 @@ export default function AdminFeedbackPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Hero */}
-      <div className="pt-12 pb-6 px-6 md:px-10 border-b border-border">
+      <div className="pt-12 px-4 md:px-10">
         <div className="max-w-7xl mx-auto">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-16 clip-hexagon bg-accent/20 flex items-center justify-center flex-shrink-0">
-                <MessageSquare className="w-7 h-7 text-accent" />
-              </div>
-              <div>
-                <h1 className="font-serif text-3xl md:text-4xl font-semibold text-foreground">
-                  Feedback Review
-                </h1>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Manage user submissions
-                </p>
-              </div>
-            </div>
-
-            {/* Quick stats */}
-            <div className="hidden md:flex items-center gap-6">
+          <AdminHeader icon={MessageSquare} title="Feedback Review" sub="Manage user submissions" active="feedback" extra={<div className="hidden md:flex items-center gap-6">
               <div className="text-center">
-                <div className="text-2xl font-bold text-foreground">{counts.total}</div>
+                <div className="font-display text-3xl font-black leading-none text-foreground">{counts.total}</div>
                 <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Total</div>
               </div>
               <div className="w-px h-10 bg-border" />
               <div className="text-center">
-                <div className="text-2xl font-bold text-accent">{counts.new}</div>
+                <div className="font-display text-3xl font-black leading-none text-primary">{counts.new}</div>
                 <div className="text-[10px] uppercase tracking-wider text-muted-foreground">New</div>
               </div>
               <div className="w-px h-10 bg-border" />
               <div className="text-center">
-                <div className="text-2xl font-bold text-red-400">{counts.bugs}</div>
+                <div className="font-display text-3xl font-black leading-none text-foreground">{counts.bugs}</div>
                 <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Bugs</div>
               </div>
               <div className="w-px h-10 bg-border" />
               <div className="text-center">
-                <div className="text-2xl font-bold text-amber-400">{counts.errors}</div>
+                <div className="font-display text-3xl font-black leading-none text-foreground">{counts.errors}</div>
                 <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Errors</div>
               </div>
-            </div>
-          </div>
-
-          {/* Admin Nav */}
-          <div className="flex gap-2 mt-8 text-sm flex-wrap">
-            <Link href="/admin/add-review" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">
-              Add Review
-            </Link>
-            <Link href="/admin/nominations" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">
-              Nominations
-            </Link>
-            <Link href="/admin/winners" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">
-              Winners
-            </Link>
-            <Link href="/admin/share" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">
-              Share
-            </Link>
-            <span className="px-3 py-1.5 rounded-lg bg-accent/10 text-accent font-medium">Feedback</span>
-          </div>
+            </div>} />
         </div>
       </div>
 
       {/* Filters */}
-      <div className="px-6 md:px-10 py-4 border-b border-border/50 bg-muted/10">
+      <div className="px-4 md:px-10 pb-4">
         <div className="max-w-7xl mx-auto">
           <FilterPills
             selectedTypes={selectedTypes}
@@ -528,8 +493,8 @@ export default function AdminFeedbackPage() {
       </div>
 
       {/* Main content */}
-      <div className="max-w-7xl mx-auto">
-        <div className="flex h-[calc(100vh-280px)] min-h-[500px]">
+      <div className="px-4 md:px-10 pb-12">
+        <div className="max-w-7xl mx-auto stock rounded-[14px] overflow-hidden flex h-[calc(100vh-280px)] min-h-[500px]">
           {/* List */}
           <div className={`${selectedItem ? "w-1/2 lg:w-2/5" : "w-full"} overflow-y-auto border-r border-border/50 transition-all`}>
             {loading ? (

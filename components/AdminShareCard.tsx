@@ -3,6 +3,7 @@ import { gradeStock } from '@/lib/grade-tints'
 
 import { useRef, useState, useEffect } from 'react'
 import Link from 'next/link'
+import { AdminHeader } from '@/components/admin/AdminHeader'
 import { Download, Share2, Check, Loader2, Film } from 'lucide-react'
 import { toPng } from 'html-to-image'
 
@@ -264,41 +265,9 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
 
   return (
     <div className="container max-w-3xl mx-auto px-4 py-12">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-10">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-12 clip-hexagon bg-primary/30 flex items-center justify-center">
-            <div className="clip-hexagon bg-primary/20 flex items-center justify-center" style={{ width: 'calc(100% - 3px)', height: 'calc(100% - 3px)' }}>
-              <Film className="w-5 h-5 text-primary" />
-            </div>
-          </div>
-          <div>
-            <h1 className="font-display text-3xl font-black uppercase leading-none text-foreground">Share Asset</h1>
-            <p className="text-sm text-muted-foreground">
-              Instagram story and post cards for <span className="text-foreground font-medium">{film.title}</span>
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Admin nav */}
-      <div className="flex gap-2 mb-8 text-sm flex-wrap">
-        <Link href="/admin/add-review" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">
-          Add Review
-        </Link>
-        <Link href="/admin/nominations" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">
-          Nominations
-        </Link>
-        <Link href="/admin/winners" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">
-          Winners
-        </Link>
-        <Link href="/admin/share" className="px-3 py-1.5 rounded-lg bg-primary/10 text-primary font-medium">
-          Share
-        </Link>
-        <Link href={`/film/${film.id}`} className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all ml-auto">
-          View Film Page →
-        </Link>
-      </div>
+      <AdminHeader icon={Film} title="Share Asset" active="share"
+        sub={<>Instagram story and post cards for <span className="text-foreground font-medium">{film.title}</span></>}
+        navEnd={<Link href={`/film/${film.id}`} className="ml-auto px-1 py-1.5 text-xs text-accent hover:underline">View Film Page →</Link>} />
 
       <div className="grid md:grid-cols-2 gap-8 items-start">
         {/* Preview — the actual DownloadCard scaled to fit */}
@@ -351,7 +320,7 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
               <button
                 onClick={handleDownload}
                 disabled={downloading}
-                className="w-full flex items-center gap-3 px-4 py-3 bg-primary hover:bg-primary/90 disabled:opacity-60 disabled:cursor-not-allowed text-primary-foreground font-medium rounded-xl transition-all"
+                className="w-full flex items-center gap-3 px-4 py-3 bg-primary hover:bg-primary/90 disabled:opacity-60 disabled:cursor-not-allowed text-ink font-semibold rounded-md transition-all"
               >
                 {downloading
                   ? <Loader2 className="w-4 h-4 animate-spin" />
@@ -360,9 +329,9 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
               </button>
               <button
                 onClick={handleCopyLink}
-                className="w-full flex items-center gap-3 px-4 py-3 bg-secondary/60 hover:bg-secondary text-foreground rounded-xl transition-all text-sm"
+                className="w-full flex items-center gap-3 px-4 py-3 bg-secondary/60 hover:bg-secondary text-foreground rounded-md transition-all text-sm"
               >
-                {copied ? <Check className="w-4 h-4 text-green-400" /> : <Share2 className="w-4 h-4" />}
+                {copied ? <Check className="w-4 h-4 text-primary" /> : <Share2 className="w-4 h-4" />}
                 {copied ? 'Link copied!' : 'Copy share link'}
               </button>
             </div>

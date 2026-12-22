@@ -1,12 +1,11 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
-import Link from 'next/link'
+import { AdminHeader } from '@/components/admin/AdminHeader'
+import { HexIcon } from '@/components/admit-one/hex-icon'
 import {
   Trophy, Film, Star, User, Clapperboard, Camera, Music, Scissors, Sparkles,
-  PenTool, Palette, Globe, FileText, Video, Volume2, Calendar, Check, LogOut,
+  PenTool, Palette, Globe, FileText, Video, Volume2, Calendar, Check,
   ListChecks, Award, ChevronDown
 } from 'lucide-react'
 
@@ -89,7 +88,6 @@ interface GroupedCategory {
 }
 
 export default function NominationsBallotForm() {
-  const router = useRouter()
   const [year, setYear] = useState<number | null>(null)
   const [availableYears, setAvailableYears] = useState<number[]>([])
   const [categories, setCategories] = useState<GroupedCategory[]>([])
@@ -307,13 +305,6 @@ export default function NominationsBallotForm() {
     setLoading(false)
   }
 
-  // Sign out
-  async function handleSignOut() {
-    const supabase = createClient()
-    await supabase.auth.signOut()
-    router.push('/admin/login')
-    router.refresh()
-  }
 
   // Determine primary label for an item
   function getItemLabel(item: BallotItem, catName: string): string {
@@ -345,44 +336,7 @@ export default function NominationsBallotForm() {
 
   return (
     <div className="container max-w-3xl mx-auto px-4 py-12">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-12 clip-hexagon bg-primary/30 flex items-center justify-center">
-            <div className="clip-hexagon bg-primary/20 flex items-center justify-center" style={{ width: "calc(100% - 3px)", height: "calc(100% - 3px)" }}>
-              <ListChecks className="w-5 h-5 text-primary" />
-            </div>
-          </div>
-          <div>
-            <h1 className="font-serif text-2xl font-semibold text-foreground">Nominations Ballot</h1>
-            <p className="text-sm text-muted-foreground">Select up to {MAX_NOMINATIONS} considerations per category</p>
-          </div>
-        </div>
-        <button onClick={handleSignOut} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors px-3 py-2 rounded-lg hover:bg-secondary">
-          <LogOut className="w-4 h-4" /> Sign Out
-        </button>
-      </div>
-
-      {/* Admin Nav */}
-      <div className="flex gap-2 mb-8 text-sm flex-wrap">
-        <Link href="/admin/add-review" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">
-          Add Review
-        </Link>
-        <span className="px-3 py-1.5 rounded-lg bg-primary/10 text-primary font-medium">Nominations</span>
-        <Link href="/admin/winners" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">
-          Winners
-        </Link>
-        <Link href="/admin/share" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">
-          Share
-        </Link>
-        <Link href="/admin/feedback" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">
-          Feedback
-        </Link>
-        <Link href="/admin/moderation" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">
-          Moderation
-        </Link>
-        <Link href="/admin/screenplays" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">Screenplays</Link>
-      </div>
+      <AdminHeader icon={ListChecks} title="Nominations Ballot" sub={`Select up to ${MAX_NOMINATIONS} considerations per category`} active="nominations" />
 
       {/* Year Selector */}
       <div className="mb-8">
@@ -393,13 +347,13 @@ export default function NominationsBallotForm() {
           <select
             value={year || ''}
             onChange={(e) => handleYearChange(parseInt(e.target.value))}
-            className="w-full px-4 py-2.5 bg-card/50 border border-border rounded-xl text-foreground font-serif text-lg appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/50"
+            className="stock border border-border rounded-[10px] placeholder:text-ink-muted/60 focus:outline-none focus:ring-2 focus:ring-primary w-full px-4 py-2 font-display text-2xl font-black appearance-none cursor-pointer"
           >
             {availableYears.map(y => (
               <option key={y} value={y}>{y}</option>
             ))}
           </select>
-          <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+          <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted pointer-events-none" />
         </div>
       </div>
 
@@ -427,14 +381,10 @@ export default function NominationsBallotForm() {
             return (
               <div key={group.label}>
                 {/* Group Header */}
-                <div className="flex items-center gap-2 mb-4">
-                  <div className="w-6 h-7 clip-hexagon bg-border/50 flex items-center justify-center">
-                    <div className="clip-hexagon bg-muted/60 flex items-center justify-center" style={{ width: "calc(100% - 3px)", height: "calc(100% - 3px)" }}>
-                      <GroupIcon className="w-3 h-3 text-muted-foreground" />
-                    </div>
-                  </div>
-                  <h2 className="font-serif text-lg font-semibold text-foreground/80">{group.label}</h2>
-                  <div className="h-px flex-1 bg-gradient-to-r from-border/60 to-transparent" />
+                <div className="flex items-center gap-2.5 mb-3">
+                  <HexIcon icon={GroupIcon} tone="page" size="sm" />
+                  <h2 className="font-display text-2xl font-black uppercase leading-none">{group.label}</h2>
+                  <span aria-hidden className="flex-1 border-t border-border" />
                 </div>
 
                 {/* Categories in group */}
@@ -445,22 +395,20 @@ export default function NominationsBallotForm() {
                     const selCount = getSelectionCount(cat.category_name)
 
                     return (
-                      <div key={cat.category_name} className="bg-card/30 border border-border/50 rounded-xl overflow-hidden">
+                      <div key={cat.category_name} className="stock rounded-[14px] overflow-hidden ring-2 ring-sky-400/70">
                         {/* Category Header */}
-                        <div className="flex items-center gap-3 px-4 py-3 border-b border-border/30 bg-card/20">
-                          <div className="w-5 h-6 clip-hexagon bg-muted/50 flex items-center justify-center">
-                            <CatIcon className="w-2.5 h-2.5 text-muted-foreground" />
-                          </div>
-                          <span className="font-serif text-sm font-medium text-foreground flex-1">{cat.category_name}</span>
-                          <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded ${
-                            selCount > 0 ? 'bg-primary/15 text-primary' : 'bg-muted/40 text-muted-foreground/60'
+                        <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-2.5 border-b-2 border-dashed border-sky-700/40 bg-sky-300/35">
+                          <HexIcon icon={CatIcon} tone="sky" size="sm" />
+                          <span className="font-display text-xl font-black uppercase leading-none flex-1">{cat.category_name}</span>
+                          <span className={`shrink-0 text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded ${
+                            selCount > 0 ? 'bg-ink text-stock' : 'bg-muted text-muted-foreground'
                           }`}>
                             {selCount}/{MAX_NOMINATIONS}
                           </span>
                         </div>
 
                         {/* Items */}
-                        <div className="divide-y divide-border/20">
+                        <div className="divide-y-2 divide-dotted divide-perforation">
                           {cat.items.map(item => {
                             const selected = isSelected(cat.category_name, item.key)
                             const atMax = selCount >= MAX_NOMINATIONS && !selected
@@ -471,19 +419,19 @@ export default function NominationsBallotForm() {
                                 onClick={() => !atMax && toggleSelection(cat.category_name, item.key)}
                                 className={`flex items-start gap-3 px-4 py-3 transition-all cursor-pointer ${
                                   selected
-                                    ? 'bg-primary/5'
+                                    ? 'bg-secondary'
                                     : atMax
                                       ? 'opacity-40 cursor-not-allowed'
-                                      : 'hover:bg-secondary/30'
+                                      : 'hover:bg-secondary'
                                 }`}
                               >
                                 {/* Selection indicator */}
                                 <div className={`w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 mt-0.5 transition-all ${
                                   selected
-                                    ? 'bg-primary border-primary'
-                                    : 'border-muted-foreground/30'
+                                    ? 'bg-ink border-ink'
+                                    : 'border-ink/35'
                                 }`}>
-                                  {selected && <Check className="w-2.5 h-2.5 text-primary-foreground" />}
+                                  {selected && <Check className="w-2.5 h-2.5 text-stock" />}
                                 </div>
 
                                 <div className="flex-1 min-w-0">
@@ -491,7 +439,7 @@ export default function NominationsBallotForm() {
                                     {getItemLabel(item, cat.category_name)}
                                   </div>
                                   {getItemSecondary(item, cat.category_name) && (
-                                    <div className="text-[11px] text-muted-foreground mt-0.5 italic">
+                                    <div className="text-xs text-muted-foreground mt-0.5">
                                       {getItemSecondary(item, cat.category_name)}
                                     </div>
                                   )}
@@ -510,10 +458,10 @@ export default function NominationsBallotForm() {
 
           {/* Error / Success */}
           {error && (
-            <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-xl text-sm text-red-400">{error}</div>
+            <div className="stock p-4 rounded-[10px] ring-2 ring-red-600/70 text-sm font-medium">{error}</div>
           )}
           {success && (
-            <div className="p-4 bg-green-500/10 border border-green-500/30 rounded-xl text-sm text-green-400 flex items-center gap-2">
+            <div className="stock p-4 rounded-[10px] ring-2 ring-primary text-sm font-medium flex items-center gap-2">
               <Check className="w-4 h-4" /> Nominations ballot submitted successfully! {totalSelections} nominations created.
             </div>
           )}
@@ -522,10 +470,10 @@ export default function NominationsBallotForm() {
           <button
             onClick={handleSubmit}
             disabled={loading || totalSelections === 0}
-            className="w-full py-3.5 bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed text-primary-foreground font-medium rounded-xl transition-all flex items-center justify-center gap-2 text-lg"
+            className="w-full py-3.5 bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed text-ink font-semibold uppercase tracking-ticket rounded-md transition-all flex items-center justify-center gap-2 text-sm"
           >
             {loading ? (
-              <div className="w-5 h-5 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
+              <div className="w-5 h-5 border-2 border-ink/30 border-t-ink rounded-full animate-spin" />
             ) : (
               <>
                 <Award className="w-5 h-5" />
