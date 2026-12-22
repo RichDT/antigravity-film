@@ -29,20 +29,21 @@ export function YearTicket({ film, label, year }: { film: YearTicketFilm; label:
   return (
     <Ticket
       grade={film.grade}
-      className="rounded-[16px] md:min-h-[13rem] md:[&>div:last-child]:[container-type:size] md:[&>div:last-child]:gap-3 [&>div:first-child]:gap-3 [&>div:first-child]:p-5 md:[&>div:first-child]:p-6 [&>div:last-child]:p-5 max-md:[&>div:last-child]:flex-row max-md:[&>div:last-child]:items-center max-md:[&>div:last-child]:py-4 md:[&>div:last-child]:w-40 md:[&>div:last-child]:p-6 [&>div:last-child]:rounded-b-[16px] md:[&>div:last-child]:rounded-r-[16px]"
+      className="rounded-[16px] md:min-h-[13rem] md:[&>div:last-child]:[container-type:size] md:[&>div:last-child]:gap-3 [&>div:first-child]:gap-3 [&>div:first-child]:p-5 md:[&>div:first-child]:p-6 [&>div:last-child]:p-5 max-md:[&>div:last-child]:flex-row max-md:[&>div:last-child]:items-center max-md:[&>div:last-child]:justify-start max-md:[&>div:last-child]:gap-4 max-md:[&>div:last-child]:py-4 md:[&>div:last-child]:w-40 md:[&>div:last-child]:p-6 [&>div:last-child]:rounded-b-[16px] md:[&>div:last-child]:rounded-r-[16px]"
       stub={
+        // when the stub is below, the label takes the rows' label column (w-16, gap-4) so the grade starts under their values
         <>
           {!film.grade && film.rank ? (
             <>
-              <TicketLabel className="text-[10px]">Rank in year</TicketLabel>
+              <TicketLabel className="text-[10px] max-md:w-16 max-md:shrink-0">Rank in year</TicketLabel>
               <RankLine rank={film.rank} className="text-5xl md:text-6xl" />
-              <Link href={`/year/${year}`} className="text-[10px] uppercase tracking-ticket text-ink-muted hover:text-ink">of {film.rank.of} films</Link>
+              <Link href={`/year/${year}`} className="text-[10px] uppercase tracking-ticket text-ink-muted hover:text-ink max-md:ml-auto max-md:text-right">of {film.rank.of} films</Link>
             </>
           ) : (
             <>
-              <TicketLabel className="text-[10px]">Grade</TicketLabel>
+              <TicketLabel className="text-[10px] max-md:w-16 max-md:shrink-0">Grade</TicketLabel>
               <StubGrade grade={film.grade} className={film.grade?.includes("//") ? "text-5xl md:text-[2.5rem]" : "text-5xl md:text-6xl"} splitClassName="w-24" />
-              <Link href={`/film/${film.filmId}#review`} className="text-[10px] uppercase tracking-ticket text-ink-muted hover:text-ink">Full review</Link>
+              <Link href={`/film/${film.filmId}#review`} className="text-[10px] uppercase tracking-ticket text-ink-muted hover:text-ink max-md:ml-auto max-md:text-right">Full review</Link>
             </>
           )}
         </>

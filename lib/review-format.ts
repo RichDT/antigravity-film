@@ -193,8 +193,11 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
     }
   }
 
-  // Places that share their name with a record in the people table
-  const PLACES = new Set(['new york'])
+  // Names in reviews that match the wrong record in the people table: places, categories, and namesakes
+  // (the novelist Thomas Mann, the actor Chris Evans, the tennis coach Richard Williams)
+  const NOT_THIS_PERSON = new Set(['new york', 'art direction', 'breakthrough performance', 'thomas mann', 'chris evans', 'richard williams'])
+  // Series and books that share a title with one film in the database; cited with a year, they match by it
+  const NOT_THIS_FILM = new Set(['the bear', 'sex and the city', 'pride and prejudice'])
 
   // ── 2. Person-name candidates (2–5 word capitalized runs) ─────────────────
   const nameCands: { s: number; e: number; key: string }[] = []
@@ -240,11 +243,20 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
   const personByName = new Map<string, { id: number; name: string }>()
   for (const p of peopleRes.rows as any[]) personByName.set(p.lname, { id: p.person_id, name: p.name })
 
+  const own = opts.filmTitle ? fold(opts.filmTitle) : null
   const findFilm = (title: string, year?: number) => {
-    const list = filmsByTitle.get(fold(title)) ?? []
+    const key = fold(title)
+    const list = filmsByTitle.get(key) ?? []
+    // A lowercase phrase (lingua franca) is a film only if the film is spelled that way
+    if (/^\p{Ll}/u.test(title) && !list.some(f => f.title === title)) return undefined
+    // Without a year, a series, a book, or a short form of the reviewed film's title is not a film
+    if (year == null && (NOT_THIS_FILM.has(key) || (own && own !== key && (own.startsWith(key + ' ') || own.endsWith(' ' + key))))) return undefined
     if (year == null) return list.length === 1 ? list[0] : undefined
     return list.filter(f => f.year != null && Math.abs(f.year - year) <= 1).sort((a, b) => Math.abs(a.year - year) - Math.abs(b.year - year))[0]
   }
+
+  // The database's spelling of a title, unless only its capitals differ: those stay as Rich wrote them
+  const spelled = (written: string, official: string) => written.toLowerCase() === official.toLowerCase() ? undefined : official
 
   // ── 4. Build ranges ───────────────────────────────────────────────────────
   // exact title text as written → link and the database's official spelling
@@ -254,8 +266,13 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
   const citedCloses = new Set<number>()
   for (const a of anchors) {
     let best: { s: number; e: number; href: string; official: string; year: number } | null = null
+    // (Judkins [dev.], 2021-2022) is a series, not a film
+    const span = /^\s*[-–—]\s*(?:\d{4}|present)/i.test(text.slice(a.yearStart + 4, a.yearStart + 16))
     for (const c of a.candidates) {
-      const f = findFilm(text.slice(c.s, c.e), a.year)
+      if (span) break
+      const m = findFilm(text.slice(c.s, c.e), a.year)
+      // another film of the reviewed film's name, from the year before or after, is not the reviewed film
+      const f = m && own && fold(m.title) === own && m.year !== a.year ? undefined : m
       if (f && (!best || c.e - c.s > best.e - best.s)) best = { ...c, href: `/film/${f.id}`, official: f.title, year: f.year }
     }
     if (a.backOnly && citedCloses.has(a.close)) continue
@@ -265,11 +282,12 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
     // title isn't in the database
     if (!a.backOnly && a.dir === 'back' && (best || a.fallback)) citedCloses.add(a.close)
     if (best) {
-      ranges.push({ start: best.s, end: best.e, italic: true, href: best.href, priority: 3, replace: best.official })
+      ranges.push({ start: best.s, end: best.e, italic: true, href: best.href, priority: 3, replace: spelled(text.slice(best.s, best.e), best.official) })
       knownTitles.set(text.slice(best.s, best.e), { href: best.href, official: best.official })
       // The cited year must match the film's year in the database
       if (best.year !== a.year) ranges.push({ start: a.yearStart, end: a.yearStart + 4, italic: false, priority: 5, replace: String(best.year) })
-    } else if (a.fallback) {
+    } else if (a.fallback && !(a.dir === 'back' && !a.backOnly && em.some(r => r.start > a.fallback!.e && r.end <= a.close))) {
+      // (in "Kidman’s Satine (*Moulin Rouge!*, 2001)" the title is the one inside)
       ranges.push({ start: a.fallback.s, end: a.fallback.e, italic: true, priority: 3 })
       knownTitles.set(text.slice(a.fallback.s, a.fallback.e), {})
     }
@@ -280,7 +298,7 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
     const near = text.slice(Math.max(0, r.start - 12), r.start) + text.slice(r.end, r.end + 40)
     const y = near.match(/\((?:[^()]*?)\b(1[89]\d\d|20\d\d)\b/)?.[1]
     const f = findFilm(t, y ? parseInt(y, 10) : undefined)
-    ranges.push({ start: r.start, end: r.end, italic: true, href: f ? `/film/${f.id}` : undefined, priority: 4, replace: f?.title })
+    ranges.push({ start: r.start, end: r.end, italic: true, href: f ? `/film/${f.id}` : undefined, priority: 4, replace: f && spelled(t, f.title) })
     if (f) knownTitles.set(t, { href: `/film/${f.id}`, official: f.title })
   }
   // Repeat mentions of titles already identified, plus the reviewed film's own title
@@ -291,11 +309,11 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
     const re = new RegExp(`(?<![\\p{L}\\p{N}])${escape(t)}(?![\\p{L}\\p{N}])`, 'gu')
     for (const m of text.matchAll(re)) {
       const isOwn = t === opts.filmTitle
-      ranges.push({ start: m.index!, end: m.index! + t.length, italic: true, href: isOwn ? undefined : href, priority: 2, replace: official })
+      ranges.push({ start: m.index!, end: m.index! + t.length, italic: true, href: isOwn ? undefined : href, priority: 2, replace: official && spelled(t, official) })
     }
   }
   // People
-  const sortedNames = nameCands.filter(c => personByName.has(c.key) && !PLACES.has(c.key)).sort((a, b) => (b.e - b.s) - (a.e - a.s))
+  const sortedNames = nameCands.filter(c => personByName.has(c.key) && !NOT_THIS_PERSON.has(c.key)).sort((a, b) => (b.e - b.s) - (a.e - a.s))
   for (const c of sortedNames) { const p = personByName.get(c.key)!; ranges.push({ start: c.s, end: c.e, italic: false, href: `/person/${p.id}`, priority: 1, replace: p.name }) }
   // Loanwords
   for (const w of LOANWORDS) {
