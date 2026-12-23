@@ -6,7 +6,7 @@ import { Loader2, Upload, RotateCcw, CheckCircle2, FolderInput, ListChecks, Star
 import { GRADE_SCALE } from '@/lib/community';
 import { readExport, type ImportItem, type ImportSource, type ParseResult } from '@/lib/import/parse';
 import { DEFAULT_STAR_GRADES, STAR_STEPS, starLabel } from '@/lib/import/grades';
-import { getGradeColor } from '@/components/grade-hex';
+import { HexGrade } from '@/components/admit-one/ticket';
 import { HexIcon } from '@/components/admit-one/hex-icon';
 
 const SOURCES: { id: ImportSource; name: string; accept: string; how: React.ReactNode }[] = [
@@ -170,7 +170,7 @@ export function ImportPanel({ handle }: { handle: string }) {
                     <li key={k} className="flex items-center gap-3 py-2">
                       <span className="w-24 text-accent tracking-wider" aria-label={`${s} stars`}>{starLabel(s)}</span>
                       <span className="w-20 text-xs text-muted-foreground">{counts.byStars[k] ? n(counts.byStars[k], 'film') : '—'}</span>
-                      <span className={`ml-auto w-14 text-center rounded text-xs font-bold py-1 ${getGradeColor(g)}`}>{g}</span>
+                      <HexGrade grade={g} className="ml-auto h-[42px] w-9" />
                       <select value={g} disabled={busy} onChange={e => setMapping(m => ({ ...m, [k]: e.target.value }))}
                         aria-label={`Grade for ${s} stars`} className="h-9 rounded-md border border-border bg-white/50 px-2 text-sm">
                         {GRADE_SCALE.map(x => <option key={x} value={x}>{x}</option>)}

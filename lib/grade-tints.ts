@@ -16,25 +16,7 @@ export const GRADE_STOCK: Record<string, string> = {
 const letters = (grade: string | null | undefined) =>
   (grade ?? "").split(/\/+/).map(g => g.trim()[0]?.toUpperCase()).filter((l): l is string => !!l && l in GRADE_STOCK);
 
-function mix(a: string, b: string) {
-  const n = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-  const [x, y] = [n(a), n(b)];
-  return "#" + x.map((v, i) => Math.round((v + y[i]) / 2).toString(16).padStart(2, "0")).join("");
-}
-
-/** The stock colour for a wide grade space (a ticket's stub): a split across two letters takes the colour between them. */
+/** The ink for one letter of a grade. A split grade is printed in two, half and half (see the stamps in ticket.tsx). */
 export function gradeStock(grade: string | null | undefined): string | undefined {
-  if (!GRADE_TINTS) return undefined;
-  const l = letters(grade);
-  if (!l.length) return undefined;
-  return l.length > 1 && l[0] !== l[1] ? mix(GRADE_STOCK[l[0]], GRADE_STOCK[l[1]]) : GRADE_STOCK[l[0]];
-}
-
-/** The background for a square grade with a diagonal: a split across two letters takes each colour on its side of the line. */
-export function gradeSquareBackground(grade: string | null | undefined): string | undefined {
-  if (!GRADE_TINTS) return undefined;
-  const l = letters(grade);
-  if (!l.length) return undefined;
-  if (l.length > 1 && l[0] !== l[1]) return `linear-gradient(to bottom right, ${GRADE_STOCK[l[0]]} calc(50% - 0.5px), ${GRADE_STOCK[l[1]]} calc(50% + 0.5px))`;
-  return GRADE_STOCK[l[0]];
+  return GRADE_TINTS ? GRADE_STOCK[letters(grade)[0]] : undefined;
 }

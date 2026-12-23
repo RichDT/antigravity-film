@@ -38,7 +38,7 @@ import {
 import { LinkedNamesList, OtherAwardsRow } from "@/components/award-icons";
 import { UnseenFilmsTable } from "@/components/unseen-films-table";
 import { AnticipationBoard } from "@/components/AnticipationBoard";
-import { GradeHex } from "@/components/home/YearLens";
+import { HexGrade } from "@/components/admit-one/ticket";
 import { HexIcon } from "@/components/admit-one/hex-icon";
 import { YearTicket, GradeSpread, type YearTicketFilm } from "@/components/year/YearHeaderExtras";
 import { loadTickets } from "@/lib/home-data";
@@ -785,7 +785,7 @@ export default async function YearPage(props: Props) {
               {currentTop10.map((item, i) => (
                 <div key={item.key} className={`flex items-center gap-2.5 py-2.5 px-3 hover:bg-secondary transition-colors ${i > 0 ? "border-t-2 border-dotted border-perforation" : ""}`}>
                   <span className="font-display text-xl font-black w-6 text-center tabular-nums">{item.rank}</span>
-                  <GradeHex grade={item.grade} />
+                  <HexGrade grade={item.grade} />
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-col">
                       {item.filmId ? (

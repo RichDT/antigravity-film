@@ -10,14 +10,13 @@ import { motion } from "framer-motion";
 import { ChevronRight, ChevronLeft, Trophy, Eye, Star, Ticket, CalendarDays, Clapperboard, Tv, CircleHelp, Play } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { ThisWeekStrip } from "@/components/ThisWeekStrip";
-import { HexGrade, SplitGrade, gradeParts, displayGrade } from "@/components/admit-one/ticket";
+import { HexGrade } from "@/components/admit-one/ticket";
 import { MemberActionsProvider, FilmStatusIcons } from "@/components/community/FilmStatusControls";
 import { HomeSearch } from "@/components/HomeSearch";
 import { FestivalBadge, groupBySource, ReleaseLine } from "@/components/AnticipationBoard";
 import type { AnticipationFilm } from "@/lib/awards";
 import type { YearSummary, PeerWin, PreTop, RpNominee } from "@/lib/home-data";
 import { rankYear, gv, type ConsiderationsByYear, type TopItem, type TicketInfo, type YearStats } from "@/lib/home-rank";
-import { gradeSquareBackground } from "@/lib/grade-tints";
 import { HeroCarousel, MiniTicket, type TicketFilm } from "@/components/home/HeroTicket";
 
 // ── shared helpers ───────────────────────────────────────────────────────
@@ -28,22 +27,6 @@ function considerationLine(n: number, cats?: string[]) {
   const top = cats.slice(0, 3);
   const list = top.length === 1 ? top[0] : top.length === 2 ? `${top[0]} and ${top[1]}` : `${top.slice(0, -1).join(", ")}, and ${top[top.length - 1]}`;
   return n <= top.length ? (n === 1 ? list : `${n}: ${list}`) : `${n}, including ${list}`;
-}
-
-export function GradeHex({ grade, size = "sm" }: { grade: string; size?: "sm" | "lg" }) {
-  const box = size === "lg" ? "w-12 h-12" : "w-9 h-9";
-  const parts = gradeParts(grade);
-  return (
-    <div style={{ background: gradeSquareBackground(grade) }} className={`${box} stock relative shrink-0 rounded-[5px] font-display font-black text-ink`}>
-      {parts.length < 2 ? (
-        <span className={`absolute inset-0 flex items-center justify-center leading-none ${size === "lg" ? "text-[1.6rem]" : "text-[1.15rem]"}`}>{parts[0] ? displayGrade(parts[0]) : "–"}</span>
-      ) : (
-        <span role="img" aria-label={`Grade: ${parts.join(" / ")}`} className="absolute inset-[2px]">
-          <SplitGrade parts={parts} margin={6} stroke={size === "lg" ? 3.25 : 2.5} solid />
-        </span>
-      )}
-    </div>
-  );
 }
 
 /** Section header matching "This week": serif title, muted one-line description, optional right-side link. */

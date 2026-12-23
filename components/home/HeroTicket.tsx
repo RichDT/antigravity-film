@@ -30,7 +30,7 @@ function HeroTicket({ f, live }: { f: TicketFilm; live: boolean }) {
   rows.push({ label: "Rank", value: <Link href={`/year/${f.year}`} tabIndex={live ? 0 : -1} className="hover:underline underline-offset-2">No. {f.rank} of {f.year} so far</Link> });
   if (f.stats) rows.push({ label: f.stats.label, value: f.stats.text });
   return (
-    <Ticket sideFrom="lg" paper
+    <Ticket sideFrom="lg"
       className="h-full"
       // tickets with a quote are all as tall as the tallest, so spare height is shared out between the parts
       bodyClassName="justify-between"
@@ -161,7 +161,7 @@ export function MiniTicket({ f, label = "Admit one" }: { f: TicketFilm; label?: 
   const rows = creditRows(f);
   const split = gradeParts(f.grade).length > 1; // a split grade's stamp only shares its line with the link on a wide enough card
   return (
-    <article className="stock paper @container flex flex-col rounded-[14px]">
+    <article className="stock @container flex flex-col rounded-[14px]">
       <div className="flex flex-col gap-3 p-5">
         <div className="flex items-center justify-between gap-3">
           <TicketLabel as="span" className="text-[10px]">{label}</TicketLabel>

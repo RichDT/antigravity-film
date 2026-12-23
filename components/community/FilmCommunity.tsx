@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Users, Bookmark, BookmarkCheck, CheckCircle2, Circle, Flag, Trash2, EyeOff, Loader2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import { getGradeColor } from '@/components/grade-hex';
+import { HexGrade } from '@/components/admit-one/ticket';
 import { takeMax, IMPORT_SOURCES, useMember, saveRichGrade, type CommunityStats } from '@/lib/community';
 import { useAuthStatus } from '@/lib/use-auth-status';
 import { GradePicker } from '@/components/community/GradePicker';
@@ -27,20 +27,8 @@ function TakeBody({ body }: { body: string }) {
 function Hex({ grade, label }: { grade: string | null; label: string }) {
   return (
     <div className="flex flex-col items-center gap-1 min-w-[4.5rem]">
-      {grade?.includes('//') ? (() => {
-        const [hi, lo] = grade.split('//').map(s => s.trim());
-        return (
-          <div className={`w-11 h-12 clip-hexagon flex flex-col items-center justify-center font-bold font-serif leading-none ${getGradeColor(hi)}`}>
-            <span className="text-[11px] leading-none">{hi}</span>
-            <div className="w-6 h-[1px] bg-white/80 my-[2px]" />
-            <span className="text-[11px] leading-none">{lo}</span>
-          </div>
-        );
-      })() : (
-        <div className={`w-11 h-12 clip-hexagon flex items-center justify-center text-sm font-bold font-serif ${grade ? getGradeColor(grade) : 'bg-muted text-muted-foreground'}`}>
-          {grade ?? '–'}
-        </div>
-      )}
+      {grade ? <HexGrade grade={grade} className="h-[51px] w-11" />
+        : <div className="w-11 h-[51px] clip-hexagon flex items-center justify-center font-display text-xl font-black bg-muted text-muted-foreground">–</div>}
       <span className="text-[11px] text-muted-foreground text-center leading-tight">{label}</span>
     </div>
   );

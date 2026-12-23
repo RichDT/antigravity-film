@@ -25,7 +25,7 @@ import { FilmCommunity } from "@/components/community/FilmCommunity";
 import { RichReviewSection } from "@/components/film/RichReviewSection";
 import { ReviewDisclosure, ReviewToggle } from "@/components/film/ReviewDisclosure";
 import { ReviewInitial } from "@/components/film/ReviewInitial";
-import { Ticket, TicketLabel, TicketRows, GradeMark, SectionHeading, pillClass, StubContent, GradeLine } from "@/components/admit-one/ticket";
+import { Ticket, TicketLabel, TicketRows, SectionHeading, pillClass, StubContent, GradeLine, GradeStamp, GradeStampWide } from "@/components/admit-one/ticket";
 import { formatReview } from "@/lib/review-format";
 import { getUndividedScreenplayCanonicals, getScreenplaySources, screenplayBucket, NEUTRAL_SCREENPLAY } from "@/lib/screenplay-source";
 import { displayYears, foldSiblings } from "@/lib/award-merge";
@@ -612,7 +612,6 @@ export default async function FilmPage(props: Props) {
 
         {/* The film as a ticket: the same card the review is shared as */}
         <Ticket sideFrom="lg"
-          grade={grade}
           className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-700"
           stub={
             yearRank ? (
@@ -622,8 +621,8 @@ export default async function FilmPage(props: Props) {
               {reviewText && <ReviewToggle />}
             </StubContent>
             ) : (
-            <StubContent label="Grade" line={<GradeLine grade={grade} className="text-6xl md:text-8xl" />}
-              mark={<GradeMark grade={grade} className="text-[10rem]" splitClassName="w-56" />}>
+            <StubContent label="Grade" line={grade ? <GradeStampWide grade={grade} className="text-6xl md:text-8xl" /> : <GradeLine grade={grade} className="text-6xl md:text-8xl" />}
+              mark={grade ? <GradeStamp grade={grade} className="-mx-6" /> : <GradeLine grade={grade} className="text-[10rem]" />}>
               {reviewText ? (
                 <ReviewToggle />
               ) : (

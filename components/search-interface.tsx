@@ -6,8 +6,7 @@ import Link from "next/link";
 import type React from "react";
 import { ChevronDown, Eye, Search, Film as FilmIcon, User, Loader2, X } from "lucide-react";
 import { HexIcon } from "@/components/admit-one/hex-icon";
-import { Notches, StubGrade } from "@/components/admit-one/ticket";
-import { GRADE_STOCK, gradeStock } from "@/lib/grade-tints";
+import { Notches, GradeStampSmall, HexGrade } from "@/components/admit-one/ticket";
 import type { Show } from "@/lib/browse-data";
 import type { Film, Person } from "@/lib/types";
 import { inServicePause } from "@/lib/service-pause";
@@ -131,9 +130,9 @@ export function SearchInterface({ counts, years }: { counts: Record<Show, number
             {LETTERS.map(l => {
               const on = grades.includes(l);
               return (
-                <button key={l} aria-pressed={on} aria-label={`Grade ${l}`} style={{ background: GRADE_STOCK[l] }}
+                <button key={l} aria-pressed={on} aria-label={`Grade ${l}`}
                   onClick={() => setGrades(LETTERS.filter(x => (x === l ? !on : grades.includes(x))).join(""))}
-                  className={`w-9 h-9 rounded-[5px] font-display text-xl font-black leading-none text-ink transition-all ${on ? "ring-[3px] ring-primary" : grades ? "opacity-45 hover:opacity-100" : "hover:scale-105"}`}>{l}</button>
+                  className={`transition-all ${on ? "hex-ring" : grades ? "opacity-45 hover:opacity-100" : "hover:scale-105"}`}><HexGrade grade={l} className="h-[42px] w-9" /></button>
               );
             })}
           </div>
@@ -217,13 +216,12 @@ function FilmResult({ film }: { film: Film }) {
           {film.director && <span className="block mt-1 text-xs text-muted-foreground">Dir. {film.director}</span>}
           {film.synopsis && <span className="block mt-1 text-xs text-muted-foreground line-clamp-2">{film.synopsis}</span>}
         </span>
-        <span style={{ backgroundColor: gradeStock(film.grade) }}
-          className="relative w-24 sm:w-36 shrink-0 [container-type:size] flex items-center justify-center rounded-r-[14px] border-l-2 border-dashed border-perforation">
+        <span className="relative w-24 sm:w-32 shrink-0 flex items-center justify-center rounded-r-[14px] border-l-2 border-dashed border-perforation">
           <Notches size="sm" axis="y" />
-          {film.grade ? <StubGrade grade={film.grade} className={film.grade.includes("//") ? "text-2xl sm:text-3xl" : "text-4xl"} splitClassName="w-16 sm:w-24" />
+          {film.grade ? <GradeStampSmall grade={film.grade} className="my-2 h-[76px] w-[66px]" />
             : film.rank ? <span className="text-center"><span className="block text-[9px] uppercase tracking-ticket text-ink-muted">Rank in year</span><span className="mt-1 block font-display text-2xl font-black leading-none">No. {film.rank}</span></span>
             : film.unseen ? <span className="flex flex-col items-center gap-1 text-[9px] uppercase tracking-ticket text-sky-800"><HexIcon icon={Eye} tone="sky" size="sm" />To see</span>
-            : <span className="text-[9px] uppercase tracking-ticket text-ink-muted/80">Not graded</span>}
+            : <span className="px-3 text-center text-[9px] uppercase tracking-ticket text-ink-muted">Not graded</span>}
         </span>
       </Link>
     </li>

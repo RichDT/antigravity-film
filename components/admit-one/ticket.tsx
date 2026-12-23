@@ -56,15 +56,12 @@ const STUB_SIDE = {
 }
 
 /** The full ticket: main body and a tear-off stub (at the side from `sideFrom` up, below it on narrower screens). */
-export function Ticket({ children, stub, className, bodyClassName, grade, paper, sideFrom = 'md' }: { paper?: boolean; sideFrom?: 'md' | 'lg'; children: React.ReactNode; stub: React.ReactNode; className?: string; bodyClassName?: string; grade?: string | null }) {
-  const tint = gradeStock(grade)
+export function Ticket({ children, stub, className, bodyClassName, sideFrom = 'md' }: { sideFrom?: 'md' | 'lg'; children: React.ReactNode; stub: React.ReactNode; className?: string; bodyClassName?: string }) {
   const side = STUB_SIDE[sideFrom]
   return (
-    <article className={cn('stock flex flex-col rounded-[22px]', side.row, paper && 'paper', className)}>
+    <article className={cn('stock flex flex-col rounded-[22px]', side.row, className)}>
       <div className={cn("flex min-w-0 flex-1 flex-col gap-6 p-6 md:p-10", bodyClassName)}>{children}</div>
-      {/* the stub prints on the grade's colour of stock, when grade colours are on (lib/grade-tints.ts) */}
-      <div style={tint ? { backgroundColor: tint } : undefined}
-        className={cn('relative flex flex-col justify-between gap-6 rounded-b-[22px] border-t-2 border-dashed border-perforation p-6 md:p-10', side.stub)}>
+      <div className={cn('relative flex flex-col justify-between gap-6 rounded-b-[22px] border-t-2 border-dashed border-perforation p-6 md:p-10', side.stub)}>
         {/* notches: left/right while the stub is below (perforation across), top/bottom beside it (perforation down) */}
         <span aria-hidden className={cn('pointer-events-none absolute -left-3.5 -top-3.5 size-7 rounded-full bg-background', side.first)} />
         <span aria-hidden className={cn('pointer-events-none absolute -right-3.5 -top-3.5 size-7 rounded-full bg-background', side.second)} />
@@ -99,16 +96,17 @@ export function StubContent({ label, line, mark, children }: { label: string; li
 }
 
 /**
- * A grade on a small stub, by the stub's own shape: a split grade is set on the diagonal while the stub is
- * taller than it is wide, and on one line once it is wider than tall. The stub must be a size container
- * ([container-type:size], with its size set from outside and even padding) for its shape to be read; without one, the grade is on one line.
+ * A grade's stamp on a small stub, by the stub's own shape: the hexagon while the stub is taller than it is wide,
+ * and the low, wide stamp once it is wider than tall. The stub must be a size container ([container-type:size], with
+ * its size set from outside and even padding) for its shape to be read; without one, the stamp is the wide one.
+ * `className` gives the wide stamp's font size, `stampClassName` the hexagon's size.
  */
-export function StubGrade({ grade, className, splitClassName }: { grade: string | null | undefined; className?: string; splitClassName?: string }) {
-  if (gradeParts(grade).length < 2) return <GradeLine grade={grade} className={className} />
+export function StubGrade({ grade, className, stampClassName }: { grade: string | null | undefined; className?: string; stampClassName?: string }) {
+  if (!gradeParts(grade).length) return <GradeLine grade={grade} className={className} />
   return (
     <>
-      <GradeLine grade={grade} className={cn(className, '[@container_(max-aspect-ratio:1/1)]:hidden')} />
-      <GradeMark grade={grade} splitClassName={cn('hidden [@container_(max-aspect-ratio:1/1)]:block', splitClassName)} />
+      <GradeStampWide grade={grade} pad="px-5 py-2" finish={SMALL_FINISH} className={cn(className, '[@container_(max-aspect-ratio:1/1)]:hidden')} />
+      <GradeStampSmall grade={grade} className={cn('hidden [@container_(max-aspect-ratio:1/1)]:block', stampClassName)} />
     </>
   )
 }
@@ -147,64 +145,6 @@ export function displayGrade(g: string) {
 // Big Shoulders Display Black, measured in em: a capital's ink is about 0.47 wide and 0.8 tall,
 // a letter with its + or – about 0.99 wide; the + or – sits no lower than 0.62 below the cap line.
 const CAP = 0.8, LETTER = 0.47, PAIR = 0.99, MARK_LOW = 0.62
-const K = 2 + Math.SQRT2 // a half's distance to its corner plus its distance to the diagonal, per unit of inset
-
-/**
- * How far a half of a split grade reaches toward the diagonal, in em: the largest sum of across and
- * down (top-left half) or across and up (bottom-right half) from its own corner to any of its ink.
- */
-function reach(g: string, corner: 'top-left' | 'bottom-right') {
-  if (g.length < 2) return LETTER + CAP
-  // top-left: the letter's foot or the end of its mark; bottom-right: the letter's head, farthest from the corner
-  return corner === 'top-left' ? Math.max(LETTER + CAP, PAIR + MARK_LOW) : PAIR + CAP
-}
-
-/**
- * The two halves of a split grade on a diagonal across a square. Both halves share one size (at most `max`, in hundredths of the square), set so
- * the tighter half keeps a clear margin; each half then sits as far from its corner as from the
- * diagonal, so the spacing is even all round and nothing touches the line. Fills its (square) parent.
- */
-export function SplitGrade({ parts, margin = 7, stroke = 2.5, solid = false, max = Infinity }: { parts: string[]; margin?: number; stroke?: number; solid?: boolean; max?: number }) {
-  const [a, b] = parts.map(displayGrade)
-  const ra = reach(a, 'top-left'), rb = reach(b, 'bottom-right')
-  const f = Math.min(max, (100 - margin * K) / Math.max(ra, rb))
-  const pa = (100 - ra * f) / K, pb = (100 - rb * f) / K
-  return (
-    <svg aria-hidden viewBox="0 0 100 100" className="absolute inset-0 size-full overflow-visible" fill="currentColor">
-      <line x1="2" y1="98" x2="98" y2="2" stroke="currentColor" strokeOpacity={solid ? 1 : 0.55} strokeWidth={stroke} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-      <text x={pa} y={pa + CAP * f} fontSize={f}>{a}</text>
-      <text x={100 - pb} y={100 - pb} fontSize={f} textAnchor="end">{b}</text>
-    </svg>
-  )
-}
-
-/**
- * The grade as the card prints it. A split grade (e.g. A//A-) is never shrunk onto
- * one line: a diagonal halves the grade's square, the first grade sits above it
- * at top left and the second below it at bottom right.
- * `className` sizes it: give a font size for a single grade, and a width for a split
- * one (the split fills a square of that width).
- */
-export function GradeMark({ grade, className, splitClassName, splitMax }: { grade: string | null | undefined; className?: string; splitClassName?: string; splitMax?: number }) {
-  const parts = gradeParts(grade)
-  if (parts.length < 2) {
-    return (
-      <p className={cn('font-display font-black leading-[0.85] whitespace-nowrap', className)}>
-        <span className="sr-only">Grade: </span>
-        {parts[0] ? displayGrade(parts[0]) : '—'}
-      </p>
-    )
-  }
-  return (
-    <div
-      role="img"
-      aria-label={`Grade: ${parts.join(' / ')}`}
-      className={cn('relative aspect-square font-display font-black', splitClassName)}
-    >
-      <SplitGrade parts={parts} margin={5} max={splitMax} />
-    </div>
-  )
-}
 
 // A point-up hexagon 100 wide: its corners, and the corner-to-corner diagonal (lower left to upper right)
 const HEX_H = 200 / Math.sqrt(3), HEX_Q = HEX_H / 4, SLOPE = 1 / Math.sqrt(3)
@@ -254,12 +194,14 @@ export function HexGrade({ grade, className = 'h-[46px] w-10' }: { grade: string
   )
 }
 
-/** The engraved grounds a stamp can have (public/textures/stamp-*.svg). */
+/** The engraved grounds a stamp can have. Only the iris is in public/textures; the others are kept with the design files (film-criticism/admit-one-design/stamp-patterns): copy one in to use it. */
 export type StampPattern = 'rosette' | 'iris' | 'beam' | 'reel' | 'curtain' | 'honeycomb' | 'filmstrip'
 
 /** How a stamp prints: `ink` lets the paper show through it, `pattern` engraves its ground, `double` rules it twice, `tilt` sets it by hand. */
 export type StampFinish = { ink?: boolean; pattern?: StampPattern; double?: boolean; tilt?: boolean }
 const STAMP_FINISH: StampFinish = { ink: true, pattern: 'iris', double: true }
+/** For stamps too small to hold two rules clear of the letters. */
+const SMALL_FINISH: StampFinish = { ink: true, pattern: 'iris' }
 
 /**
  * A big grade as Rich's stamp on a ticket: a hexagon in the grade's ink, with an engraved ground, ruled edges, and
@@ -280,27 +222,32 @@ export function GradeStamp({ grade, font = 96, finish = STAMP_FINISH, className 
       {rule(3, 0.7)}
       {finish.double && rule(5, 0.35)}
       {finish.ink && <image href="/textures/stamp-ink.png" width="100" height={HEX_H} preserveAspectRatio="none" />}
-      {parts.length > 1 && <line x1="0" y1={HEX_Q * 3} x2="100" y2={HEX_Q} stroke="currentColor" strokeWidth="1.1" />}
+      {parts.length > 1 && <line x1="0" y1={HEX_Q * 3} x2="100" y2={HEX_Q} stroke="currentColor" strokeWidth={finish.double ? 1.1 : 2.4} />}
       {hexLetters(parts, font / 2.76).map((l, i) => <text key={i} x={l.x} y={l.y} fontSize={l.f} textAnchor={l.anchor} className="font-display font-black">{l.g}</text>)}
     </svg>
   )
 }
 
-/** The same stamp stretched low and wide, for a grade on one line. `className` gives the font size; `pad` the room around it. */
-export function GradeStampWide({ grade, finish = STAMP_FINISH, className, pad = 'px-8 py-3' }: { grade: string | null | undefined; finish?: StampFinish; className?: string; pad?: string }) {
+/** The stamp on small tickets: one rule, and letters as large as fit. */
+export function GradeStampSmall({ grade, className }: { grade: string | null | undefined; className?: string }) {
+  return <GradeStamp grade={grade} font={118} finish={SMALL_FINISH} className={className} />
+}
+
+/** The same stamp stretched low and wide, for a grade on one line. `className` gives the font size; `pad` the room around it; `scale` enlarges its edges and engraving, for the share cards. */
+export function GradeStampWide({ grade, finish = STAMP_FINISH, className, pad = 'px-8 py-3', scale: k = 1, style }: { grade: string | null | undefined; finish?: StampFinish; className?: string; pad?: string; scale?: number; style?: React.CSSProperties }) {
   const parts = gradeParts(grade), [a, b] = inks(parts)
   // the low hexagon's corners, `d` px in from its edge all round
   const pts = (d: number) => {
-    const tip = `${d * 1.12}px`, c = `${22.4 + d * 0.62}px`
+    const tip = `${d * 1.12}px`, c = `calc(min(${22.4 * k}px, 0.36em) + ${d * 0.62}px)`
     return `${tip} 50%, ${c} ${d}px, calc(100% - ${c}) ${d}px, calc(100% - ${tip}) 50%, calc(100% - ${c}) calc(100% - ${d}px), ${c} calc(100% - ${d}px), ${tip} 50%`
   }
-  const rules = finish.double ? [[6, 1.6], [10, 0.8]] : [[6, 1.6]]
+  const rules = (finish.double ? [[6, 1.6], [10, 0.8]] : [[6, 1.6]]).map(([d, w]) => [d * k, w * k])
   return (
-    <div className={cn('relative isolate flex w-fit items-center overflow-hidden justify-center text-ink', pad, finish.tilt && '-rotate-2', className)} style={{ clipPath: `polygon(${pts(0)})`, backgroundColor: a }}>
+    <div className={cn('relative isolate flex w-fit items-center overflow-hidden justify-center text-ink', pad, finish.tilt && '-rotate-2', className)} style={{ clipPath: `polygon(${pts(0)})`, backgroundColor: a, ...style }}>
       <GradeLine grade={grade} after={parts.length > 1 ? b : undefined} />
-      {finish.pattern && <span aria-hidden className="absolute inset-0 -z-10 bg-[length:14rem] bg-center opacity-20" style={{ backgroundImage: `url(/textures/stamp-${finish.pattern}.svg)` }} />}
+      {finish.pattern && <span aria-hidden className="absolute inset-0 -z-10 bg-center opacity-20" style={{ backgroundImage: `url(/textures/stamp-${finish.pattern}.svg)`, backgroundSize: `${224 * k}px` }} />}
       {rules.map(([d, w]) => <span key={d} aria-hidden className="absolute inset-0 -z-10 bg-ink/60" style={{ clipPath: `polygon(evenodd, ${pts(d)}, ${pts(d + w)})` }} />)}
-      {finish.ink && <span aria-hidden className="absolute inset-0 -z-10 bg-[url(/textures/stamp-ink.png)] bg-[length:276px] bg-[position:-40px_-150px]" />}
+      {finish.ink && <span aria-hidden className="absolute inset-0 -z-10 bg-[url(/textures/stamp-ink.png)]" style={{ backgroundSize: `${276 * k}px`, backgroundPosition: `${-40 * k}px ${-150 * k}px` }} />}
     </div>
   )
 }

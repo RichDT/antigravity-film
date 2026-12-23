@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { AdminHeader } from '@/components/admin/AdminHeader'
 import { QuoteField } from '@/components/admin/QuoteField'
 import { HexIcon } from '@/components/admit-one/hex-icon'
-import { GradeHex } from '@/components/home/YearLens'
+import { HexGrade } from '@/components/admit-one/ticket'
 import {
   Trophy, Film, Star, User, Clapperboard, Camera, Music, Scissors, Sparkles,
   PenTool, Palette, Globe, FileText, Wand2, Brush, Volume2, Calendar, Check, Search, Plus, X,
@@ -397,9 +397,9 @@ export default function AdminReviewForm() {
                       aria-pressed={isSelected}
                       title={g}
                       onClick={() => setGrade(grade === g ? '' : g)}
-                      className={`rounded-[7px] transition-all ${isSelected ? 'ring-[3px] ring-primary scale-110' : grade ? 'opacity-45 hover:opacity-100' : 'hover:scale-105'}`}
+                      className={`transition-all ${isSelected ? 'hex-ring scale-110' : grade ? 'opacity-45 hover:opacity-100' : 'hover:scale-105'}`}
                     >
-                      <GradeHex grade={g} size="lg" />
+                      <HexGrade grade={g} className="h-[55px] w-12" />
                     </button>
                   )
                 })}

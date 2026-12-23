@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { ChevronDown, ChevronUp, Plus, X, Loader2, Eye, Bookmark, BookmarkCheck, CheckCircle2, Circle, Ticket, CalendarDays, Clapperboard, Tv, CircleHelp, EyeOff, Award, TreePalm, Sailboat, PawPrint, Sun, Leaf, MountainSnow, Building2, Landmark, Guitar, Crown, Shell, Waves, Cat, Play, type LucideIcon } from 'lucide-react';
 import { useAuthStatus } from '@/lib/use-auth-status';
 import { useMember, useCommunityStats, type FilmStatus, type CommunityStats } from '@/lib/community';
-import { GradeHex } from '@/components/home/YearLens';
+import { HexGrade } from '@/components/admit-one/ticket';
 import { badgeLook } from '@/components/admit-one/badge-looks';
 import { QuickReview } from '@/components/community/QuickReview';
 import type { AnticipationFilm, RPPedigree } from '@/lib/awards';
@@ -439,7 +439,7 @@ export function AnticipationBoard({
                       <div className="flex items-baseline gap-2 flex-wrap">
                         {film.rich_grade && (
                           <span title={`Rich's grade: ${film.rich_grade}`} className="self-center shrink-0">
-                            <GradeHex grade={film.rich_grade} />
+                            <HexGrade grade={film.rich_grade} />
                           </span>
                         )}
                         <Link

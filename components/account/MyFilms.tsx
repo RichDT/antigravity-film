@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { Bookmark, CheckCircle2, Loader2, Pencil, Play, Share2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { takeMax } from '@/lib/community';
-import { GradePicker, GradeHexLarge } from '@/components/community/GradePicker';
+import { GradePicker } from '@/components/community/GradePicker';
+import { HexGrade } from '@/components/admit-one/ticket';
 import { CalendarLinks } from '@/components/account/CalendarLinks';
 import { HexIcon } from '@/components/admit-one/hex-icon';
 
@@ -156,7 +157,7 @@ function SeenRow({ item, official, userId, onSaved }: { item: Seen; official?: O
   return (
     <li className="py-3">
       <div className="flex items-start gap-3">
-        {shownGrade ? <GradeHexLarge grade={shownGrade} className="w-10 h-11 shrink-0" />
+        {shownGrade ? <HexGrade grade={shownGrade} />
           : <div className="w-10 h-11 shrink-0 clip-hexagon bg-muted flex items-center justify-center text-[10px] text-muted-foreground">–</div>}
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2">

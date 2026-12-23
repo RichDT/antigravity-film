@@ -263,6 +263,8 @@ html {
   --accent-foreground: var(--stock);
   background-color: var(--stock);
   color: var(--ink);
+  /* the paper itself: faint mottling, tooth, and fibres. Form fields stay plain, and the blue stock has its own finish */
+  &:not(input, textarea, select, .stock-sky) { background-image: url(/textures/paper.png); background-size: 384px; }
   &::-webkit-scrollbar-track, & ::-webkit-scrollbar-track { background: transparent; }
 }
 /* The powder blue stock, for films still to be seen: let down toward the page behind it, with a dashed rule printed
@@ -289,8 +291,8 @@ html {
   & .sky-meta a { text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
   & .sky-status, & .sky-status button { opacity: 1; color: #1a0609; }
 }
-/* A ticket's paper: faint mottling, tooth, and fibres over the stock */
-.paper {
-  background-image: url(/textures/paper.png);
-  background-size: 384px;
+
+/* A gold edge around a chosen hexagon (a ring would draw a box) */
+.hex-ring {
+  filter: drop-shadow(2px 0 0 var(--primary)) drop-shadow(-2px 0 0 var(--primary)) drop-shadow(0 2px 0 var(--primary)) drop-shadow(0 -2px 0 var(--primary));
 }

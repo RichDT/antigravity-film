@@ -1,5 +1,5 @@
 'use client'
-import { gradeStock } from '@/lib/grade-tints'
+import { GradeStampWide } from '@/components/admit-one/ticket'
 
 import { useRef, useState, useEffect, useLayoutEffect } from 'react'
 import Link from 'next/link'
@@ -124,25 +124,13 @@ function CardTitle({ title, start, maxWidth }: { title: string; start: number; m
 const GLYPH_EM: Record<string, number> = { '+': 0.56, '–': 0.5 }
 const SLASH_EM = 0.6 // the bar plus the space either side
 
-/**
- * The grade as one line of type, sized to fill the stub. A split grade reads as written,
- * A / A–, with a thick slash so the slash is plainly part of the grade.
- */
+/** The grade as Rich's stamp, as on the site's tickets, sized to fill the stub. */
 function CardGrade({ grade, maxWidth, maxSize }: { grade: string; maxWidth: number; maxSize: number }) {
   const parts = gradeParts(grade).map(minus)
   if (!parts.length) parts.push('—')
   const em = parts.reduce((w, p) => w + [...p].reduce((x, ch) => x + (GLYPH_EM[ch] ?? 0.53), 0), 0) + SLASH_EM * (parts.length - 1)
   const size = Math.floor(Math.min(maxSize, maxWidth / em))
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', fontFamily: DISPLAY, fontVariationSettings: '"opsz" 72', fontWeight: 900, fontSize: size, lineHeight: 1, whiteSpace: 'nowrap' }}>
-      {parts.map((p, i) => (
-        <span key={i} style={{ display: 'flex', alignItems: 'center' }}>
-          {i > 0 && <span aria-hidden style={{ display: 'inline-block', width: '0.15em', height: '0.74em', margin: '0 0.22em', background: INK, transform: 'skewX(-20deg)' }} />}
-          {p}
-        </span>
-      ))}
-    </div>
-  )
+  return <GradeStampWide grade={grade} scale={2.5} pad="" style={{ fontSize: size, padding: '30px 64px', fontFamily: DISPLAY, fontVariationSettings: '"opsz" 72' }} />
 }
 
 export type CardFormat = 'story' | 'post'
@@ -170,7 +158,7 @@ function DownloadCard({ film, format = 'story' }: { film: FilmShareData; format?
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       fontFamily: MONO, boxSizing: 'border-box',
     }}>
-      <div style={{ position: 'relative', width: '100%', height: '100%', background: STOCK, color: INK, borderRadius: 22, display: 'flex', flexDirection: 'column' }}>
+      <div style={{ position: 'relative', width: '100%', height: '100%', background: `${STOCK} url(/textures/paper.png) 0 0 / 768px`, color: INK, borderRadius: 22, display: 'flex', flexDirection: 'column' }}>
         <div style={{ flex: 1, minHeight: 0, padding: '70px 72px 50px', display: 'flex', flexDirection: 'column', gap: 34 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 22, letterSpacing: '.3em', textTransform: 'uppercase', fontWeight: 500 }}>
             <span>Admit One</span><span>{film.year}</span>
@@ -197,10 +185,10 @@ function DownloadCard({ film, format = 'story' }: { film: FilmShareData; format?
           <span style={{ position: 'absolute', top: -38, right: -78, width: 72, height: 72, borderRadius: '50%', background: INK }} />
         </div>
 
-        <div style={{ height: F.stub, padding: '0 72px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: gradeStock(film.grade), borderRadius: '0 0 22px 22px' }}>
+        <div style={{ height: F.stub, padding: '0 72px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderRadius: '0 0 22px 22px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 28 }}>
             <small style={{ fontFamily: MONO, fontWeight: 500, fontSize: 20, letterSpacing: '.3em', writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>GRADE</small>
-            <CardGrade grade={film.grade} maxWidth={430} maxSize={F.stub - 60} />
+            <CardGrade grade={film.grade} maxWidth={335} maxSize={F.stub - 140} />
           </div>
           <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 12, fontSize: 24 }}>
             <span style={{ fontSize: 20, letterSpacing: '.25em', opacity: 0.7 }}>FULL REVIEW</span>

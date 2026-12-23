@@ -5,7 +5,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CalendarDays, Clapperboard, CircleHelp, Eye } from "lucide-react";
 import { FestivalBadge, groupBySource } from "@/components/AnticipationBoard";
-import { GradeHex, MetaLinks } from "@/components/home/YearLens";
+import { MetaLinks } from "@/components/home/YearLens";
+import { HexGrade } from "@/components/admit-one/ticket";
 import type { SeasonFilm } from "@/lib/home-data";
 import { HexIcon } from "@/components/admit-one/hex-icon";
 import { MemberActionsProvider, FilmStatusIcons } from "@/components/community/FilmStatusControls";
@@ -16,7 +17,7 @@ type Show = "all" | "seen" | "unseen";
 function Row({ f, season }: { f: SeasonFilm; season: number }) {
   return (
     <li className="group flex items-start gap-3 px-4 py-3 min-w-0 border-t-2 border-dotted border-perforation first:border-t-0">
-      {f.grade ? <GradeHex grade={f.grade} /> : <span className="w-9 h-9 shrink-0 flex items-center justify-center" title="Still to see"><HexIcon icon={Eye} tone="sky" size="sm" /></span>}
+      {f.grade ? <HexGrade grade={f.grade} /> : <span className="w-10 h-9 shrink-0 flex items-center justify-center" title="Still to see"><HexIcon icon={Eye} tone="sky" size="sm" /></span>}
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
           <Link href={`/film/${f.film_id}`} className="text-sm font-semibold hover:text-accent">{f.title}</Link>

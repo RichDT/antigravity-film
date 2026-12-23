@@ -14,7 +14,9 @@ export function ReviewInitial({ letter }: { letter: string }) {
     <span className="float-left mr-4 mt-1.5 mb-1">
       <svg viewBox="0 0 120 160" className="block w-[5.7rem] h-[7.6rem] md:w-[6.75rem] md:h-[9rem]" aria-hidden="true"
         style={{ ['--ini-gold' as string]: '#b08a22', ['--ini-ground' as string]: 'var(--stock)' }}>
+        <defs><pattern id="initial-paper" width="455" height="455" patternUnits="userSpaceOnUse"><image href="/textures/paper.png" width="455" height="455" /></pattern></defs>
         <path d={STUB} fill="var(--stock)" />
+        <path d={STUB} fill="url(#initial-paper)" />
         <rect x="6" y="6" width="108" height="148" rx="6" fill="none" stroke="var(--ink)" strokeOpacity=".35" strokeDasharray="3 2.6" />
         {g ? (
           <>

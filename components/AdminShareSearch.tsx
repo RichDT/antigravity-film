@@ -3,7 +3,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { AdminHeader } from '@/components/admin/AdminHeader'
 import { HexIcon } from '@/components/admit-one/hex-icon'
-import { GradeHex } from '@/components/home/YearLens'
+import { HexGrade } from '@/components/admit-one/ticket'
 import Link from 'next/link'
 import { Search, Share2, Film } from 'lucide-react'
 
@@ -87,7 +87,7 @@ export default function AdminShareSearch() {
                 </div>
 
                 <div className="flex items-center gap-3">
-                  {film.grade ? <GradeHex grade={film.grade} /> : <span className="text-xs text-muted-foreground">no grade</span>}
+                  {film.grade ? <HexGrade grade={film.grade} /> : <span className="text-xs text-muted-foreground">no grade</span>}
                   <Share2 className="w-4 h-4 text-ink-muted" />
                 </div>
               </Link>

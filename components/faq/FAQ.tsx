@@ -4,7 +4,7 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Minus, Film, Star, Trophy, Search } from "lucide-react";
-import { GradeHex } from "@/components/home/YearLens";
+import { HexGrade } from "@/components/admit-one/ticket";
 import { HexIcon } from "@/components/admit-one/hex-icon";
 
 // ─── FAQ Data ─────────────────────────────────────────────────────────────────
@@ -56,23 +56,23 @@ const FAQ_SECTIONS: FAQSection[] = [
         answer: (
           <div className="flex flex-col gap-4 mt-2">
             <div className="flex items-start sm:items-center gap-3">
-              <div className="mt-1 sm:mt-0"><GradeHex grade="A" /></div>
+              <div className="mt-1 sm:mt-0"><HexGrade grade="A" /></div>
               <span>: an excellent film with outstanding qualities.</span>
             </div>
             <div className="flex items-start sm:items-center gap-3">
-              <div className="mt-1 sm:mt-0"><GradeHex grade="B" /></div>
+              <div className="mt-1 sm:mt-0"><HexGrade grade="B" /></div>
               <span>: a good film that succeeds in most areas.</span>
             </div>
             <div className="flex items-start sm:items-center gap-3">
-              <div className="mt-1 sm:mt-0"><GradeHex grade="C" /></div>
+              <div className="mt-1 sm:mt-0"><HexGrade grade="C" /></div>
               <span>: an average or mixed film, with notable strengths and weaknesses.</span>
             </div>
             <div className="flex items-start sm:items-center gap-3">
-              <div className="mt-1 sm:mt-0"><GradeHex grade="D" /></div>
+              <div className="mt-1 sm:mt-0"><HexGrade grade="D" /></div>
               <span>: a below-average film with significant problems.</span>
             </div>
             <div className="flex items-start sm:items-center gap-3">
-              <div className="mt-1 sm:mt-0"><GradeHex grade="F" /></div>
+              <div className="mt-1 sm:mt-0"><HexGrade grade="F" /></div>
               <span>: a failed film with almost no redeeming qualities.</span>
             </div>
           </div>
