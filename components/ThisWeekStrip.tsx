@@ -94,14 +94,13 @@ const KIND_STYLE: Record<Kind, { icon: React.ElementType; tone: string }> = {
 
 /**
  * One edge of a ticket in the string: its half of each punched hole, and the dashes of the perforation. Between
- * tickets the dashes are printed; at the two ends of the string (`torn`) they are bitten out, where it was torn off the roll.
+ * tickets the dashes are printed; at the two ends of the string (`torn`) the same dashes are cut clean through, where it was torn off the roll.
  */
 function Seam({ end, dashes, torn }: { end: 'left' | 'right'; dashes?: boolean; torn?: boolean }) {
   const at = end === 'left' ? 'left-0 -translate-x-1/2' : 'right-0 translate-x-1/2';
   return (
     <>
-      {torn && <span aria-hidden className={`pointer-events-none absolute inset-y-0 w-[3px] ${end === 'left' ? 'left-0' : 'right-0'} bg-[repeating-linear-gradient(to_bottom,var(--color-background)_0_4px,transparent_4px_9px)]`} />}
-      {dashes && <span aria-hidden className="pointer-events-none absolute inset-y-2 left-0 border-l-2 border-dashed border-[var(--perforation-strong)]" />}
+      {(dashes || torn) && <span aria-hidden className={`pointer-events-none absolute inset-y-2 ${end === 'left' ? 'left-0' : 'right-0'} border-l-2 border-dashed ${torn ? 'border-background' : 'border-[var(--perforation-strong)]'}`} />}
       <span aria-hidden className={`pointer-events-none absolute -top-2 size-4 rounded-full bg-background ${at}`} />
       <span aria-hidden className={`pointer-events-none absolute -bottom-2 size-4 rounded-full bg-background ${at}`} />
     </>

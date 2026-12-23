@@ -30,7 +30,7 @@ function HeroTicket({ f, live }: { f: TicketFilm; live: boolean }) {
   rows.push({ label: "Rank", value: <Link href={`/year/${f.year}`} tabIndex={live ? 0 : -1} className="hover:underline underline-offset-2">No. {f.rank} of {f.year} so far</Link> });
   if (f.stats) rows.push({ label: f.stats.label, value: f.stats.text });
   return (
-    <Ticket sideFrom="lg"
+    <Ticket sideFrom="lg" paper
       className="h-full"
       // tickets with a quote are all as tall as the tallest, so spare height is shared out between the parts
       bodyClassName="justify-between"
@@ -161,7 +161,7 @@ export function MiniTicket({ f, label = "Admit one" }: { f: TicketFilm; label?: 
   const rows = creditRows(f);
   const split = gradeParts(f.grade).length > 1; // a split grade's stamp only shares its line with the link on a wide enough card
   return (
-    <article className="stock @container flex flex-col rounded-[14px]">
+    <article className="stock paper @container flex flex-col rounded-[14px]">
       <div className="flex flex-col gap-3 p-5">
         <div className="flex items-center justify-between gap-3">
           <TicketLabel as="span" className="text-[10px]">{label}</TicketLabel>
@@ -177,7 +177,7 @@ export function MiniTicket({ f, label = "Admit one" }: { f: TicketFilm; label?: 
       <div className={`flex ${split ? "flex-col gap-3 @xs:flex-row @xs:items-center @xs:justify-between" : "items-center justify-between gap-3"} rounded-b-[14px] px-5 py-4`}>
         <div className="flex items-center gap-2.5">
           <TicketLabel as="span" className="text-[9px] [writing-mode:vertical-rl] rotate-180">Grade</TicketLabel>
-          <GradeStampWide grade={f.grade} className="text-6xl lg:max-xl:text-5xl" pad="px-7 py-3" finish={{ ink: true, rosette: true }} />
+          <GradeStampWide grade={f.grade} className="text-6xl lg:max-xl:text-5xl" pad="px-7 py-3" finish={{ ink: true, pattern: "iris" }} />
         </div>
         <Link href={f.quote ? `/film/${f.filmId}#review` : `/film/${f.filmId}`} className={`${split ? "" : "text-right"} text-[10px] uppercase tracking-ticket text-ink-muted hover:text-ink`}>
           {f.quote ? "Full" : "View"}{split ? " " : <br />}{f.quote ? "review" : "film"}

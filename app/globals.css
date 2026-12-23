@@ -4,7 +4,8 @@
 @custom-variant dark (&:is(.dark *));
 
 /* ── Admit One ───────────────────────────────────────────────────────────────
-   Oxblood house lights and rose ticket stock, from the original share card.
+   Rose ticket stock printed in oxblood ink, from the original share card, on a faded velvet red.
+   The share cards themselves stay on oxblood (AdminShareCard has its own colours).
    Accents are the classic site's exact hues: Oscar gold, accent gold, rose gold,
    and sky blue for considerations (Tailwind sky-300/400/500, used directly).
    Ticket surfaces use the stock/ink pair; the older card/foreground pair stays
@@ -16,20 +17,20 @@
   --perforation: rgb(58 20 24 / 0.35);
   --perforation-strong: rgb(58 20 24 / 0.45);
 
-  --background: #3a1418;
+  --background: #4b2428;
   --foreground: #f2dccf;
-  --card: #4b1f24;
+  --card: #5a3034;
   --card-foreground: #f2dccf;
-  --popover: #4b1f24;
+  --popover: #5a3034;
   --popover-foreground: #f2dccf;
 
   /* Oscar gold as primary, accent gold as accent (classic hues) */
   --primary: #d4af37;
   --primary-foreground: #3a1418;
-  --secondary: #4b1f24;
+  --secondary: #5a3034;
   --secondary-foreground: #f2dccf;
-  --muted: #5a272c;
-  --muted-foreground: #c9a397;
+  --muted: #683c40;
+  --muted-foreground: #dab8ad;
   --accent: #c9a227;
   --accent-foreground: #3a1418;
 
@@ -62,11 +63,11 @@
 
   --radius: 0.5rem;
 
-  --sidebar: #4b1f24;
+  --sidebar: #5a3034;
   --sidebar-foreground: #f2dccf;
   --sidebar-primary: #d4af37;
   --sidebar-primary-foreground: #3a1418;
-  --sidebar-accent: #5a272c;
+  --sidebar-accent: #683c40;
   --sidebar-accent-foreground: #f2dccf;
   --sidebar-border: rgb(242 220 207 / 0.22);
   --sidebar-ring: #d4af37;
@@ -281,7 +282,15 @@ html {
   background-color: rgb(150 203 233 / 0.82);
   outline: 2px dashed #0b4f7a;
   outline-offset: -8px;
+  /* festival badges print dark; a top prize keeps its gold as lettering */
+  & .sky-badges button { background-color: #0e2f45; border-color: transparent; color: #e3eff5; }
+  & .sky-badges button.bg-accent { color: #f0cf63; }
   & .sky-meta { font-size: 12px; font-weight: 500; }
   & .sky-meta a { text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
   & .sky-status, & .sky-status button { opacity: 1; color: #1a0609; }
+}
+/* A ticket's paper: faint mottling, tooth, and fibres over the stock */
+.paper {
+  background-image: url(/textures/paper.png);
+  background-size: 384px;
 }

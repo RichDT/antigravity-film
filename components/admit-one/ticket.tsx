@@ -56,11 +56,11 @@ const STUB_SIDE = {
 }
 
 /** The full ticket: main body and a tear-off stub (at the side from `sideFrom` up, below it on narrower screens). */
-export function Ticket({ children, stub, className, bodyClassName, grade, sideFrom = 'md' }: { sideFrom?: 'md' | 'lg'; children: React.ReactNode; stub: React.ReactNode; className?: string; bodyClassName?: string; grade?: string | null }) {
+export function Ticket({ children, stub, className, bodyClassName, grade, paper, sideFrom = 'md' }: { paper?: boolean; sideFrom?: 'md' | 'lg'; children: React.ReactNode; stub: React.ReactNode; className?: string; bodyClassName?: string; grade?: string | null }) {
   const tint = gradeStock(grade)
   const side = STUB_SIDE[sideFrom]
   return (
-    <article className={cn('stock flex flex-col rounded-[22px]', side.row, className)}>
+    <article className={cn('stock flex flex-col rounded-[22px]', side.row, paper && 'paper', className)}>
       <div className={cn("flex min-w-0 flex-1 flex-col gap-6 p-6 md:p-10", bodyClassName)}>{children}</div>
       {/* the stub prints on the grade's colour of stock, when grade colours are on (lib/grade-tints.ts) */}
       <div style={tint ? { backgroundColor: tint } : undefined}
@@ -254,9 +254,12 @@ export function HexGrade({ grade, className = 'h-[46px] w-10' }: { grade: string
   )
 }
 
-/** How a stamp prints: `ink` lets the paper show through it, `rosette` engraves its ground, `double` rules it twice, `tilt` sets it by hand. */
-export type StampFinish = { ink?: boolean; rosette?: boolean; double?: boolean; tilt?: boolean }
-const STAMP_FINISH: StampFinish = { ink: true, rosette: true, double: true }
+/** The engraved grounds a stamp can have (public/textures/stamp-*.svg). */
+export type StampPattern = 'rosette' | 'iris' | 'beam' | 'reel' | 'curtain' | 'honeycomb' | 'filmstrip'
+
+/** How a stamp prints: `ink` lets the paper show through it, `pattern` engraves its ground, `double` rules it twice, `tilt` sets it by hand. */
+export type StampFinish = { ink?: boolean; pattern?: StampPattern; double?: boolean; tilt?: boolean }
+const STAMP_FINISH: StampFinish = { ink: true, pattern: 'iris', double: true }
 
 /**
  * A big grade as Rich's stamp on a ticket: a hexagon in the grade's ink, with an engraved ground, ruled edges, and
@@ -273,7 +276,7 @@ export function GradeStamp({ grade, font = 96, finish = STAMP_FINISH, className 
       className={cn('clip-hexagon h-[318px] w-[276px] shrink-0 text-ink', finish.tilt && '-rotate-[4deg]', className)}>
       <polygon points={HEX} fill={a} />
       {parts.length > 1 && <polygon points={LOWER_HALF} fill={b} />}
-      {finish.rosette && <image href="/textures/stamp-rosette.svg" width="100" height={HEX_H} opacity="0.2" />}
+      {finish.pattern && <image href={`/textures/stamp-${finish.pattern}.svg`} width="100" height={HEX_H} opacity="0.2" />}
       {rule(3, 0.7)}
       {finish.double && rule(5, 0.35)}
       {finish.ink && <image href="/textures/stamp-ink.png" width="100" height={HEX_H} preserveAspectRatio="none" />}
@@ -295,7 +298,7 @@ export function GradeStampWide({ grade, finish = STAMP_FINISH, className, pad = 
   return (
     <div className={cn('relative isolate flex w-fit items-center overflow-hidden justify-center text-ink', pad, finish.tilt && '-rotate-2', className)} style={{ clipPath: `polygon(${pts(0)})`, backgroundColor: a }}>
       <GradeLine grade={grade} after={parts.length > 1 ? b : undefined} />
-      {finish.rosette && <span aria-hidden className="absolute inset-0 -z-10 bg-[url(/textures/stamp-rosette.svg)] bg-[length:14rem] bg-center opacity-20" />}
+      {finish.pattern && <span aria-hidden className="absolute inset-0 -z-10 bg-[length:14rem] bg-center opacity-20" style={{ backgroundImage: `url(/textures/stamp-${finish.pattern}.svg)` }} />}
       {rules.map(([d, w]) => <span key={d} aria-hidden className="absolute inset-0 -z-10 bg-ink/60" style={{ clipPath: `polygon(evenodd, ${pts(d)}, ${pts(d + w)})` }} />)}
       {finish.ink && <span aria-hidden className="absolute inset-0 -z-10 bg-[url(/textures/stamp-ink.png)] bg-[length:276px] bg-[position:-40px_-150px]" />}
     </div>

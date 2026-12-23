@@ -171,7 +171,7 @@ function StillRow({ f, dense = false, links = false }: { f: AnticipationFilm; de
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
           <Link href={`/film/${f.film_id}`} className="text-sm font-medium hover:text-accent">{f.title}</Link>
-          {Object.entries(groups).map(([src, acc]) => <FestivalBadge key={src} source={src} accolades={acc} />)}
+          <span className="sky-badges contents">{Object.entries(groups).map(([src, acc]) => <FestivalBadge key={src} source={src} accolades={acc} />)}</span>
         </div>
         {links ? <MetaLinks f={f} /> : !dense && <ReleaseLine film={f} />}
       </div>
