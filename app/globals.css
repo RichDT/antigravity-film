@@ -264,8 +264,15 @@ html {
   color: var(--ink);
   &::-webkit-scrollbar-track, & ::-webkit-scrollbar-track { background: transparent; }
 }
-/* The pale blue stock, for films still to be seen */
+/* The powder blue stock, for films still to be seen: let down toward the page behind it, with a dashed rule printed inside its edge */
 .stock-sky {
-  --card: #e4eef3;
-  background-color: #e4eef3;
+  --card: #85a9bf;
+  --muted-foreground: #4a2326;
+  --border: rgb(58 20 24 / 0.28);
+  --accent: #5a1d22;
+  --color-sky-700: #0a4263;
+  --color-sky-800: #083550;
+  background-color: rgb(150 203 233 / 0.82);
+  outline: 2px dashed #0b5f91;
+  outline-offset: -8px;
 }

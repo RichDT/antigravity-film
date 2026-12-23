@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
-import { Ticket, TicketLabel, TicketRows, GradeMark, GradeLine, Notches, StubContent, pillClass } from "@/components/admit-one/ticket";
+import { Ticket, TicketLabel, TicketRows, GradeMark, GradeLine, GradeStamp, Notches, StubContent, pillClass } from "@/components/admit-one/ticket";
 import type { TicketInfo } from "@/lib/home-rank";
 import { gradeStock } from "@/lib/grade-tints";
 
@@ -33,13 +33,12 @@ function HeroTicket({ f, live }: { f: TicketFilm; live: boolean }) {
   if (f.stats) rows.push({ label: f.stats.label, value: f.stats.text });
   return (
     <Ticket sideFrom="lg"
-      grade={f.grade}
       className="h-full"
       // tickets with a quote are all as tall as the tallest, so spare height is shared out between the parts
       bodyClassName="justify-between"
       stub={
-        <StubContent label="Grade" line={<GradeLine grade={f.grade} className={HERO_SIZE} />}
-          mark={<GradeMark grade={f.grade} className={HERO_SIZE} splitClassName="w-52" splitMax={HERO_SPLIT} />}>
+        <StubContent label="Grade" line={<GradeStamp grade={f.grade} wide className="px-8 py-3"><GradeLine grade={f.grade} className={HERO_SIZE} /></GradeStamp>}
+          mark={<GradeStamp grade={f.grade} className="-mx-6 h-[318px] w-[276px]"><GradeMark grade={f.grade} className={HERO_SIZE} splitClassName="w-52" splitMax={HERO_SPLIT} /></GradeStamp>}>
           <Link href={f.quote ? `/film/${f.filmId}#review` : `/film/${f.filmId}`} tabIndex={live ? 0 : -1} className={pillClass(true)}>
             {f.quote ? "Read the review" : "View the film"}
           </Link>

@@ -10,7 +10,7 @@ import { motion } from "framer-motion";
 import { ChevronRight, ChevronLeft, Trophy, Eye, Star, Ticket, CalendarDays, Clapperboard, Tv, CircleHelp, Play } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { ThisWeekStrip } from "@/components/ThisWeekStrip";
-import { SplitGrade, gradeParts, displayGrade } from "@/components/admit-one/ticket";
+import { HexGrade, SplitGrade, gradeParts, displayGrade } from "@/components/admit-one/ticket";
 import { MemberActionsProvider, FilmStatusIcons } from "@/components/community/FilmStatusControls";
 import { HomeSearch } from "@/components/HomeSearch";
 import { FestivalBadge, groupBySource, ReleaseLine } from "@/components/AnticipationBoard";
@@ -161,7 +161,7 @@ export function MetaLinks({ f, season }: { f: Pick<AnticipationFilm, "us_release
 
 // The year's sections under the timeline sit on quiet tinted cards; Still to see is on pale blue ticket stock
 const PANEL = "min-w-0 rounded-[14px] bg-card p-4 lg:p-5";
-const SKY_PANEL = "stock stock-sky min-w-0 rounded-[14px] p-4 lg:p-5";
+const SKY_PANEL = "stock stock-sky min-w-0 rounded-[14px] p-5 lg:p-6";
 
 function StillRow({ f, dense = false, links = false }: { f: AnticipationFilm; dense?: boolean; links?: boolean }) {
   const groups = groupBySource(f.accolades);
@@ -287,10 +287,12 @@ export default function YearLens(p: Props) {
   const maxV = Math.max(1, ...asc.map(metricVal));
   // desktop histogram: bar area height, and how far above it the label's pointer reaches to meet the label
   const DESK_H = 96, POINTER_REACH = 4;
-  const deskBarH = (x: YearSummary) => {
-    const v = metricVal(x), max = tall ? 88 : 52;
-    return x.yr < RP_START ? 12 : Math.max(6, Math.round(max * (metric === "graded" ? Math.sqrt(v / maxV) : v / maxV)));
+  // Every bar stands on the same base, the height that means zero, so a year with none is level with the years before Rich Picks
+  const barOn = (x: YearSummary, base: number, max: number) => {
+    const v = metricVal(x) / maxV;
+    return Math.round(base + (max - base) * (metric === "graded" ? Math.sqrt(v) : v));
   };
+  const deskBarH = (x: YearSummary) => barOn(x, 12, 88);
   const pos = (yr: number) => ((yr - asc[0].yr + 0.5) / asc.length) * 100;
   const tall = true;
   const labelParts = (x: YearSummary): { title: string; note?: string } => {
@@ -424,7 +426,7 @@ export default function YearLens(p: Props) {
         {top.map(it => (
           <li key={it.key} className="group flex items-center gap-2.5 min-w-0">
             <span className={`w-5 h-5 shrink-0 flex items-center justify-center rounded-sm text-[11px] font-medium tabular-nums ${open ? "border border-dashed border-sky-500/50 text-sky-300" : "border border-dotted border-foreground/35 text-muted-foreground"}`}>{it.rank}</span>
-            <GradeHex grade={it.grade} />
+            <HexGrade grade={it.grade} />
             <div className="min-w-0 flex items-baseline gap-2 flex-wrap">
               {it.filmId ? <Link href={`/film/${it.filmId}`} className="font-medium text-sm hover:text-accent underline-offset-2 hover:underline">{it.film}</Link> : <span className="font-medium text-sm">{it.film}</span>}
               <span className="text-[10px] text-muted-foreground">{subtitle(it)}</span>
@@ -552,10 +554,7 @@ export default function YearLens(p: Props) {
     </label>
   );
   const barTone = (x: YearSummary) => x.yr === selected ? "bg-accent" : x.yr === hover ? "bg-accent/60" : isOpen(stageOf(x)) ? "bg-sky-400/70" : x.yr < RP_START ? "bg-border/70" : "bg-primary/45";
-  const barH = (x: YearSummary, max: number) => {
-    const v = metricVal(x);
-    return x.yr < RP_START ? Math.round(max * 0.2) : Math.max(4, Math.round(max * (metric === "graded" ? Math.sqrt(v / maxV) : v / maxV)));
-  };
+  const barH = (x: YearSummary, max: number) => barOn(x, Math.round(max * 0.2), max);
   const scrubLabel = (
     <div className="absolute top-0.5 z-10 pointer-events-none" style={{ left: `${pos(shown)}%`, transform: `translateX(${pos(shown) > 80 ? "-90%" : pos(shown) < 20 ? "-10%" : "-50%"})` }}>
       <div className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] border shadow ${hover !== null && hover !== selected ? "bg-secondary border-foreground/25" : "bg-card border-accent/60"}`}>
