@@ -256,6 +256,7 @@ export async function POST(request: NextRequest) {
       people: [...(priorScope.people ?? []), ...(newScope.people ?? [])],
       years: [yearInt],
       categories: true,
+      ranks: true,
     })
     return NextResponse.json({ success: true, created })
   } catch (err: any) {

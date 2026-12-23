@@ -26,7 +26,9 @@ export const cachedQuery = unstable_cache(
         return { rows: res.rows, rowCount: res.rowCount };
     },
     ['cached-db-query-v3'],
-    { revalidate: 86400 }
+    // a week, to match the film and person pages: the data version in the key makes any write show up at once,
+    // and a shorter time here would pull those pages back to refreshing daily
+    { revalidate: 604800 }
 );
 
 // The version is read at most every few seconds per server instance

@@ -54,6 +54,6 @@ export async function POST(request: NextRequest) {
     [id, grade ?? null, reviewText?.trim() ? (await formatReview(reviewText.trim(), { filmTitle: film.rows[0].title })).correctedRaw : null]
   )
 
-  await refreshSiteData({ films: [id] })
+  await refreshSiteData({ films: [id], ranks: true })
   return NextResponse.json({ ok: true })
 }

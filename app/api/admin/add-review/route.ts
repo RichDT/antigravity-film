@@ -170,7 +170,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    await refreshSiteData({ films: [filmId], years: [yearInt] })
+    await refreshSiteData({ films: [filmId], years: [yearInt], ranks: true })
     return NextResponse.json({ success: true, filmId })
   } catch (err: any) {
     console.error('Add review error:', err)
