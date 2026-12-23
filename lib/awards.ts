@@ -1765,50 +1765,34 @@ export async function getTopFilmPerYear(): Promise<Array<{ year: number; title: 
     return res.rows;
 }
 
+// Deploy-time pre-builds are kept to the pages people actually read: every page that is pre-built is
+// rendered from the database on every deploy, and pre-building ~37,000 pages ran the free database plan
+// past its monthly data allowance (Nov 2026). Every other page is built the first time it's opened and
+// then cached like the rest.
+
+/** Films Rich has reviewed or picked (~1,000). */
 export async function getFilmIdsForStaticBuild(): Promise<number[]> {
     const res = await query(`
-        SELECT film_id FROM (
-            -- All films from 2005 onward (Rich Picks era)
-            SELECT DISTINCT film_id FROM films WHERE release_year >= 2005
-            UNION
-            -- Top 20 most-nominated films per year before 2005
-            SELECT film_id FROM (
-                SELECT f.film_id,
-                    ROW_NUMBER() OVER (PARTITION BY f.release_year ORDER BY COUNT(*) DESC) AS rn
-                FROM films f
-                JOIN nominations n USING (film_id)
-                WHERE f.release_year < 2005
-                GROUP BY f.film_id, f.release_year
-            ) ranked
-            WHERE rn <= 20
-        ) all_films
-        ORDER BY film_id
+        SELECT film_id FROM reviews
+        UNION
+        SELECT n.film_id FROM nominations n
+        JOIN ceremonies c USING (ceremony_id) JOIN awards a USING (award_id) JOIN organizations o USING (organization_id)
+        WHERE o.short_name = 'Rich Picks' AND n.film_id IS NOT NULL
+        ORDER BY 1
     `);
     return res.rows.map((r: { film_id: number }) => r.film_id);
 }
 
+/** People in Rich's picks from the last three seasons (~550). */
 export async function getPersonIdsForStaticBuild(): Promise<number[]> {
     const res = await query(`
-        SELECT person_id FROM (
-            -- All people linked to films from 2005 onward
-            SELECT DISTINCT np.person_id
-            FROM nomination_people np
-            JOIN nominations n USING (nomination_id)
-            JOIN ceremonies c USING (ceremony_id)
-            WHERE c.year >= 2005
-            UNION
-            -- People nominated at Oscar or BAFTA before 2005
-            SELECT DISTINCT np.person_id
-            FROM nomination_people np
-            JOIN nominations n USING (nomination_id)
-            JOIN ceremonies c USING (ceremony_id)
-            JOIN awards a USING (award_id)
-            JOIN organizations o USING (organization_id)
-            WHERE c.year < 2005
-              AND o.short_name IN ('Oscar', 'BAFTA')
-        ) all_people
-        ORDER BY person_id
-    `);
+        SELECT DISTINCT np.person_id
+        FROM nomination_people np
+        JOIN nominations n USING (nomination_id)
+        JOIN ceremonies c USING (ceremony_id) JOIN awards a USING (award_id) JOIN organizations o USING (organization_id)
+        WHERE o.short_name = 'Rich Picks' AND c.year >= $1
+        ORDER BY 1
+    `, [new Date().getFullYear() - 3]);
     return res.rows.map((r: { person_id: number }) => r.person_id);
 }
 
