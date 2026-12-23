@@ -72,16 +72,14 @@ export function SeasonPage({ year, currentYear, films }: { year: number; current
       <div className="max-w-[1240px] mx-auto px-4 md:px-6 lg:px-12 pt-10 pb-28">
         <Link href="/" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1"><ArrowLeft className="w-3 h-3" />Rich Picks</Link>
         <div className="mt-4 flex items-end gap-6 flex-wrap">
-          <div>
-            <h1 className="font-display text-6xl md:text-7xl font-black uppercase leading-[0.85]">The {y} season</h1>
-            <p className="mt-2 text-sm text-muted-foreground max-w-2xl">Every {y} film in contention: the ones Rich has graded and the ones he’s still waiting to see. U.S. release dates.</p>
-          </div>
+          <h1 className="font-display text-6xl md:text-7xl font-black uppercase leading-[0.85]">The {y} season</h1>
           <div className="ml-auto flex gap-2">
             {[currentYear, currentYear - 1].map(v => (
               <Link key={v} href={v === currentYear ? "/season" : `/season/${v}`} aria-current={y === v ? "page" : undefined} className={`px-3 py-1.5 rounded-[6px] font-display text-lg font-black leading-none border-2 ${y === v ? "border-primary bg-primary text-ink" : "border-dashed border-border text-muted-foreground hover:text-foreground"}`}>{v}</Link>
             ))}
           </div>
         </div>
+        <p className="mt-4 font-reading text-[17px] leading-relaxed text-muted-foreground">Every {y} film in contention: the ones Rich has graded and the ones he’s still waiting to see. U.S. release dates.</p>
         <div className="mt-6 mb-8 flex items-center gap-2 text-xs flex-wrap">
           {([["all", `All ${visible.length}`], ["seen", `Graded by Rich ${seenN}`], ["unseen", `Still to see ${visible.length - seenN}`]] as [Show, string][]).map(([k, l]) => (
             <button key={k} onClick={() => setShow(k)} aria-pressed={show === k} className={`px-3 py-1.5 rounded-[6px] border-2 uppercase tracking-ticket text-[10px] ${show === k ? (k === "unseen" ? "border-sky-300 bg-[#e4eef3] text-sky-800" : "border-[var(--stock)] bg-[var(--stock)] text-ink") : "border-dashed border-border text-muted-foreground hover:text-foreground"}`}>{l}</button>

@@ -43,9 +43,9 @@ export default async function YearsPage() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 md:px-8 pt-10 pb-24">
-      <p className="text-[10px] uppercase tracking-ticket text-muted-foreground">One ticket a year</p>
+      <p className="text-[10px] uppercase tracking-ticket text-muted-foreground">{data.summaries.at(-1)?.yr}–{data.summaries[0]?.yr}</p>
       <h1 className="mt-2 font-display text-7xl md:text-9xl font-black uppercase leading-[0.82]">Years</h1>
-      <p className="mt-4 font-reading text-[17px] text-muted-foreground max-w-2xl">Rich’s top film of each year since {RP_START} beside everyone else’s, and the films the awards bodies chose before that.</p>
+      <p className="mt-4 font-reading text-[17px] leading-relaxed text-muted-foreground">Rich’s top film of each year since {RP_START} beside everyone else’s, and the films the awards bodies chose before that.</p>
       <nav aria-label="Jump to" className="mt-6 flex flex-wrap gap-2">
         {[["rich", `${RP_START}–now`], ...[...older.keys()].map(d => [`d${d}`, `${d}s`])].map(([id, label]) => (
           <a key={id} href={`#${id}`} className="px-3 py-1.5 rounded-[6px] border-2 border-dashed border-border font-display text-lg font-black leading-none text-muted-foreground hover:text-foreground hover:border-foreground/40">{label}</a>

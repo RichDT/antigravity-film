@@ -56,10 +56,10 @@ export default async function CategoriesPage() {
     <div className="min-h-screen bg-background text-foreground pt-10 md:pt-14 pb-20 px-6 md:px-12">
       <div className="max-w-6xl mx-auto">
         <div className="mb-12">
-          <h1 className="font-display text-7xl md:text-9xl font-black uppercase leading-[0.82] mb-4">
+          <h1 className="font-display text-7xl md:text-9xl font-black uppercase leading-[0.82]">
             Categories
           </h1>
-          <p className="text-muted-foreground text-lg max-w-2xl">
+          <p className="mt-4 font-reading text-[17px] leading-relaxed text-muted-foreground">
             Browse through {allCategories.length} distinct award categories honoring excellence in cinema across history.
           </p>
         </div>

@@ -39,6 +39,7 @@ import { LinkedNamesList, OtherAwardsRow } from "@/components/award-icons";
 import { UnseenFilmsTable } from "@/components/unseen-films-table";
 import { AnticipationBoard } from "@/components/AnticipationBoard";
 import { HexGrade } from "@/components/admit-one/ticket";
+import { ConsideringBanner } from "@/components/ConsideringBanner";
 import { HexIcon } from "@/components/admit-one/hex-icon";
 import { YearTicket, GradeSpread, type YearTicketFilm } from "@/components/year/YearHeaderExtras";
 import { loadTickets } from "@/lib/home-data";
@@ -749,25 +750,16 @@ export default async function YearPage(props: Props) {
         </div>
       )}
 
-      {isPreSeason && (
-        <div className="mt-8 flex items-start gap-3 border-2 border-dashed border-sky-500/40 bg-sky-500/[0.04] rounded-[14px] px-4 py-3 text-sm">
-          <Sparkles className="w-4 h-4 mt-0.5 flex-shrink-0 text-sky-400" />
-          <span className="text-sky-200/90">
-            {isUpcomingYear ? (
-              <>
-                <span className="font-semibold text-sky-300">Coming in {year}</span>
-                {" "}— The {year} film year hasn&apos;t begun. The Anticipation Board tracks films already scheduled for {year}; considerations will appear here once Rich starts screening them.
-              </>
-            ) : (
-              <>
-                <span className="font-semibold text-sky-300">Under Consideration</span>
-                {" "}— Rich Picks nominations for {year} have not been announced yet. The categories below show films Rich is currently tracking as considerations.
-                {" "}<Link href="/picks" className="font-semibold text-sky-300 underline underline-offset-2 hover:text-sky-200">Make your own community picks →</Link>
-              </>
-            )}
-          </span>
-        </div>
-      )}
+      {isPreSeason && (isUpcomingYear ? (
+        <ConsideringBanner title={`Coming in ${year}`} className="mt-8">
+          The {year} film year hasn&apos;t begun. The Anticipation Board tracks films already scheduled for {year}; considerations will appear here once Rich starts screening them.
+        </ConsideringBanner>
+      ) : (
+        <ConsideringBanner title="Under Consideration" className="mt-8">
+          Rich Picks nominations for {year} have not been announced yet. The categories below show films Rich is currently tracking as considerations.
+          {" "}<Link href="/picks">Make your own community picks →</Link>
+        </ConsideringBanner>
+      ))}
         </div>
       </div>
 

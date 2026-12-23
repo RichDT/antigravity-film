@@ -1,13 +1,14 @@
 import { NextResponse } from 'next/server';
 import { queryCached as query } from '@/lib/db';
-import { SHOW_SQL, type Show } from '@/lib/browse-data';
+import { PEOPLE_SQL, SHOW_SQL, type Show } from '@/lib/browse-data';
 
 const PAGE = 20;
 const GRADES = ['F-', 'F', 'F+', 'D-', 'D', 'D+', 'C-', 'C', 'C+', 'B-', 'B', 'B+', 'A-', 'A', 'A+'];
 
 /**
- * Search by name (`q`), and narrow or browse films with `show`, `grade` (letters, e.g. AB), `year`, and `sort`.
- * People come back only for a plain name search, since the filters are about films.
+ * Search by name (`q`), and narrow or browse with `show`, `grade` (letters, e.g. AB), `year`, and `sort`.
+ * People come back for a name search, and for the filters that cover people too: won, nominated, considering, and
+ * (with a name) the year. Grades and the graded and to-see lists are about films alone. `list=people` pages the people.
  */
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -19,6 +20,8 @@ export async function GET(request: Request) {
   const sort = searchParams.get('sort') ?? '';
   const offset = Math.min(20000, Math.max(0, parseInt(searchParams.get('offset') ?? '0', 10) || 0));
   const filtered = !!(show || letters || year);
+  const peopleSql = show ? PEOPLE_SQL[show] : undefined;
+  const listPeople = searchParams.get('list') === 'people';
 
   // From 3 characters on, matching ignores case, accents, spaces and punctuation (public.search_norm
   // in the DB): "Kono" finds "Satoshi Kōno", "Koreeda" finds "Kore-eda", "Wall-E" finds
@@ -49,7 +52,7 @@ export async function GET(request: Request) {
       : `(f.title ILIKE $1
            OR f.original_title ILIKE $1
            OR EXISTS (SELECT 1 FROM film_titles ft WHERE ft.film_id = f.film_id AND ft.title ILIKE $1))`;
-    // with a filter on, people aren't listed, so a director's name finds their films instead
+    // with a filter on, a director's name finds their films too
     where.push(filtered && loose
       ? `(${title} OR f.film_id IN (SELECT fc.film_id FROM film_crew fc JOIN people p USING (person_id)
            WHERE fc.crew_role = 'Director' AND public.person_search_key(p.name, p.first_name, p.last_name) LIKE ${pat}))`
@@ -82,7 +85,7 @@ export async function GET(request: Request) {
     : `(${titleMatch('f.title')}) DESC, f.release_year DESC NULLS LAST, f.title ASC, f.film_id`;
 
   try {
-    const filmsPromise = query(`
+    const filmsPromise = listPeople ? Promise.resolve({ rows: [] as any[] }) : query(`
       WITH hit AS (
         SELECT f.film_id, nullif(r.grade, '') AS grade, count(*) OVER ()::int AS total, row_number() OVER (ORDER BY ${order}) AS rn
         FROM films f LEFT JOIN reviews r ON r.film_id = f.film_id
@@ -117,14 +120,28 @@ export async function GET(request: Request) {
       ORDER BY page.rn
     `, params);
 
-    const peoplePromise = hasText && !filtered && !offset ? query(`
-      SELECT person_id as id, name, count(*) OVER ()::int AS total
-      FROM people
-      WHERE ${loose ? `public.person_search_key(name, first_name, last_name) LIKE ${pat}` : `name ILIKE $1`}
-      -- from 3 characters on, names that start with what was typed come first
-      ORDER BY ${loose ? `(strpos(public.person_search_key(name, first_name, last_name), public.search_norm($1)) = 1) DESC,` : ''} name ASC
-      LIMIT 20
-    `, [searchTerm]) : Promise.resolve({ rows: [] as any[] });
+    // People: by name, within the people a filter covers, or both. A year narrows them to that year's films.
+    const pParams: any[] = [];
+    const pAdd = (v: any) => `$${pParams.push(v)}`;
+    if (hasText) pParams.push(searchTerm);
+    const wantPeople = !letters && (peopleSql ? true : hasText && !show);
+    const inYear = year ? `film_id IN (SELECT film_id FROM films WHERE release_year = ${pAdd(year)})` : 'true';
+    const among = peopleSql
+      ? `JOIN (SELECT x.person_id FROM (${peopleSql}) x WHERE x.${inYear.replace(/^true$/, 'person_id IS NOT NULL')} GROUP BY 1) m USING (person_id)`
+      : year
+      ? `JOIN (SELECT person_id FROM film_crew WHERE ${inYear}
+               UNION SELECT np.person_id FROM nomination_people np JOIN nominations n USING (nomination_id) WHERE n.${inYear}
+               UNION SELECT x.person_id FROM (${PEOPLE_SQL.considering}) x WHERE x.${inYear}) m USING (person_id)`
+      : '';
+    const nameMatch = !hasText ? 'true' : loose ? `public.person_search_key(p.name, p.first_name, p.last_name) LIKE ${pat}` : `p.name ILIKE $1`;
+    const peoplePromise = wantPeople && (!offset || listPeople) ? query(`
+      SELECT p.person_id as id, p.name, count(*) OVER ()::int AS total
+      FROM people p ${among}
+      WHERE ${nameMatch}
+      -- from 3 characters on, names that start with what was typed come first; browsing a filter, by surname
+      ORDER BY ${hasText && loose ? `(strpos(public.person_search_key(p.name, p.first_name, p.last_name), public.search_norm($1)) = 1) DESC,` : ''} ${hasText ? '' : `public.search_norm(coalesce(nullif(p.last_name, ''), p.name)),`} p.name ASC, p.person_id
+      LIMIT 20 OFFSET ${pAdd(listPeople ? offset : 0)}::int
+    `, pParams) : Promise.resolve({ rows: [] as any[] });
 
     const [filmsRes, peopleRes] = await Promise.all([filmsPromise, peoplePromise]);
     const strip = (rows: any[]) => rows.map(({ total: _total, ...r }) => r);

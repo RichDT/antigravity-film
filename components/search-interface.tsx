@@ -20,7 +20,10 @@ interface SearchResults {
 const NONE: SearchResults = { films: [], people: [], filmTotal: 0, peopleTotal: 0 };
 
 const LETTERS = ["A", "B", "C", "D", "F"] as const;
-const SHOW: [Show, string][] = [["graded", "Graded"], ["won", "Won"], ["nominated", "Nominated"], ["considering", "Considering"], ["unseen", "To see"]];
+// filters that cover films and people, and those that are about films alone (as grades are)
+const SHOW_BOTH: [Show, string][] = [["won", "Won"], ["nominated", "Nominated"], ["considering", "Considering"]];
+const SHOW_FILMS: [Show, string][] = [["graded", "Graded"], ["unseen", "To see"]];
+const SHOW = [...SHOW_BOTH, ...SHOW_FILMS];
 const SORT = [["newest", "Newest"], ["oldest", "Oldest"], ["grade", "Best grade"], ["title", "Title"]];
 
 const tab = (on: boolean) => `px-3 py-1.5 rounded-[6px] border-2 text-[10px] uppercase tracking-ticket transition-colors ${
@@ -40,11 +43,13 @@ export function SearchInterface({ counts, years }: { counts: Record<Show, number
   const [results, setResults] = useState<SearchResults>(NONE);
   const [isLoading, setIsLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadingPeople, setLoadingPeople] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [failed, setFailed] = useState(false);
 
   const params = new URLSearchParams(Object.entries({ q: query, show, grade: grades, year, sort }).filter(([, v]) => v)).toString();
   const filtered = !!(show || grades || year);
+  const filmsOnly = !!grades || SHOW_FILMS.some(([k]) => k === show);
   const active = query.length >= 2 || filtered;
   const latest = useRef(params);
   latest.current = params;
@@ -94,8 +99,27 @@ export function SearchInterface({ counts, years }: { counts: Record<Show, number
     }
   };
 
+  const showMorePeople = async () => {
+    setLoadingPeople(true);
+    try {
+      const res = await fetch(`/api/search?${params}&list=people&offset=${results.people.length}`);
+      if (res.ok && latest.current === params) {
+        const more = (await res.json()).people as Person[];
+        setResults(r => ({ ...r, people: [...r.people, ...more.filter(m => !r.people.some(p => p.id === m.id))] }));
+      }
+    } catch (error) {
+      console.error("Search error:", error);
+    } finally {
+      setLoadingPeople(false);
+    }
+  };
+
   const clearFilters = () => { setShow(""); setGrades(""); setYear(""); };
   const totalResults = results.filmTotal + results.peopleTotal;
+
+  const showButton = ([k, l]: [Show, string]) => (
+    <button key={k} aria-pressed={show === k} onClick={() => setShow(show === k ? "" : k)} className={tab(show === k)}>{l} <span className="tracking-normal opacity-70">{counts[k].toLocaleString("en-US")}</span></button>
+  );
 
   return (
     <div className="mt-8">
@@ -120,12 +144,13 @@ export function SearchInterface({ counts, years }: { counts: Record<Show, number
             {SORT.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select><Chevron /></span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap gap-x-5 gap-y-4">
+         <FilterGroup id="filters-both" label="Films & people" icons={[FilmIcon, User]}>
           <button aria-pressed={!show} onClick={() => setShow("")} className={tab(!show)}>All</button>
-          {SHOW.map(([k, l]) => (
-            <button key={k} aria-pressed={show === k} onClick={() => setShow(show === k ? "" : k)} className={tab(show === k)}>{l} <span className="tracking-normal opacity-70">{counts[k]}</span></button>
-          ))}
-          <span aria-hidden className="mx-1 h-7 border-l border-dashed border-foreground/25 max-sm:hidden" />
+          {SHOW_BOTH.map(showButton)}
+         </FilterGroup>
+         <FilterGroup id="filters-films" label="Films only" icons={[FilmIcon]} className="lg:border-l lg:border-dashed lg:border-foreground/25 lg:pl-5">
+          {SHOW_FILMS.map(showButton)}
           <div className="flex gap-2" role="group" aria-label="Rich’s grade">
             {LETTERS.map(l => {
               const on = grades.includes(l);
@@ -136,6 +161,7 @@ export function SearchInterface({ counts, years }: { counts: Record<Show, number
               );
             })}
           </div>
+         </FilterGroup>
         </div>
       </div>
 
@@ -147,7 +173,7 @@ export function SearchInterface({ counts, years }: { counts: Record<Show, number
               ? (inServicePause() ? "Search is paused until about December 8." : "Search isn’t available right now. Please try again shortly.")
               : totalResults === 0
               ? "No results found"
-              : `Found ${totalResults.toLocaleString("en-US")} result${totalResults === 1 ? "" : "s"}`}
+              : `Found ${totalResults.toLocaleString("en-US")} ${filmsOnly ? "film" : "result"}${totalResults === 1 ? "" : "s"}`}
             {filtered && <button onClick={clearFilters} className="inline-flex items-center gap-1 whitespace-nowrap uppercase tracking-ticket text-accent hover:underline"><X className="w-3 h-3" />Clear filters</button>}
           </p>
 
@@ -176,6 +202,13 @@ export function SearchInterface({ counts, years }: { counts: Record<Show, number
                     <PersonResult key={person.id} person={person} index={i} />
                   ))}
                 </ul>
+                {results.people.length < results.peopleTotal && (
+                  <div className="mt-6 flex justify-center">
+                    <button onClick={showMorePeople} disabled={loadingPeople || isLoading} className="btn-gold h-11 px-6 rounded-md disabled:opacity-60">
+                      Show {Math.min(20, results.peopleTotal - results.people.length)} more
+                    </button>
+                  </div>
+                )}
               </section>
             )}
           </div>
@@ -186,9 +219,21 @@ export function SearchInterface({ counts, years }: { counts: Record<Show, number
       {!hasSearched && (
         <div className="flex flex-col items-center text-center py-16 gap-4">
           <HexIcon icon={Search} tone="page" size="lg" />
-          <p className="text-sm text-muted-foreground">Start typing to search the archive, or pick a filter to browse films</p>
+          <p className="text-sm text-muted-foreground">Start typing to search the archive, or pick a filter to browse</p>
         </div>
       )}
+    </div>
+  );
+}
+
+/** A row of filters under a small label that says what they apply to. */
+function FilterGroup({ id, label, icons, className = "", children }: { id: string; label: string; icons: React.ElementType[]; className?: string; children: React.ReactNode }) {
+  return (
+    <div role="group" aria-labelledby={id} className={`flex flex-col gap-2 ${className}`}>
+      <p id={id} className="flex items-center gap-1.5 text-[10px] uppercase tracking-ticket text-muted-foreground">
+        {icons.map((Icon, i) => <Icon key={i} aria-hidden className="w-3 h-3" />)}{label}
+      </p>
+      <div className="flex min-h-[42px] flex-wrap items-center gap-2">{children}</div>
     </div>
   );
 }

@@ -160,12 +160,12 @@ const inks = (parts: string[]) => {
  * Where the letters of a grade sit in the hexagon. A split grade is halved corner to corner: both letters share one
  * size (at most `max`), each as far from the diagonal as from the hexagon's edge.
  */
-function hexLetters(parts: string[], max: number) {
+function hexLetters(parts: string[], max: number, clear = 11) {
   const [a, b] = parts.map(displayGrade)
   if (parts.length < 2) return [{ g: a ?? '–', x: 50, y: HEX_H / 2 + (CAP * Math.min(max, 50)) / 2, f: Math.min(max, 50), anchor: 'middle' as const }]
   // measured along the vertical, where a half is HEX_H / 2 deep: how much of it each grade's ink takes, in em
   const depth = (g: string) => g.length < 2 ? CAP + LETTER * SLOPE : MARK_LOW + PAIR * SLOPE
-  const f = Math.min(max, (HEX_H / 2 - 11) / Math.max(depth(a), depth(b)))
+  const f = Math.min(max, (HEX_H / 2 - clear) / Math.max(depth(a), depth(b)))
   // each grade sits on the line through the centre at right angles to the diagonal
   const place = (g: string, sign: 1 | -1) => {
     const w = (g.length < 2 ? LETTER : PAIR) * f, spare = (HEX_H / 2 - depth(g) * f) / 2
@@ -179,17 +179,24 @@ function hexLetters(parts: string[], max: number) {
 
 const LOWER_HALF = `0,${HEX_Q * 3} 100,${HEX_Q} 100,${HEX_Q * 3} 50,${HEX_H}`
 
-/** A small grade in a hexagon of its own colour, for lists. */
+// The stamp's iris drawn coarser, so its lines still read a few dozen pixels wide
+const SMALL_IRIS = "M50.0,115.5 0.0,86.6 0.0,28.9 50.0,0.0 100.0,28.9 100.0,86.6ZM36.6,107.7 0.0,71.1 13.4,21.1 63.4,7.7 100.0,44.3 86.6,94.3ZM26.8,97.9 3.6,57.7 26.8,17.5 73.2,17.5 96.4,57.7 73.2,97.9ZM20.6,87.2 9.8,47.0 39.2,17.5 79.4,28.3 90.2,68.5 60.8,97.9ZM17.7,76.4 17.7,39.1 50.0,20.4 82.3,39.1 82.3,76.4 50.0,95.0ZM17.7,66.4 26.3,34.1 58.7,25.4 82.3,49.1 73.7,81.4 41.3,90.0ZM20.0,57.7 35.0,31.8 65.0,31.8 80.0,57.7 65.0,83.7 35.0,83.7ZM24.0,50.8 43.0,31.8 69.0,38.7 76.0,64.7 57.0,83.7 31.0,76.7ZM29.1,45.7 50.0,33.6 70.9,45.7 70.9,69.8 50.0,81.8 29.1,69.8ZM34.7,42.5 55.6,36.9 70.9,52.1 65.3,73.0 44.4,78.6 29.1,63.3ZM40.3,41.0 59.7,41.0 69.4,57.7 59.7,74.5 40.3,74.5 30.6,57.7ZM45.5,41.0 62.3,45.4 66.8,62.2 54.5,74.5 37.7,70.0 33.2,53.2ZM50.0,42.2 63.5,49.9 63.5,65.5 50.0,73.3 36.5,65.5 36.5,49.9Z"
+
+/** A small grade in a hexagon of its own colour, for lists: the stamp's iris, ruled edge, and worn ink, simplified to hold at this size. */
 export function HexGrade({ grade, className = 'h-[46px] w-10' }: { grade: string | null | undefined; className?: string }) {
   const parts = gradeParts(grade), [a, b] = inks(parts)
   return (
-    <svg role="img" aria-label={`Grade: ${parts.join(' / ') || 'none'}`} viewBox={`0 0 100 ${HEX_H}`} fill="currentColor" className={cn('shrink-0 text-ink', className)}>
+    <svg role="img" aria-label={`Grade: ${parts.join(' / ') || 'none'}`} viewBox={`0 0 100 ${HEX_H}`} fill="currentColor" className={cn('clip-hexagon shrink-0 text-ink', className)}>
       <polygon points={HEX} fill={a} />
       {parts.length > 1 && <>
         <polygon points={LOWER_HALF} fill={b} />
-        <line x1="0" y1={HEX_Q * 3} x2="100" y2={HEX_Q} stroke="currentColor" strokeWidth="5" />
       </>}
-      {hexLetters(parts, Infinity).map((l, i) => <text key={i} x={l.x} y={l.y} fontSize={l.f} textAnchor={l.anchor} className="font-display font-black">{l.g}</text>)}
+      <path d={SMALL_IRIS} fill="none" stroke="currentColor" strokeWidth="1.6" strokeOpacity="0.14" />
+      {/* the ink at the size it has on the big stamp, so its flecks stay flecks */}
+      <image href="/textures/stamp-ink.png" x="-60" y="-280" width="600" height="692" preserveAspectRatio="none" />
+      <polygon points={HEX} fill="none" stroke="currentColor" strokeWidth="2.2" strokeOpacity="0.55" transform={`translate(4 ${(HEX_H / 2) * 0.08}) scale(0.92)`} />
+      {parts.length > 1 && <line x1="0" y1={HEX_Q * 3} x2="100" y2={HEX_Q} stroke="currentColor" strokeWidth="4" />}
+      {hexLetters(parts, Infinity, 15).map((l, i) => <text key={i} x={l.x} y={l.y} fontSize={l.f} textAnchor={l.anchor} className="font-display font-black">{l.g}</text>)}
     </svg>
   )
 }

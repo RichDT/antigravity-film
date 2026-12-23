@@ -32,6 +32,7 @@ import { displayYears, foldSiblings } from "@/lib/award-merge";
 import { filmsData as filmsRawData } from "@/lib/films-data";
 import { isRankOnlyYear, getYearRanks } from "@/lib/year-rank";
 import { HexIcon } from "@/components/admit-one/hex-icon";
+import { ConsideringBanner } from "@/components/ConsideringBanner";
 import { RankLine } from "@/components/year/YearHeaderExtras";
 
 type Props = {
@@ -676,17 +677,10 @@ export default async function FilmPage(props: Props) {
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_280px] lg:gap-10">
           <div className="min-w-0">
             {considerationYears.map(cy => (
-              // the same blue as the header of each consideration card below it
-              <div key={cy} className="stock mb-6 overflow-hidden rounded-[14px] ring-2 ring-sky-400/70 text-sm">
-                <div className="flex items-start gap-3 bg-sky-300/35 px-4 py-3.5">
-                  <HexIcon icon={Sparkles} tone="sky" size="sm" />
-                  <p className="leading-relaxed">
-                    <span className="font-semibold uppercase tracking-[0.18em] text-sky-900">Under consideration</span>
-                    {" "}— Rich Picks nominations for {cy} have not been announced yet. The categories below show where Rich is currently tracking this film as a consideration.
-                    {" "}<Link href="/picks" className="font-semibold text-sky-900 underline underline-offset-2 hover:text-ink">Make your own community picks →</Link>
-                  </p>
-                </div>
-              </div>
+              <ConsideringBanner key={cy} title="Under Consideration" className="mb-6">
+                Rich Picks nominations for {cy} have not been announced yet. The categories below show where Rich is currently tracking this film as a consideration.
+                {" "}<Link href="/picks">Make your own community picks →</Link>
+              </ConsideringBanner>
             ))}
             <FilmAwardsBrowser groupedNoms={groupedNoms} />
           </div>
