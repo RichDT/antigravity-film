@@ -528,7 +528,7 @@ export default function YearLens(p: Props) {
         <h1 className="font-display text-7xl font-black uppercase leading-[0.85]">Rich<span className="text-primary"> Picks</span></h1>
         <p className="mt-3 text-base text-muted-foreground max-w-2xl">Rich’s picks for the best in film every year since 2005, alongside the major awards back to {asc[0].yr}. <Link href="/about" className="ml-1 inline-flex items-center gap-0.5 whitespace-nowrap text-xs text-muted-foreground/80 hover:text-accent transition-colors">More about the site<ChevronRight className="w-3 h-3" /></Link></p>
       </div>
-      <HomeSearch className="ml-auto w-80 mb-1" {...yearSearch} placeholder="Search films, people or a year" />
+      <HomeSearch className="ml-auto w-80 mb-1" {...yearSearch} placeholder="Search films, people, or a year" />
     </div>
   );
 
@@ -744,7 +744,7 @@ export default function YearLens(p: Props) {
             <h1 className="font-display text-6xl md:text-7xl font-black uppercase leading-[0.85]">Rich<span className="text-primary"> Picks</span></h1>
             <p className="mt-3 text-sm md:text-base text-muted-foreground">Rich’s picks for the best in film every year since 2005, alongside the major awards back to {asc[0].yr}. <Link href="/about" className="ml-1 inline-flex items-center gap-0.5 whitespace-nowrap text-xs text-muted-foreground/80 hover:text-accent transition-colors">More about the site<ChevronRight className="w-3 h-3" /></Link></p>
           </div>
-          <HomeSearch className="mt-4 md:mt-0 md:ml-auto md:w-72 md:shrink-0" {...yearSearch} placeholder="Search films, people or a year" />
+          <HomeSearch className="mt-4 md:mt-0 md:ml-auto md:w-72 md:shrink-0" {...yearSearch} placeholder="Search films, people, or a year" />
         </div>
       </div>
       {hero && <div className="px-4 md:px-8 mt-7">{hero}</div>}

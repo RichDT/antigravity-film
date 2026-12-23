@@ -90,7 +90,7 @@ export function AgreementStrip({ rows, richYears, categoryName }: { rows: Agreem
       {/* who each body chose, for the year in hand */}
       <div className="mt-3 min-h-[5.5rem] text-xs" aria-live="polite">
         {active == null ? (
-          <p className="text-muted-foreground">Hover over a year to see who each body chose; click to keep it open.</p>
+          <p className="text-muted-foreground"><span className="pointer-coarse:hidden">Hover over a year to see who each body chose; click to keep it open.</span><span className="hidden pointer-coarse:inline">Tap a year to see who each body chose.</span></p>
         ) : (
           <div className="rounded-[10px] border border-dashed border-border px-3 py-2">
             <div className="flex items-baseline justify-between gap-3 mb-1">
