@@ -210,83 +210,112 @@ export function GradeMark({ grade, className, splitClassName, splitMax }: { grad
 const HEX_H = 200 / Math.sqrt(3), HEX_Q = HEX_H / 4, SLOPE = 1 / Math.sqrt(3)
 const HEX = `50,0 100,${HEX_Q} 100,${HEX_Q * 3} 50,${HEX_H} 0,${HEX_Q * 3} 0,${HEX_Q}`
 
+/** The two inks of a split grade, or one ink twice. */
+const inks = (parts: string[]) => {
+  const [a, b] = [gradeStock(parts[0]) ?? 'var(--stock)', gradeStock(parts[1] ?? parts[0]) ?? 'var(--stock)']
+  return [a, b]
+}
+
 /**
- * A small grade in a hexagon of its own colour, for lists. A split grade is halved corner to corner, each half in
- * its letter's colour, both letters at one size and as far from the diagonal as from the hexagon's edge.
+ * Where the letters of a grade sit in the hexagon. A split grade is halved corner to corner: both letters share one
+ * size (at most `max`), each as far from the diagonal as from the hexagon's edge.
  */
-export function HexGrade({ grade, className = 'h-[46px] w-10' }: { grade: string | null | undefined; className?: string }) {
-  const parts = gradeParts(grade)
+function hexLetters(parts: string[], max: number) {
   const [a, b] = parts.map(displayGrade)
-  const text = 'font-display font-black'
-  let body: React.ReactNode
-  if (parts.length < 2) {
-    body = <>
-      <polygon points={HEX} fill={gradeStock(grade) ?? 'var(--stock)'} />
-      <text x="50" y={HEX_H / 2 + CAP * 25} fontSize="50" textAnchor="middle" className={text}>{a ?? '–'}</text>
-    </>
-  } else {
-    // measured along the vertical, where a half is HEX_H / 2 deep: how much of it each grade's ink takes, in em
-    const depth = (g: string) => g.length < 2 ? CAP + LETTER * SLOPE : MARK_LOW + PAIR * SLOPE
-    const m = 5.5, f = (HEX_H / 2 - 2 * m) / Math.max(depth(a), depth(b))
-    // each grade sits on the line through the centre at right angles to the diagonal
-    const place = (g: string, sign: 1 | -1) => {
-      const w = (g.length < 2 ? LETTER : PAIR) * f, spare = (HEX_H / 2 - depth(g) * f) / 2
-      // distance out from the centre that puts the ink `spare` from the hexagon's edge
-      const d = (HEX_H / 2 - spare - (CAP * f) / 2 - (w / 2) * SLOPE) / (2 * SLOPE)
-        + (sign > 0 && g.length > 1 ? ((CAP - MARK_LOW) * f) / (2 * SLOPE) : 0)
-      return { x: 50 + sign * d * 0.5 - w / 2, y: HEX_H / 2 + sign * d * (Math.sqrt(3) / 2) + (CAP * f) / 2 }
-    }
-    const pa = place(a, -1), pb = place(b, 1)
-    body = <>
-      <polygon points={HEX} fill={gradeStock(parts[0]) ?? 'var(--stock)'} />
-      <polygon points={`0,${HEX_Q * 3} 100,${HEX_Q} 100,${HEX_Q * 3} 50,${HEX_H}`} fill={gradeStock(parts[1]) ?? 'var(--stock)'} />
-      <line x1="0" y1={HEX_Q * 3} x2="100" y2={HEX_Q} stroke="currentColor" strokeWidth="5" />
-      <text x={pa.x} y={pa.y} fontSize={f} className={text}>{a}</text>
-      <text x={pb.x} y={pb.y} fontSize={f} className={text}>{b}</text>
-    </>
+  if (parts.length < 2) return [{ g: a ?? '–', x: 50, y: HEX_H / 2 + (CAP * Math.min(max, 50)) / 2, f: Math.min(max, 50), anchor: 'middle' as const }]
+  // measured along the vertical, where a half is HEX_H / 2 deep: how much of it each grade's ink takes, in em
+  const depth = (g: string) => g.length < 2 ? CAP + LETTER * SLOPE : MARK_LOW + PAIR * SLOPE
+  const f = Math.min(max, (HEX_H / 2 - 11) / Math.max(depth(a), depth(b)))
+  // each grade sits on the line through the centre at right angles to the diagonal
+  const place = (g: string, sign: 1 | -1) => {
+    const w = (g.length < 2 ? LETTER : PAIR) * f, spare = (HEX_H / 2 - depth(g) * f) / 2
+    // distance out from the centre that puts the ink `spare` from the hexagon's edge
+    const d = (HEX_H / 2 - spare - (CAP * f) / 2 - (w / 2) * SLOPE) / (2 * SLOPE)
+      + (sign > 0 && g.length > 1 ? ((CAP - MARK_LOW) * f) / (2 * SLOPE) : 0)
+    return { g, x: 50 + sign * d * 0.5 - w / 2, y: HEX_H / 2 + sign * d * (Math.sqrt(3) / 2) + (CAP * f) / 2, f, anchor: 'start' as const }
   }
+  return [place(a, -1), place(b, 1)]
+}
+
+const LOWER_HALF = `0,${HEX_Q * 3} 100,${HEX_Q} 100,${HEX_Q * 3} 50,${HEX_H}`
+
+/** A small grade in a hexagon of its own colour, for lists. */
+export function HexGrade({ grade, className = 'h-[46px] w-10' }: { grade: string | null | undefined; className?: string }) {
+  const parts = gradeParts(grade), [a, b] = inks(parts)
   return (
     <svg role="img" aria-label={`Grade: ${parts.join(' / ') || 'none'}`} viewBox={`0 0 100 ${HEX_H}`} fill="currentColor" className={cn('shrink-0 text-ink', className)}>
-      {body}
+      <polygon points={HEX} fill={a} />
+      {parts.length > 1 && <>
+        <polygon points={LOWER_HALF} fill={b} />
+        <line x1="0" y1={HEX_Q * 3} x2="100" y2={HEX_Q} stroke="currentColor" strokeWidth="5" />
+      </>}
+      {hexLetters(parts, Infinity).map((l, i) => <text key={i} x={l.x} y={l.y} fontSize={l.f} textAnchor={l.anchor} className="font-display font-black">{l.g}</text>)}
     </svg>
   )
 }
 
+/** How a stamp prints: `ink` lets the paper show through it, `rosette` engraves its ground, `double` rules it twice, `tilt` sets it by hand. */
+export type StampFinish = { ink?: boolean; rosette?: boolean; double?: boolean; tilt?: boolean }
+const STAMP_FINISH: StampFinish = { ink: true, rosette: true, double: true }
+
 /**
- * The hero ticket's grade: a hexagonal stamp in the grade's colour, pressed onto the rose stub around `children`.
- * `wide` stretches it into a low hexagon for a grade set on one line.
+ * A big grade as Rich's stamp on a ticket: a hexagon in the grade's ink, with an engraved ground, ruled edges, and
+ * the paper showing through where the ink took unevenly; the letters stay crisp. They are `font` px high in a stamp 276px wide.
  */
-export function GradeStamp({ grade, wide, children, className }: { grade: string | null | undefined; wide?: boolean; children: React.ReactNode; className?: string }) {
-  const fill = gradeStock(grade)
-  // the low hexagon's points narrow with each inset, so the rule stays level with the edge
-  const hex = (inset: number) => {
-    const c = `${22.4 - inset * 0.45}px`
-    return wide ? `polygon(0% 50%, ${c} 0%, calc(100% - ${c}) 0%, 100% 50%, calc(100% - ${c}) 100%, ${c} 100%)` : undefined
+export function GradeStamp({ grade, font = 96, finish = STAMP_FINISH, className }: { grade: string | null | undefined; font?: number; finish?: StampFinish; className?: string }) {
+  const parts = gradeParts(grade), [a, b] = inks(parts)
+  const rule = (inset: number, width: number) => {
+    const k = 1 - inset / 50
+    return <polygon points={HEX} fill="none" stroke="currentColor" strokeWidth={width / k} strokeOpacity="0.6" transform={`translate(${50 * (1 - k)} ${(HEX_H / 2) * (1 - k)}) scale(${k})`} />
   }
   return (
-    <div className={cn('relative flex items-center justify-center', className)}>
-      {/* the stamp's block of colour, with a fine rule just inside its edge */}
-      {fill && (
-        <span aria-hidden className="absolute inset-0">
-          {([[0, fill], [7, 'color-mix(in srgb, var(--ink) 50%, transparent)'], [8.5, fill]] as const).map(([inset, color]) => (
-            <span key={inset} className="absolute clip-hexagon" style={{ inset, backgroundColor: color, clipPath: hex(inset) }} />
-          ))}
-        </span>
-      )}
-      <div className="relative">{children}</div>
+    <svg role="img" aria-label={`Grade: ${parts.join(' / ') || 'none'}`} viewBox={`0 0 100 ${HEX_H}`} fill="currentColor"
+      className={cn('clip-hexagon h-[318px] w-[276px] shrink-0 text-ink', finish.tilt && '-rotate-[4deg]', className)}>
+      <polygon points={HEX} fill={a} />
+      {parts.length > 1 && <polygon points={LOWER_HALF} fill={b} />}
+      {finish.rosette && <image href="/textures/stamp-rosette.svg" width="100" height={HEX_H} opacity="0.2" />}
+      {rule(3, 0.7)}
+      {finish.double && rule(5, 0.35)}
+      {finish.ink && <image href="/textures/stamp-ink.png" width="100" height={HEX_H} preserveAspectRatio="none" />}
+      {parts.length > 1 && <line x1="0" y1={HEX_Q * 3} x2="100" y2={HEX_Q} stroke="currentColor" strokeWidth="1.1" />}
+      {hexLetters(parts, font / 2.76).map((l, i) => <text key={i} x={l.x} y={l.y} fontSize={l.f} textAnchor={l.anchor} className="font-display font-black">{l.g}</text>)}
+    </svg>
+  )
+}
+
+/** The same stamp stretched low and wide, for a grade on one line. `className` gives the font size; `pad` the room around it. */
+export function GradeStampWide({ grade, finish = STAMP_FINISH, className, pad = 'px-8 py-3' }: { grade: string | null | undefined; finish?: StampFinish; className?: string; pad?: string }) {
+  const parts = gradeParts(grade), [a, b] = inks(parts)
+  // the low hexagon's corners, `d` px in from its edge all round
+  const pts = (d: number) => {
+    const tip = `${d * 1.12}px`, c = `${22.4 + d * 0.62}px`
+    return `${tip} 50%, ${c} ${d}px, calc(100% - ${c}) ${d}px, calc(100% - ${tip}) 50%, calc(100% - ${c}) calc(100% - ${d}px), ${c} calc(100% - ${d}px), ${tip} 50%`
+  }
+  const rules = finish.double ? [[6, 1.6], [10, 0.8]] : [[6, 1.6]]
+  return (
+    <div className={cn('relative isolate flex w-fit items-center overflow-hidden justify-center text-ink', pad, finish.tilt && '-rotate-2', className)} style={{ clipPath: `polygon(${pts(0)})`, backgroundColor: a }}>
+      <GradeLine grade={grade} after={parts.length > 1 ? b : undefined} />
+      {finish.rosette && <span aria-hidden className="absolute inset-0 -z-10 bg-[url(/textures/stamp-rosette.svg)] bg-[length:14rem] bg-center opacity-20" />}
+      {rules.map(([d, w]) => <span key={d} aria-hidden className="absolute inset-0 -z-10 bg-ink/60" style={{ clipPath: `polygon(evenodd, ${pts(d)}, ${pts(d + w)})` }} />)}
+      {finish.ink && <span aria-hidden className="absolute inset-0 -z-10 bg-[url(/textures/stamp-ink.png)] bg-[length:276px] bg-[position:-40px_-150px]" />}
     </div>
   )
 }
 
-/** A split grade written on one line with a thick slash (A / A–), for wide, short spaces. */
-export function GradeLine({ grade, className }: { grade: string | null | undefined; className?: string }) {
+/** A split grade written on one line with a thick slash (A / A–), for wide, short spaces. `after` colours the ground from the slash rightward, in a clipped parent. */
+export function GradeLine({ grade, className, after }: { grade: string | null | undefined; className?: string; after?: string }) {
   const parts = gradeParts(grade)
   return (
     <p className={cn('flex items-center font-display font-black leading-none whitespace-nowrap', className)}>
       <span className="sr-only">Grade: {parts.join(' / ') || 'none'}</span>
       {parts.length ? parts.map((p, i) => (
         <span key={i} aria-hidden className="flex items-center">
-          {i > 0 && <span className="mx-[0.22em] inline-block h-[0.74em] w-[0.15em] -skew-x-[20deg] bg-current" />}
+          {i > 0 && (
+            <span className="relative mx-[0.22em] inline-block h-[0.74em] w-[0.15em]">
+              {after && <span className="absolute -inset-y-[2em] left-1/2 -z-20 w-[20em] origin-left -skew-x-[20deg]" style={{ backgroundColor: after }} />}
+              <span className="absolute inset-0 -skew-x-[20deg] bg-current" />
+            </span>
+          )}
           {displayGrade(p)}
         </span>
       )) : <span aria-hidden>—</span>}

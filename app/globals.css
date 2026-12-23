@@ -264,15 +264,24 @@ html {
   color: var(--ink);
   &::-webkit-scrollbar-track, & ::-webkit-scrollbar-track { background: transparent; }
 }
-/* The powder blue stock, for films still to be seen: let down toward the page behind it, with a dashed rule printed inside its edge */
+/* The powder blue stock, for films still to be seen: let down toward the page behind it, with a dashed rule printed
+   inside its edge. A mid blue takes far less contrast than the pale stocks, so everything on it prints near-black
+   (7:1 or better), chips sit on pale paper, and nothing is faded. */
 .stock-sky {
   --card: #85a9bf;
-  --muted-foreground: #4a2326;
-  --border: rgb(58 20 24 / 0.28);
-  --accent: #5a1d22;
-  --color-sky-700: #0a4263;
-  --color-sky-800: #083550;
+  --foreground: #1a0609;
+  --muted-foreground: #22090c;
+  --secondary: #e3eff5;
+  --secondary-foreground: #1a0609;
+  --border: rgb(26 6 9 / 0.45);
+  --accent: #22090c;
+  --accent-foreground: #f2dccf;
+  --color-sky-700: #03192a;
+  color: var(--foreground);
   background-color: rgb(150 203 233 / 0.82);
-  outline: 2px dashed #0b5f91;
+  outline: 2px dashed #0b4f7a;
   outline-offset: -8px;
+  & .sky-meta { font-size: 12px; font-weight: 500; }
+  & .sky-meta a { text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
+  & .sky-status, & .sky-status button { opacity: 1; color: #1a0609; }
 }

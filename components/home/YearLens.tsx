@@ -145,7 +145,7 @@ export function MetaLinks({ f, season }: { f: Pick<AnticipationFilm, "us_release
     ? (f.streaming_date ? `Streaming on ${f.streaming_service} ${shortDate(f.streaming_date, season)}` : `Coming to ${f.streaming_service} · date TBA`)
     : null;
   return (
-    <p className="mt-0.5 text-[11px] text-muted-foreground flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+    <p className="sky-meta mt-0.5 text-[11px] text-muted-foreground flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
       <span>{when}</span>
       {preview && <a href={preview.ticket_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline"><Ticket className="w-3 h-3" />Preview {shortDate(preview.screening_date)}</a>}
       {streamingLive && (f.streaming_url
@@ -175,7 +175,7 @@ function StillRow({ f, dense = false, links = false }: { f: AnticipationFilm; de
         </div>
         {links ? <MetaLinks f={f} /> : !dense && <ReleaseLine film={f} />}
       </div>
-      {links && <FilmStatusIcons filmId={f.film_id} title={f.title} quiet className="-mr-1" />}
+      {links && <FilmStatusIcons filmId={f.film_id} title={f.title} quiet className="sky-status -mr-1" />}
     </li>
   );
 }
@@ -696,11 +696,11 @@ export default function YearLens(p: Props) {
         {([{ key: "all", label: "All" }, ...GROUPS] as { key: GroupKey | "all"; label: string }[]).map(g => {
           const n = g.key === "all" ? still.length : still.filter(f => groupOf(f, today) === g.key).length;
           if (!n) return null;
-          return <button key={g.key} onClick={() => setFilter(g.key)} className={`touch-target px-2.5 py-1 rounded-full text-[11px] border ${filter === g.key ? "border-sky-700 bg-sky-700/10 text-sky-800" : "border-border text-muted-foreground"}`}>{g.label} {n}</button>;
+          return <button key={g.key} onClick={() => setFilter(g.key)} className={`touch-target px-2.5 py-1 rounded-full text-[11px] border ${filter === g.key ? "border-[#03192a] bg-[#03192a] font-medium text-[#f2f8fb]" : "border-transparent bg-secondary text-secondary-foreground"}`}>{g.label} {n}</button>;
         })}
       </div>
       <ul className="divide-y divide-border">{still.filter(f => filter === "all" || groupOf(f, today) === filter).slice(0, 12).map(f => <StillRow key={f.film_id} f={f} links />)}</ul>
-      <Link href="/season" className="mt-3 pt-3 border-t border-dashed border-sky-700/40 flex items-center justify-center gap-1 text-xs text-accent">The full {shown} season <ChevronRight className="w-3 h-3" /></Link>
+      <Link href="/season" className="mt-3 pt-3 border-t border-dashed border-sky-700/60 flex items-center justify-center gap-1 text-xs font-medium underline underline-offset-2">The full {shown} season <ChevronRight className="w-3 h-3" /></Link>
     </div>
   );
   const picksPanel = (
@@ -814,13 +814,13 @@ export default function YearLens(p: Props) {
                     {([{ key: "all", label: "All" }, ...GROUPS] as { key: GroupKey | "all"; label: string }[]).map(g => {
                       const n = g.key === "all" ? still.length : still.filter(f => groupOf(f, today) === g.key).length;
                       if (!n) return null;
-                      return <button key={g.key} onClick={() => setFilter(g.key)} className={`px-2 py-0.5 rounded-full text-[11px] border ${filter === g.key ? "border-sky-700 bg-sky-700/10 text-sky-800" : "border-border text-muted-foreground hover:text-foreground"}`}>{g.label} {n}</button>;
+                      return <button key={g.key} onClick={() => setFilter(g.key)} className={`px-2 py-0.5 rounded-full text-[11px] border ${filter === g.key ? "border-[#03192a] bg-[#03192a] font-medium text-[#f2f8fb]" : "border-transparent bg-secondary text-secondary-foreground hover:border-[#03192a]"}`}>{g.label} {n}</button>;
                     })}
                   </div>
                   <ul className="divide-y divide-border max-h-[520px] overflow-y-auto pr-1">
                     {still.filter(f => filter === "all" || groupOf(f, today) === filter).map(f => <StillRow key={f.film_id} f={f} links />)}
                   </ul>
-                  <Link href="/season" className="mt-3 pt-3 border-t border-dashed border-sky-700/40 flex items-center justify-center gap-1 text-xs text-accent hover:underline">The full {shown} season: seen and still to see <ChevronRight className="w-3 h-3" /></Link>
+                  <Link href="/season" className="mt-3 pt-3 border-t border-dashed border-sky-700/60 flex items-center justify-center gap-1 text-xs font-medium underline underline-offset-2">The full {shown} season: seen and still to see <ChevronRight className="w-3 h-3" /></Link>
                 </div>
               )}
             </div>

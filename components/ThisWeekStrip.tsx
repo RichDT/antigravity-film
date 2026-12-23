@@ -92,13 +92,18 @@ const KIND_STYLE: Record<Kind, { icon: React.ElementType; tone: string }> = {
   upcoming:  { icon: CalendarDays, tone: 'text-muted-foreground' },
 };
 
-/** One edge of a ticket in the string: a half of each punched hole, and (once per pair) the dashes between them. */
-function Seam({ side, line }: { side: string; line?: boolean }) {
+/**
+ * One edge of a ticket in the string: its half of each punched hole, and the dashes of the perforation. Between
+ * tickets the dashes are printed; at the two ends of the string (`torn`) they are bitten out, where it was torn off the roll.
+ */
+function Seam({ end, dashes, torn }: { end: 'left' | 'right'; dashes?: boolean; torn?: boolean }) {
+  const at = end === 'left' ? 'left-0 -translate-x-1/2' : 'right-0 translate-x-1/2';
   return (
     <>
-      {line && <span aria-hidden className="pointer-events-none absolute inset-y-2 left-0 border-l-2 border-dashed border-[var(--perforation-strong)]" />}
-      <span aria-hidden className={`pointer-events-none absolute -top-2 size-4 rounded-full bg-background ${side}`} />
-      <span aria-hidden className={`pointer-events-none absolute -bottom-2 size-4 rounded-full bg-background ${side}`} />
+      {torn && <span aria-hidden className={`pointer-events-none absolute inset-y-0 w-[3px] ${end === 'left' ? 'left-0' : 'right-0'} bg-[repeating-linear-gradient(to_bottom,var(--color-background)_0_4px,transparent_4px_9px)]`} />}
+      {dashes && <span aria-hidden className="pointer-events-none absolute inset-y-2 left-0 border-l-2 border-dashed border-[var(--perforation-strong)]" />}
+      <span aria-hidden className={`pointer-events-none absolute -top-2 size-4 rounded-full bg-background ${at}`} />
+      <span aria-hidden className={`pointer-events-none absolute -bottom-2 size-4 rounded-full bg-background ${at}`} />
     </>
   );
 }
@@ -184,10 +189,10 @@ export function ThisWeekStrip({ films, boardAnchor = '#anticipation-board', boar
           const KindIcon = style.icon;
           const rich = film.pedigree.length > 0;
           return (
-            // one long string of tickets: a dashed perforation between neighbours, punched at both ends, and rounded only where the string ends
-            <li key={`${kind}-${film.film_id}`} className={`stock relative overflow-hidden snap-start shrink-0 w-[232px] py-3 px-[18px] flex flex-col ${n === 0 ? 'rounded-l-[12px]' : ''} ${n === cards.length - 1 ? 'rounded-r-[12px]' : ''}`}>
-              {n > 0 && <Seam side="left-0 -translate-x-1/2" line />}
-              {n < cards.length - 1 && <Seam side="right-0 translate-x-1/2" />}
+            // one long string of tickets: a dashed perforation between neighbours, punched at both ends
+            <li key={`${kind}-${film.film_id}`} className={`stock relative overflow-hidden snap-start shrink-0 w-[232px] py-3 px-[18px] flex flex-col`}>
+              <Seam end="left" dashes={n > 0} torn={n === 0} />
+              <Seam end="right" torn={n === cards.length - 1} />
               <div className="flex items-start gap-2">
                 <Link href={`/film/${film.film_id}`} className="flex-1 min-w-0 font-display text-xl font-black uppercase leading-[0.95] text-foreground hover:opacity-75 line-clamp-2">
                   {film.title}

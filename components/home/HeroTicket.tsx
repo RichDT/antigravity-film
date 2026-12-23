@@ -5,9 +5,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
-import { Ticket, TicketLabel, TicketRows, GradeMark, GradeLine, GradeStamp, Notches, StubContent, pillClass } from "@/components/admit-one/ticket";
+import { Ticket, TicketLabel, TicketRows, GradeStamp, GradeStampWide, Notches, StubContent, pillClass, gradeParts } from "@/components/admit-one/ticket";
 import type { TicketInfo } from "@/lib/home-rank";
-import { gradeStock } from "@/lib/grade-tints";
 
 export type TicketFilm = { filmId: number; title: string; year: number; grade: string; rank?: number; stats?: { label: string; text: string } | null } & TicketInfo;
 
@@ -24,8 +23,7 @@ function creditRows(f: TicketFilm) {
 
 // The title and the grade are always the same size on the hero, at every width
 const HERO_SIZE = "text-6xl sm:text-7xl md:text-8xl";
-// 6rem (the text-8xl above) in hundredths of the split grade's 13rem square
-const HERO_SPLIT = (6 / 13) * 100;
+// the big stamp's letters are 96px: the text-8xl above
 
 function HeroTicket({ f, live }: { f: TicketFilm; live: boolean }) {
   const rows = creditRows(f);
@@ -37,8 +35,8 @@ function HeroTicket({ f, live }: { f: TicketFilm; live: boolean }) {
       // tickets with a quote are all as tall as the tallest, so spare height is shared out between the parts
       bodyClassName="justify-between"
       stub={
-        <StubContent label="Grade" line={<GradeStamp grade={f.grade} wide className="px-8 py-3"><GradeLine grade={f.grade} className={HERO_SIZE} /></GradeStamp>}
-          mark={<GradeStamp grade={f.grade} className="-mx-6 h-[318px] w-[276px]"><GradeMark grade={f.grade} className={HERO_SIZE} splitClassName="w-52" splitMax={HERO_SPLIT} /></GradeStamp>}>
+        <StubContent label="Grade" line={<GradeStampWide grade={f.grade} className={HERO_SIZE} />}
+          mark={<GradeStamp grade={f.grade} className="-mx-6" />}>
           <Link href={f.quote ? `/film/${f.filmId}#review` : `/film/${f.filmId}`} tabIndex={live ? 0 : -1} className={pillClass(true)}>
             {f.quote ? "Read the review" : "View the film"}
           </Link>
@@ -161,8 +159,9 @@ export function HeroCarousel({ films, year }: { films: TicketFilm[]; year: numbe
 /** A narrow, upright version of the share card, for Rich's Best Picture. */
 export function MiniTicket({ f, label = "Admit one" }: { f: TicketFilm; label?: string }) {
   const rows = creditRows(f);
+  const split = gradeParts(f.grade).length > 1; // a split grade's stamp only shares its line with the link on a wide enough card
   return (
-    <article className="stock flex flex-col rounded-[14px]">
+    <article className="stock @container flex flex-col rounded-[14px]">
       <div className="flex flex-col gap-3 p-5">
         <div className="flex items-center justify-between gap-3">
           <TicketLabel as="span" className="text-[10px]">{label}</TicketLabel>
@@ -175,13 +174,13 @@ export function MiniTicket({ f, label = "Admit one" }: { f: TicketFilm; label?: 
         {f.quote && <p className="line-clamp-3 text-[11px] leading-relaxed">“{f.quote}”</p>}
       </div>
       <div aria-hidden className="relative h-0 border-t-2 border-dashed border-perforation"><Notches size="sm" /></div>
-      <div style={gradeStock(f.grade) ? { backgroundColor: gradeStock(f.grade) } : undefined} className="flex items-center justify-between gap-3 rounded-b-[14px] px-5 py-4">
+      <div className={`flex ${split ? "flex-col gap-3 @xs:flex-row @xs:items-center @xs:justify-between" : "items-center justify-between gap-3"} rounded-b-[14px] px-5 py-4`}>
         <div className="flex items-center gap-2.5">
           <TicketLabel as="span" className="text-[9px] [writing-mode:vertical-rl] rotate-180">Grade</TicketLabel>
-          <GradeLine grade={f.grade} className="text-6xl lg:max-xl:text-5xl" />
+          <GradeStampWide grade={f.grade} className="text-6xl lg:max-xl:text-5xl" pad="px-7 py-3" finish={{ ink: true, rosette: true }} />
         </div>
-        <Link href={f.quote ? `/film/${f.filmId}#review` : `/film/${f.filmId}`} className="text-right text-[10px] uppercase tracking-ticket text-ink-muted hover:text-ink">
-          {f.quote ? <>Full<br />review</> : <>View<br />film</>}
+        <Link href={f.quote ? `/film/${f.filmId}#review` : `/film/${f.filmId}`} className={`${split ? "" : "text-right"} text-[10px] uppercase tracking-ticket text-ink-muted hover:text-ink`}>
+          {f.quote ? "Full" : "View"}{split ? " " : <br />}{f.quote ? "review" : "film"}
         </Link>
       </div>
     </article>
