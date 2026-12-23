@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation'
 import { getAdminUser } from '@/lib/auth'
 import { notFound } from 'next/navigation'
 import { query } from '@/lib/db'
-import { getGradeValue } from '@/lib/awards'
+import { getYearRanks } from '@/lib/year-rank'
 import { fetchWikipediaCrew } from '@/lib/wikipedia-crew'
 import { findOrCreatePersonId } from '@/lib/person-lookup'
 import AdminShareCard from '@/components/AdminShareCard'
@@ -87,18 +87,8 @@ export default async function AdminSharePage({ params }: Props) {
 
   let rank: number | undefined
   if (film.grade && film.release_year) {
-    const yearFilmsRes = await query(
-      `SELECT f.film_id, r.grade
-       FROM films f
-       JOIN reviews r ON r.film_id = f.film_id
-       WHERE f.release_year = $1 AND r.grade IS NOT NULL`,
-      [film.release_year]
-    )
-    const sorted = [...yearFilmsRes.rows].sort(
-      (a: any, b: any) => getGradeValue(b.grade) - getGradeValue(a.grade)
-    )
-    const rankIdx = sorted.findIndex((r: any) => r.film_id === film.film_id)
-    if (rankIdx >= 0 && rankIdx < 10) rank = rankIdx + 1
+    const r = (await getYearRanks(film.release_year)).get(film.film_id)?.rank
+    if (r && r <= 10) rank = r
   }
 
   return (

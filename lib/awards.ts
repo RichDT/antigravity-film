@@ -1,5 +1,6 @@
 import { siblingCategory } from './award-merge';
 import { queryCached as query, query as queryUncached } from './db';
+import type { ConsiderationsByYear, YearStats } from './home-rank';
 import { FESTIVAL_COLUMNS, type FestivalPremiere } from './release';
 
 // TYPES
@@ -1226,28 +1227,33 @@ export async function getTopNomineesForCategory(categoryName: string): Promise<H
     }));
 }
 
-export async function getAllRichPicksStats(): Promise<Record<number, Record<string, { wins: number, noms: number }>>> {
+/** Per year and title: Rich Picks wins and nominations, and the best result in a feature category (2 won, 1 nominated, 0 neither). */
+export async function getAllRichPicksStats(): Promise<YearStats> {
     const res = await query(`
         SELECT
             c.year,
             f.title,
             COUNT(DISTINCT (n.ceremony_id, n.category_id, n.film_id)) AS noms,
-            COUNT(DISTINCT CASE WHEN n.win THEN (n.ceremony_id, n.category_id, n.film_id) END) AS wins
+            COUNT(DISTINCT CASE WHEN n.win THEN (n.ceremony_id, n.category_id, n.film_id) END) AS wins,
+            MAX(CASE WHEN cat.name IN ('Live-Action Feature', 'International Feature', 'Animated Feature', 'Documentary')
+                THEN CASE WHEN n.win THEN 2 ELSE 1 END ELSE 0 END)::int AS tier
         FROM nominations n
         JOIN ceremonies c USING (ceremony_id)
         JOIN awards a ON c.award_id = a.award_id
         JOIN organizations o ON a.organization_id = o.organization_id
+        JOIN categories cat ON cat.category_id = n.category_id
         JOIN films f USING (film_id)
         WHERE o.short_name = 'Rich Picks'
         GROUP BY c.year, f.title
     `);
 
-    const stats: Record<number, Record<string, { wins: number, noms: number }>> = {};
+    const stats: YearStats = {};
     for (const row of res.rows) {
         if (!stats[row.year]) stats[row.year] = {};
         stats[row.year][row.title] = {
             wins: parseInt(row.wins || "0", 10),
-            noms: parseInt(row.noms || "0", 10)
+            noms: parseInt(row.noms || "0", 10),
+            tier: row.tier ?? 0
         };
     }
     return stats;
@@ -1455,12 +1461,14 @@ export async function getUpcomingAnticipatedYears(): Promise<number[]> {
     return res.rows.map((r: any) => r.year as number);
 }
 
-/** title (lowercase) → number of categories the film is under consideration in, for a year */
-export async function getConsiderationCounts(year: number): Promise<Record<string, number>> {
-    const res = await queryUncached(
-        `SELECT LOWER(f.title) AS title, COUNT(DISTINCT c.category_id)::int AS n
-         FROM considerations c JOIN films f USING (film_id) WHERE c.year = $1 GROUP BY LOWER(f.title)`, [year]);
-    return Object.fromEntries(res.rows.map((r: any) => [r.title, r.n]));
+/** year → title (lowercase) → number of categories the film is under consideration in */
+export async function getConsiderationsByYear(): Promise<ConsiderationsByYear> {
+    const res = await query(
+        `SELECT c.year, LOWER(f.title) AS title, COUNT(DISTINCT c.category_id)::int AS n
+         FROM considerations c JOIN films f USING (film_id) GROUP BY c.year, LOWER(f.title)`);
+    const out: ConsiderationsByYear = {};
+    for (const r of res.rows) (out[r.year] ??= {})[r.title] = r.n;
+    return out;
 }
 
 export async function getConsiderationYears(): Promise<number[]> {

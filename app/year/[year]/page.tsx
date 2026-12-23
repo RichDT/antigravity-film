@@ -46,7 +46,7 @@ import { considerationRows } from "@/lib/consideration-rows";
 import { getUnseenFilmsForYear } from "@/lib/unseen-films";
 import { queryCached as query } from "@/lib/db";
 import { filmsData as filmsRawData } from "@/lib/films-data";
-import { compareYearFilms, isRankOnlyYear, getYearRanks } from "@/lib/year-rank";
+import { isRankOnlyYear, getRankedYear, getYearRanks } from "@/lib/year-rank";
 import {
   getCategoriesForYear,
   getPreRPCategoriesForYear,
@@ -56,7 +56,6 @@ import {
   OtherAwards,
   AwardStatus,
   formatNamesList,
-  getAllRichPicksStats,
   getFilmIdMap,
   getGradeValue,
   getYearsWithDBReviews,
@@ -576,8 +575,7 @@ export default async function YearPage(props: Props) {
     (filmsRawData as any[]).map((f: any) => parseInt(f.year, 10)).filter((y: number) => !isNaN(y) && y > 1900)
   ));
 
-  const [dbStats, filmIdMap, dbReviewsRes, dbYears, rpFilmNomRes, dbNomYearsRes, unseenFilms, considerationYears, upcomingYears] = await Promise.all([
-    getAllRichPicksStats(),
+  const [filmIdMap, dbReviewsRes, dbYears, rpFilmNomRes, dbNomYearsRes, unseenFilms, considerationYears, upcomingYears] = await Promise.all([
     getFilmIdMap(),
     query(
       `SELECT f.title, r.grade FROM reviews r JOIN films f ON f.film_id = r.film_id WHERE f.release_year = $1 AND r.grade IS NOT NULL AND r.grade != ''`,
@@ -619,8 +617,6 @@ export default async function YearPage(props: Props) {
   const prevYear = currentIndex < allYears.length - 1 ? allYears[currentIndex + 1] : null;
   const nextYear = currentIndex > 0 ? allYears[currentIndex - 1] : null;
 
-  const isDBOnlyYear = !staticYears.includes(year);
-
   // Pre-season: year has considerations but no RP nominations yet
   const hasRPNominations = rpFilmNomRes.rows.length > 0;
   const isUpcomingYear = year > CURRENT_YEAR;
@@ -640,62 +636,11 @@ export default async function YearPage(props: Props) {
     dbGradeMap.set(row.title.toLowerCase(), row.grade);
   }
 
-  // Build RP film-category tier map: title.toLowerCase() → 2 (winner) | 1 (nominee)
-  const rpFilmTierMap = new Map<string, number>();
-  for (const row of rpFilmNomRes.rows) {
-    const key = (row.title as string).toLowerCase();
-    rpFilmTierMap.set(key, row.is_winner ? 2 : Math.max(rpFilmTierMap.get(key) ?? 0, 1));
-  }
-
-  // the same order the tickets' "rank in year" uses (lib/year-rank.ts)
-  function topTenSort(a: { film: string; grade: string; wins: number; noms: number }, b: typeof a, hasGrades: boolean) {
-    return compareYearFilms(a, b, hasGrades, rpFilmTierMap);
-  }
-
-  // 2) Parse Top 10 for the Sidebar
-  // every grade given to the year's films, for the header's grade spread
-  let yearGrades: string[] = [];
-  let currentTop10: Array<{ rank: number; film: string; filmId: number | null; grade: string; wins: number; noms: number }>;
-
-  if (isDBOnlyYear) {
-    const films = dbReviewsRes.rows.map((row: any) => {
-      const stats = dbStats[year]?.[row.title] || { wins: 0, noms: 0 };
-      return {
-        rank: 0,
-        film: row.title,
-        filmId: filmIdMap[`${year}|${row.title.toLowerCase()}`] ?? null,
-        grade: row.grade || "",
-        wins: stats.wins,
-        noms: stats.noms
-      };
-    });
-    yearGrades = films.map((f: any) => f.grade).filter(Boolean);
-    const hasGrades = films.some((f: any) => getGradeValue(f.grade) > 0);
-    currentTop10 = films
-      .sort((a: any, b: any) => topTenSort(a, b, hasGrades))
-      .slice(0, 10)
-      .map((f: any, i: number) => ({ ...f, rank: i + 1 }));
-  } else {
-    const films = (filmsRawData as any[])
-      .filter((f: any) => parseInt(f.year, 10) === year)
-      .map((f: any) => {
-        const stats = dbStats[year]?.[f.title] || { wins: 0, noms: 0 };
-        const grade = dbGradeMap.get(f.title.toLowerCase()) || f.grade || "";
-        return {
-          film: f.title,
-          filmId: filmIdMap[`${year}|${f.title.toLowerCase()}`] ?? null,
-          grade,
-          wins: stats.wins,
-          noms: stats.noms
-        };
-      });
-    yearGrades = films.map((f: any) => f.grade).filter(Boolean);
-    const hasGrades = films.some((f: any) => getGradeValue(f.grade) > 0);
-    currentTop10 = films
-      .sort((a: any, b: any) => topTenSort(a, b, hasGrades))
-      .slice(0, 10)
-      .map((f: any, i: number) => ({ ...f, rank: i + 1 }));
-  }
+  // 2) The Top 10 for the sidebar, in the one order every page uses; yearGrades is every grade given to the
+  // year's films, for the header's grade spread
+  const rankedFilms = (await getRankedYear(year)).map(f => ({ ...f, grade: f.grade === "-" ? "" : f.grade }));
+  const yearGrades = rankedFilms.map(f => f.grade).filter(Boolean);
+  const currentTop10 = rankedFilms.filter(f => f.rank <= 10);
 
   // 3) Load category data — for pre-RP years derive from external org nominations
   const [categories, yearHonors] = await Promise.all([
@@ -838,7 +783,7 @@ export default async function YearPage(props: Props) {
             </h2>
             <div className="stock rounded-[14px] overflow-hidden">
               {currentTop10.map((item, i) => (
-                <div key={item.rank} className={`flex items-center gap-2.5 py-2.5 px-3 hover:bg-secondary transition-colors ${i > 0 ? "border-t-2 border-dotted border-perforation" : ""}`}>
+                <div key={item.key} className={`flex items-center gap-2.5 py-2.5 px-3 hover:bg-secondary transition-colors ${i > 0 ? "border-t-2 border-dotted border-perforation" : ""}`}>
                   <span className="font-display text-xl font-black w-6 text-center tabular-nums">{item.rank}</span>
                   <GradeHex grade={item.grade} />
                   <div className="flex-1 min-w-0">

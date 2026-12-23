@@ -16,7 +16,7 @@ import { HomeSearch } from "@/components/HomeSearch";
 import { FestivalBadge, groupBySource, ReleaseLine } from "@/components/AnticipationBoard";
 import type { AnticipationFilm } from "@/lib/awards";
 import type { YearSummary, PeerWin, PreTop, RpNominee } from "@/lib/home-data";
-import { rankYear, gv, type TopItem, type TicketInfo } from "@/lib/home-rank";
+import { rankYear, gv, type ConsiderationsByYear, type TopItem, type TicketInfo, type YearStats } from "@/lib/home-rank";
 import { gradeSquareBackground } from "@/lib/grade-tints";
 import { HeroCarousel, MiniTicket, type TicketFilm } from "@/components/home/HeroTicket";
 
@@ -183,7 +183,8 @@ function StillRow({ f, dense = false, links = false }: { f: AnticipationFilm; de
 // ── the homepage variations ───────────────────────────────────────────────
 type Props = {
   rawFilmsData: any[];
-  dbStats: Record<number, Record<string, { wins: number; noms: number }>>;
+  dbStats: YearStats;
+  considerationsByYear: ConsiderationsByYear;
   filmIdMap: Record<string, number>;
   dbFilmsData: Array<{ release_year: number; title: string; grade: string; film_id: number }>;
   topFilmsPerYear: Array<{ year: number; title: string }>;
@@ -201,7 +202,7 @@ type Props = {
 type Metric = "graded" | "aCount" | "nominated" | "awarded" | "dominance";
 
 export default function YearLens(p: Props) {
-  const { rawFilmsData, dbStats, filmIdMap, dbFilmsData, anticipationFilms, prevAnticipation, anticipationYear, considerationCounts, summaries, peers, preTop, rpNoms } = p;
+  const { rawFilmsData, dbStats, considerationsByYear, filmIdMap, dbFilmsData, anticipationFilms, prevAnticipation, anticipationYear, considerationCounts, summaries, peers, preTop, rpNoms } = p;
   const asc = useMemo(() => [...summaries].sort((a, b) => a.yr - b.yr), [summaries]);
   const byYear = useMemo(() => new Map(summaries.map(s => [s.yr, s])), [summaries]);
   const [selected, setSelected] = useState(anticipationYear);
@@ -221,10 +222,10 @@ export default function YearLens(p: Props) {
   const topTen = useMemo(() => {
     const cache = new Map<number, TopItem[]>();
     return (year: number): TopItem[] => {
-      if (!cache.has(year)) cache.set(year, rankYear(year, { rawFilmsData, dbStats, filmIdMap, dbFilmsData }));
+      if (!cache.has(year)) cache.set(year, rankYear(year, { rawFilmsData, dbStats, considerationsByYear, filmIdMap, dbFilmsData }));
       return cache.get(year)!;
     };
-  }, [rawFilmsData, dbStats, filmIdMap, dbFilmsData]);
+  }, [rawFilmsData, dbStats, considerationsByYear, filmIdMap, dbFilmsData]);
 
   const asTicket = (filmId: number, title: string, year: number, grade: string, extra: Partial<TicketFilm> = {}): TicketFilm =>
     ({ filmId, title, year, grade, ...(p.tickets[filmId] ?? { directors: [], writers: [], quote: null }), ...extra });

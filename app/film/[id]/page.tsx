@@ -6,9 +6,7 @@ import {
   CATEGORY_ICON_MAPPING,
   CATEGORY_GROUPS_MAPPING,
   formatNamesList,
-  getAllRichPicksStats,
   getFilmIdsForStaticBuild,
-  getGradeValue,
   getExternalAwardsForYears,
   computeBadgesFromBatch,
   buildAwardContextsFromBatch,
@@ -105,7 +103,7 @@ export default async function FilmPage(props: Props) {
   const filmId = parseInt(params.id, 10);
   if (isNaN(filmId)) return notFound();
 
-  const [filmRes, nomRes, crewRes, dbStats, reviewRes, reverseMap, undividedScreenplay, screenplaySources] = await Promise.all([
+  const [filmRes, nomRes, crewRes, reviewRes, reverseMap, undividedScreenplay, screenplaySources] = await Promise.all([
     query(`
     SELECT 
       f.film_id as id, 
@@ -190,7 +188,6 @@ export default async function FilmPage(props: Props) {
     ORDER BY c.year DESC, (o.short_name = 'Rich Picks') DESC, n.win DESC, o.short_name ASC
   `, [filmId]),
     query(`SELECT person_id, crew_role FROM film_crew WHERE film_id = $1`, [filmId]),
-    getAllRichPicksStats(),
     query(`SELECT grade, review_text, pull_quote FROM reviews WHERE film_id = $1`, [filmId]),
     getReverseCanonicalMap(),
     getUndividedScreenplayCanonicals(),
@@ -199,25 +196,6 @@ export default async function FilmPage(props: Props) {
 
   if (filmRes.rowCount === 0) return notFound();
   const film = filmRes.rows[0];
-
-  const yearStat = dbStats[film.release_year] || {};
-  let grade = "";
-  let topTenRank = null as number | null;
-  let overview = "";
-
-  const allYearFilms = (filmsRawData as any[])
-    .filter((f: any) => parseInt(f.year, 10) === film.release_year)
-    .map((f: any) => {
-      const stats = yearStat[f.title] || { wins: 0, noms: 0 };
-      return { ...f, wins: stats.wins, noms: stats.noms };
-    })
-    .sort((a: any, b: any) => {
-      const valA = getGradeValue(a.grade);
-      const valB = getGradeValue(b.grade);
-      if (valB !== valA) return valB - valA;
-      if (b.wins !== a.wins) return b.wins - a.wins;
-      return b.noms - a.noms;
-    });
 
   // DB reviews table is the authoritative grade source; films.json is fallback for legacy data
   const dbGrade = reviewRes.rows[0]?.grade || "";
@@ -235,33 +213,15 @@ export default async function FilmPage(props: Props) {
     }
   }
 
-  const filmJsonIndex = allYearFilms.findIndex((f: any) => f.title === film.title);
-  if (filmJsonIndex !== -1) {
-    const jsonFilm = allYearFilms[filmJsonIndex];
-    grade = dbGrade || jsonFilm.grade || "";
-    overview = jsonFilm.overview || "";
-    if (filmJsonIndex < 10 && grade) {
-      topTenRank = filmJsonIndex + 1;
-    }
-  } else {
-    grade = dbGrade;
-    // Years kept only in the database (2026 on): rank among that year's graded films, the same
-    // ordering the year page's Top 10 uses (grade, then Rich Picks wins, then nominations)
-    if (grade && allYearFilms.length === 0) {
-      const yearReviews = await query(
-        `SELECT f.title, r.grade FROM reviews r JOIN films f ON f.film_id = r.film_id
-         WHERE f.release_year = $1 AND r.grade IS NOT NULL AND r.grade != ''`, [film.release_year]);
-      const ranked = yearReviews.rows
-        .map((row: any) => ({ title: row.title as string, grade: row.grade as string, ...(yearStat[row.title] || { wins: 0, noms: 0 }) }))
-        .sort((a: any, b: any) => (getGradeValue(b.grade) - getGradeValue(a.grade)) || (b.wins - a.wins) || (b.noms - a.noms));
-      const idx = ranked.findIndex((r: any) => r.title === film.title);
-      if (idx >= 0 && idx < 10) topTenRank = idx + 1;
-    }
-  }
+  const jsonFilm = (filmsRawData as any[]).find((f: any) => parseInt(f.year, 10) === film.release_year && f.title === film.title);
+  const grade: string = dbGrade || jsonFilm?.grade || "";
+  const overview: string = jsonFilm?.overview || "";
+  // where the film stands in its year; tied films share a number
+  const ranking = film.release_year && (grade || isRankOnlyYear(film.release_year)) ? (await getYearRanks(film.release_year)).get(filmId) ?? null : null;
+  const topTenRank = grade && ranking && ranking.rank <= 10 ? ranking.rank : null;
 
   // 2012–2014 have no grades on record: the ticket shows the film's rank in its year instead
-  const yearRank = !grade && film.release_year && isRankOnlyYear(film.release_year)
-    ? (await getYearRanks(film.release_year)).get(filmId) ?? null : null;
+  const yearRank = !grade ? ranking : null;
 
   const rawAllNominations = nomRes.rows;
   const personRoleInferenceMap = new Map<number, Set<string>>();
