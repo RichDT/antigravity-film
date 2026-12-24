@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
-import { Ticket, TicketLabel, TicketRows, GradeStamp, GradeStampWide, SMALL_FINISH, Notches, StubContent, pillClass, gradeParts } from "@/components/admit-one/ticket";
+import { Ticket, TicketLabel, TicketRows, GradeStamp, GradeStampWide, Notches, StubContent, pillClass, gradeParts } from "@/components/admit-one/ticket";
 import type { TicketInfo } from "@/lib/home-rank";
 import { Courier_Prime, Nothing_You_Could_Do } from "next/font/google";
 
@@ -71,8 +71,8 @@ function HeroTicket({ f, live }: { f: TicketFilm; live: boolean }) {
       // tickets with a quote are all as tall as the tallest, so spare height is shared out between the parts
       bodyClassName="justify-between"
       stub={
-        <StubContent label="Grade" line={<div style={setByHand(f.filmId, 31, 3, 2, 1.6)}><GradeStampWide grade={f.grade} className={HERO_SIZE} /></div>}
-          mark={<div className="-mx-6" style={setByHand(f.filmId, 41, 7, 8, 4.5)}><GradeStamp grade={f.grade} /></div>}>
+        <StubContent label="Grade" line={<div style={setByHand(f.filmId, 31, 2, 1, 1)}><GradeStampWide grade={f.grade} className={HERO_SIZE} /></div>}
+          mark={<div className="-mx-6" style={setByHand(f.filmId, 41, 4, 4, 2.5)}><GradeStamp grade={f.grade} /></div>}>
           <Link href={f.quote ? `/film/${f.filmId}#review` : `/film/${f.filmId}`} tabIndex={live ? 0 : -1} className={pillClass(true)}>
             {f.quote ? "Read the review" : "View the film"}
           </Link>
@@ -80,7 +80,7 @@ function HeroTicket({ f, live }: { f: TicketFilm; live: boolean }) {
       }
     >
       <div className="flex items-center justify-between gap-4">
-        <TicketLabel as="span">Admit one · No. {f.rank} so far</TicketLabel>
+        <TicketLabel as="span">Admit one</TicketLabel>
         <TicketLabel as="span">{f.year}</TicketLabel>
       </div>
       <h2 className={`font-display ${HERO_SIZE} font-black uppercase leading-[0.85] text-balance break-words`}>
@@ -213,7 +213,7 @@ export function MiniTicket({ f, label = "Admit one" }: { f: TicketFilm; label?: 
       <div className={`flex ${split ? "flex-col gap-3 @xs:flex-row @xs:items-center @xs:justify-between" : "items-center justify-between gap-3"} rounded-b-[14px] px-5 py-4`}>
         <div className="flex items-center gap-2.5">
           <TicketLabel as="span" className="text-[9px] [writing-mode:vertical-rl] rotate-180">Grade</TicketLabel>
-          <GradeStampWide grade={f.grade} className="text-6xl lg:max-xl:text-5xl" pad="px-7 py-3" finish={SMALL_FINISH} />
+          <GradeStampWide grade={f.grade} className="text-6xl lg:max-xl:text-5xl" pad="px-7 py-3" />
         </div>
         <Link href={f.quote ? `/film/${f.filmId}#review` : `/film/${f.filmId}`} className={`${split ? "" : "text-right"} text-[10px] uppercase tracking-ticket text-ink-muted hover:text-ink`}>
           {f.quote ? "Full" : "View"}{split ? " " : <br />}{f.quote ? "review" : "film"}
