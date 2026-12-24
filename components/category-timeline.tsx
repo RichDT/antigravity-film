@@ -261,7 +261,7 @@ function NomineeRow({
       )}
       <div className="flex-1 min-w-0">
         <div className="flex items-center flex-wrap gap-x-2">
-          <span className={`text-sm ${isWinner && hasRichPick ? "font-semibold text-foreground drop-shadow-sm whitespace-nowrap" : "text-foreground/90 whitespace-nowrap"}`}>
+          <span className={`text-sm ${isWinner && hasRichPick ? "font-semibold text-foreground drop-shadow-sm" : "text-foreground/90"}`}>
             {typeof highlightText === 'string' && !isActing && nominee.film ? (
               <Link href={nominee.film_id ? `/film/${nominee.film_id}` : `/search?q=${encodeURIComponent(nominee.film)}`} className="touch-target hover:text-accent hover:underline transition-colors">{highlightText}</Link>
             ) : highlightText}
