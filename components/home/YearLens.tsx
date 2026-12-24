@@ -19,6 +19,9 @@ import type { YearSummary, PeerWin, PreTop, RpNominee } from "@/lib/home-data";
 import { rankYear, gv, type ConsiderationsByYear, type TopItem, type TicketInfo, type YearStats } from "@/lib/home-rank";
 import { HeroCarousel, MiniTicket, type TicketFilm } from "@/components/home/HeroTicket";
 
+/** Joins names as "A, B, and C". */
+const AND = new Intl.ListFormat("en-US", { type: "conjunction" });
+
 // ── shared helpers ───────────────────────────────────────────────────────
 
 /** "11, including Live-Action Feature, Directing, and Editing": the count, then the most prominent categories (Oxford comma). */
@@ -234,16 +237,18 @@ export default function YearLens(p: Props) {
   }, [peers]);
   // Per-year measures for the timeline: grades (quality across years) and Rich Picks spread (concentration within a year)
   const yearStats = useMemo(() => {
-    const m = new Map<number, { graded: number; aLevel: number; nominated: number; awarded: number; wins: number; topWins: number; topWinner: string }>();
+    const m = new Map<number, { graded: number; aLevel: number; nominated: number; awarded: number; wins: number; topWins: number; topWinners: string[] }>();
     for (const s of asc) {
       const st = rawFilmsData.filter(f => String(f.year).trim() === String(s.yr)).map(f => gv(f.grade)).filter(Boolean);
       const vals = st.length ? st : dbFilmsData.filter(f => f.release_year === s.yr).map(f => gv(f.grade)).filter(Boolean);
       const films = Object.entries(dbStats[s.yr] ?? {});
-      const top = films.reduce<[string, { wins: number; noms: number }] | null>((b, f) => !b || f[1].wins > b[1].wins ? f : b, null);
+      const topWins = Math.max(0, ...films.map(([, x]) => x.wins));
       m.set(s.yr, {
         graded: s.reviewed, aLevel: vals.filter(v => v >= 12.5).length, // A- // B+ and above
         nominated: films.filter(([, x]) => x.noms > 0).length, awarded: films.filter(([, x]) => x.wins > 0).length,
-        wins: films.reduce((a, [, x]) => a + x.wins, 0), topWins: top?.[1].wins ?? 0, topWinner: top?.[0] ?? "",
+        wins: films.reduce((a, [, x]) => a + x.wins, 0), topWins,
+        // films tied for the most wins, alphabetically
+        topWinners: topWins ? films.filter(([, x]) => x.wins === topWins).map(([t]) => t).sort((a, b) => a.localeCompare(b)) : [],
       });
     }
     return m;
@@ -292,7 +297,7 @@ export default function YearLens(p: Props) {
     if (metric === "aCount") return `${y.aLevel} ${y.aLevel === 1 ? "film" : "films"} graded A- // B+ or higher`;
     if (metric === "nominated") return y.nominated ? `${y.nominated} distinct films nominated` : "no nominations yet";
     if (metric === "awarded") return y.awarded ? `${y.awarded} distinct films awarded` : "no winners yet";
-    return y.wins ? `${y.topWinner} took ${y.topWins} of ${y.wins} wins (${Math.round(100 * y.topWins / y.wins)}%)` : "no winners yet";
+    return y.wins ? `${AND.format(y.topWinners)} ${y.topWinners.length > 1 ? "each " : ""}took ${y.topWins} of ${y.wins} wins (${Math.round(100 * y.topWins / y.wins)}%)` : "no winners yet";
   };
   const METRICS: [Metric, string, string][] = [
     ["graded", "Films graded", "How many films Rich graded"],
@@ -480,7 +485,6 @@ export default function YearLens(p: Props) {
   const numbers = shown >= RP_START && (() => {
     const stillN = stillList(shown).length;
     const ys = yearStats.get(shown)!;
-    const topId = filmIdMap[`${shown}|${ys.topWinner.toLowerCase()}`];
     type Cell = { n: number; l: string; blue?: boolean; m?: Metric };
     const cells: Cell[] = st === "decided"
       ? [{ n: ys.graded, l: "films graded", m: "graded" }, { n: ys.aLevel, l: "A-level films", m: "aCount" }, { n: ys.nominated, l: "distinct films nominated", m: "nominated" }]
@@ -498,7 +502,11 @@ export default function YearLens(p: Props) {
         </div>
         {st === "decided" && ys.topWins > 0 && (
           <p className="mt-2 text-center text-[11px] text-muted-foreground">
-            Biggest winner: {topId ? <Link href={`/film/${topId}`} className="text-foreground/85 underline underline-offset-2 hover:text-accent">{ys.topWinner}</Link> : <span className="text-foreground/85">{ys.topWinner}</span>}, {ys.topWins} of {ys.wins} wins ({Math.round(100 * ys.topWins / ys.wins)}%)
+            {ys.topWinners.length > 1 ? "Biggest winners" : "Biggest winner"}: {AND.formatToParts(ys.topWinners).map((part, i) => {
+              if (part.type === "literal") return part.value;
+              const id = filmIdMap[`${shown}|${part.value.toLowerCase()}`];
+              return id ? <Link key={i} href={`/film/${id}`} className="text-foreground/85 underline underline-offset-2 hover:text-accent">{part.value}</Link> : <span key={i} className="text-foreground/85">{part.value}</span>;
+            })}, {ys.topWins} of {ys.wins} wins{ys.topWinners.length > 1 && " each"} ({Math.round(100 * ys.topWins / ys.wins)}%)
           </p>
         )}
       </div>
