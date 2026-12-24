@@ -1,48 +1,11 @@
-// The camera aperture engraved in the grade stamps: overlapping blades around an opening, drawn about the centre of a
-// hexagon 100 wide. Everything is flat ink, laid on more or less thickly, as one inked stamp would print it.
-
-type Shape = { blades: number; opening: number; turn: number; bend: number };
-/** `blades` how many; `opening` its radius; `turn` in degrees; `bend` how far each blade's edge curves, in degrees. */
-export const APERTURES = {
-  straight: { blades: 6, opening: 25, turn: 10, bend: 0 },
-  curved: { blades: 6, opening: 24, turn: 22, bend: 38 },
-  eight: { blades: 8, opening: 25, turn: 8, bend: 40 },
-} satisfies Record<string, Shape>;
-export type ApertureName = keyof typeof APERTURES;
+// The camera aperture engraved in the grade stamps: eight curved blades around an opening, in line work only. The art is
+// public/textures/stamp-aperture-*.svg, drawn by film-criticism/admit-one-design/grade-stamp/aperture_lines.py on a field
+// 250 wide, with the stamp's hexagon (100 wide) at its centre.
+export const APERTURES = ["fan", "contour", "hatch"] as const;
+export type ApertureName = (typeof APERTURES)[number];
 /** The one in use. */
-export const APERTURE: ApertureName = "curved";
+export const APERTURE: ApertureName = "contour";
+export const apertureFile = (name: ApertureName) => `/textures/stamp-aperture-${name}.svg`;
 
-export type ApertureArt = { fills: { d: string; o: number }[]; edges: string };
-const CX = 50, CY = 100 / Math.sqrt(3), RAD = Math.PI / 180;
-const f = (n: number) => +n.toFixed(1);
-
-function draw({ blades: n, opening: r, turn, bend }: Shape): ApertureArt {
-  const step = 360 / n;
-  const corner = (k: number) => [CX + r * Math.cos((turn + k * step) * RAD), CY + r * Math.sin((turn + k * step) * RAD)];
-  // a blade's edge runs along one side of the opening and on past its corner, curving, to beyond any stamp's border
-  const run = (k: number, swing = 0) => {
-    const [x, y] = corner(k + 1), a = turn + k * step + 90 + step / 2 + swing;
-    const go = ([px, py]: number[], deg: number, len: number) => [px + len * Math.cos(deg * RAD), py + len * Math.sin(deg * RAD)];
-    const c = go([x, y], a, 32), e = go(c, a + bend, 36), z = go(e, a + bend, 300);
-    return [[x, y], c, e, z].map((p) => p.map(f).join(","));
-  };
-  const out = ([p, c, e, z]: string[]) => `${p}Q${c} ${e}L${z}`;
-  const back = ([p, c, e, z]: string[]) => `L${z}L${e}Q${c} ${p}`;
-  const fills: ApertureArt["fills"] = [];
-  for (let k = 0; k < n; k++) {
-    // the blade itself, a little lighter or heavier as it faces the light, then the shadow of the blade lying over it
-    fills.push({ d: `M${out(run(k))}${back(run(k + 1))}Z`, o: +(0.2 + 0.13 * Math.cos((turn + (k + 1) * step - 60) * RAD)).toFixed(2) });
-    for (const share of [0.42, 0.2]) fills.push({ d: `M${out(run(k))}${back(run(k, step * share))}Z`, o: 0.24 });
-  }
-  const edges = Array.from({ length: n }, (_, k) => `M${corner(k).map(f).join(",")}L${out(run(k))}`).join("");
-  return { fills, edges };
-}
-
-export const apertureArt = Object.fromEntries(Object.entries(APERTURES).map(([k, s]) => [k, draw(s)])) as Record<ApertureName, ApertureArt>;
-
-/** The same art as a CSS mask, on a field wide enough for the low, wide stamps (500 x 200, the opening at its centre). */
-export const apertureMask = (name: ApertureName) => {
-  const { fills, edges } = apertureArt[name];
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='-200 ${f(CY - 100)} 500 200'>${fills.map((s) => `<path d='${s.d}' fill-opacity='${s.o}'/>`).join("")}<path d='${edges}' fill='none' stroke='black' stroke-width='1'/></svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-};
+/** The same blades with fewer lines, for a hexagon a few dozen pixels wide. */
+export const SMALL_APERTURE = "M74.8,61.2 70.4,68.6 66.0,76.1 61.0,83.9 55.1,91.3 48.4,98.0 41.0,104.0 32.7,109.2 23.6,113.8 13.9,117.6M65.0,77.7 56.7,79.9 48.4,82.0 39.3,84.0 29.9,85.1 20.4,85.1 10.9,84.0 1.3,81.9 -1.9,81.0M46.5,82.5 39.1,78.1 31.7,73.8 23.8,68.7 16.4,62.9 9.8,56.2 3.8,48.7 -1.5,40.4M30.0,72.8 27.9,64.4 25.7,56.1 23.7,47.0 22.6,37.6 22.6,28.2 23.7,18.7 25.8,9.1 29.0,-0.6 29.4,-1.7M25.2,54.3 29.6,46.8 34.0,39.4 39.0,31.5 44.9,24.2 51.6,17.5 59.0,11.5 67.3,6.2 76.4,1.7 86.1,-2.2M35.0,37.8 43.3,35.6 51.6,33.5 60.7,31.4 70.1,30.4 79.6,30.4 89.1,31.4 98.7,33.6 101.9,34.5M53.5,33.0 60.9,37.3 68.3,41.7 76.2,46.7 83.6,52.6 90.2,59.3 96.2,66.8 101.5,75.1M70.0,42.7 72.1,51.0 74.3,59.4 76.3,68.5 77.4,77.8 77.4,87.3 76.3,96.8 74.2,106.4 71.0,116.1 70.6,117.1M45.1,93.0 36.5,97.2 27.3,100.5 17.4,102.9 7.0,104.5 -1.9,105.4M53.8,83.5 44.9,86.7 35.7,89.0 26.1,90.2 16.1,90.4 5.7,89.7 -1.8,88.6M21.6,79.2 12.5,76.1 3.7,71.9 -1.1,69.1M34.5,78.7 25.9,74.7 17.8,69.7 10.1,63.8 2.9,56.9 -1.7,51.7M14.7,52.8 10.5,44.2 7.2,35.0 4.8,25.2 3.3,14.7 2.3,5.8 1.5,-2.2M24.2,61.5 21.0,52.7 18.8,43.4 17.5,33.8 17.3,23.8 18.1,13.5 19.4,4.0 20.3,-2.0M28.5,29.3 31.7,20.3 35.8,11.4 41.1,2.8 44.4,-2.0M29.1,42.2 33.1,33.6 38.0,25.5 44.0,17.9 50.9,10.6 58.7,3.8 66.4,-1.9M54.9,22.4 63.5,18.3 72.7,15.0 82.6,12.5 93.0,11.0 101.9,10.0M46.2,31.9 55.1,28.7 64.3,26.5 73.9,25.3 83.9,25.0 94.3,25.8 101.8,26.8M78.4,36.2 87.5,39.4 96.3,43.6 101.1,46.3M65.5,36.8 74.1,40.8 82.2,45.8 89.9,51.7 97.1,58.6 101.7,63.7M85.3,62.6 89.5,71.2 92.8,80.5 95.2,90.3 96.7,100.7 97.7,109.7 98.5,117.6M75.8,53.9 79.0,62.8 81.2,72.0 82.5,81.7 82.7,91.6 81.9,102.0 80.6,111.5 79.7,117.4M71.5,86.2 68.3,95.2 64.2,104.0 58.9,112.7 55.6,117.4M70.9,73.3 66.9,81.8 62.0,89.9 56.0,97.6 49.1,104.8 41.3,111.6 33.6,117.4";
