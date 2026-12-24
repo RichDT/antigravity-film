@@ -480,6 +480,7 @@ export default function YearLens(p: Props) {
   const numbers = shown >= RP_START && (() => {
     const stillN = stillList(shown).length;
     const ys = yearStats.get(shown)!;
+    const topId = filmIdMap[`${shown}|${ys.topWinner.toLowerCase()}`];
     type Cell = { n: number; l: string; blue?: boolean; m?: Metric };
     const cells: Cell[] = st === "decided"
       ? [{ n: ys.graded, l: "films graded", m: "graded" }, { n: ys.aLevel, l: "A-level films", m: "aCount" }, { n: ys.nominated, l: "distinct films nominated", m: "nominated" }]
@@ -497,7 +498,7 @@ export default function YearLens(p: Props) {
         </div>
         {st === "decided" && ys.topWins > 0 && (
           <p className="mt-2 text-center text-[11px] text-muted-foreground">
-            Biggest winner: <span className="text-foreground/85">{ys.topWinner}</span>, {ys.topWins} of {ys.wins} wins ({Math.round(100 * ys.topWins / ys.wins)}%)
+            Biggest winner: {topId ? <Link href={`/film/${topId}`} className="text-foreground/85 underline underline-offset-2 hover:text-accent">{ys.topWinner}</Link> : <span className="text-foreground/85">{ys.topWinner}</span>}, {ys.topWins} of {ys.wins} wins ({Math.round(100 * ys.topWins / ys.wins)}%)
           </p>
         )}
       </div>
