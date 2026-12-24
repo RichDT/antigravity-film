@@ -181,14 +181,18 @@ function hexLetters(parts: string[], max: number, clear = 11) {
 
 const LOWER_HALF = `0,${HEX_Q * 3} 100,${HEX_Q} 100,${HEX_Q * 3} 50,${HEX_H}`
 
+/** The camera iris printed on a sticker: `iris` open wide, `iris-closed` nearly shut, `iris-turning` six curling arms around a small opening. */
+export type StickerIris = 'iris' | 'iris-closed' | 'iris-turning'
+const IRIS: StickerIris = 'iris'
+
 /** A small grade sticker, for lists: a hexagon of the grade's own colour with a coarser iris, one ruled edge, and the same gloss. */
-export function HexGrade({ grade, className = 'h-[46px] w-10' }: { grade: string | null | undefined; className?: string }) {
+export function HexGrade({ grade, iris = IRIS, className = 'h-[46px] w-10' }: { grade: string | null | undefined; iris?: StickerIris; className?: string }) {
   const parts = gradeParts(grade), [a, b] = inks(parts)
   return (
     <svg role="img" aria-label={`Grade: ${parts.join(' / ') || 'none'}`} viewBox={`0 0 100 ${HEX_H}`} fill="currentColor" className={cn('clip-hexagon shrink-0 text-ink', className)}>
       <polygon points={HEX} fill={a} />
       {parts.length > 1 && <polygon points={LOWER_HALF} fill={b} />}
-      <image href="/textures/sticker-iris-small.svg" width="100" height={HEX_H} />
+      <image href={`/textures/sticker-${iris}-small.svg`} width="100" height={HEX_H} />
       <polygon points={HEX} fill="none" stroke="currentColor" strokeWidth="1.8" transform={`translate(4 ${(HEX_H / 2) * 0.08}) scale(0.92)`} />
       <image href="/textures/sticker-gloss.svg" width="100" height={HEX_H} />
       {parts.length > 1 && <line x1="0" y1={HEX_Q * 3} x2="100" y2={HEX_Q} stroke="currentColor" strokeWidth="4" />}
@@ -201,7 +205,7 @@ export function HexGrade({ grade, className = 'h-[46px] w-10' }: { grade: string
 export type StickerShine = 'gloss' | 'streak' | 'dome'
 
 /** How a sticker is finished: `double` rules its edge twice, `lift` casts the faint shadow of its edge on the ticket, `border` leaves a white die-cut edge. */
-export type StickerFinish = { shine?: StickerShine; double?: boolean; lift?: boolean; border?: boolean }
+export type StickerFinish = { iris?: StickerIris; shine?: StickerShine; double?: boolean; lift?: boolean; border?: boolean }
 const STICKER_FINISH: StickerFinish = { shine: 'streak', double: true, lift: true }
 /** For stickers too small to hold two rules clear of the letters. */
 export const SMALL_FINISH: StickerFinish = { shine: 'streak', lift: true }
@@ -223,7 +227,7 @@ export function GradeStamp({ grade, font = 96, finish = STICKER_FINISH, classNam
       className={cn('h-[318px] w-[276px] shrink-0 text-ink', finish.lift && LIFT, className)}>
       <polygon points={HEX} fill={a} />
       {parts.length > 1 && <polygon points={LOWER_HALF} fill={b} />}
-      <image href="/textures/sticker-iris.svg" width="100" height={HEX_H} />
+      <image href={`/textures/sticker-${finish.iris ?? IRIS}.svg`} width="100" height={HEX_H} />
       {/* most of the shine lies under the lettering, which stays dark; a trace passes over it */}
       {shine(1)}
       {rule(3, 0.7)}
@@ -257,7 +261,7 @@ export function GradeStampWide({ grade, finish = STICKER_FINISH, className, pad 
     <div className={cn('w-fit text-ink', finish.lift && LIFT, className)}>
       <div className={cn('relative isolate flex items-center overflow-hidden justify-center', pad)} style={{ clipPath: `polygon(${pts(0)})`, backgroundColor: a, ...style }}>
         <GradeLine grade={grade} after={parts.length > 1 ? b : undefined} />
-        <span aria-hidden className="absolute inset-0 -z-10 bg-[url(/textures/sticker-iris-wide.svg)] bg-center bg-no-repeat" style={{ backgroundSize: '10em auto' }} />
+        <span aria-hidden className="absolute inset-0 -z-10 bg-center bg-no-repeat" style={{ backgroundImage: `url(/textures/sticker-${finish.iris ?? IRIS}-wide.svg)`, backgroundSize: '10em auto' }} />
         {rules.map(([d, w]) => <span key={d} aria-hidden className="absolute inset-0 -z-10 bg-ink" style={{ clipPath: `polygon(evenodd, ${pts(d)}, ${pts(d + w)})` }} />)}
         {finish.shine && ['-z-10', 'opacity-30'].map((c) => <span key={c} aria-hidden className={cn('pointer-events-none absolute inset-0', c)} style={{ backgroundImage: WIDE_SHINE }} />)}
       </div>
