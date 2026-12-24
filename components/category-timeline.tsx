@@ -1,9 +1,9 @@
 'use client';
 
-import { categoryLabel } from "@/lib/category-label";
+import { categoryLabel, filmRoles, roleLabel } from "@/lib/category-label";
 import { CARD_TONE } from "@/components/admit-one/card-tone";
 import React, { useEffect, useRef, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, Trophy } from 'lucide-react';
 import Link from 'next/link';
 import { OtherAwardsRow, LinkedNamesList } from "@/components/award-icons";
 import type { YearData, Nominee } from "@/lib/awards";
@@ -71,20 +71,38 @@ function NomineeRow({
   let highlightText: React.ReactNode = nominee.name;
   let secondaryContent: React.ReactNode = null;
 
+  // up for several films in the category: names once, each film on its own line (with its own badges)
+  const severalFilms = nominee.performances && nominee.performances.length > 1 ? nominee.performances : null;
+  // won for some of the films but not all: the trophy goes beside those
+  const wonForSome = isWinner && !!severalFilms?.some(p => p.win) && !!severalFilms?.some(p => !p.win);
+  const filmLines = severalFilms && (
+    <div className="flex flex-col gap-0.5 mt-1">
+      {severalFilms.map((perf, idx) => (
+        <div key={idx} className="text-xs text-muted-foreground leading-snug flex flex-wrap items-center gap-x-2">
+          <span>
+            {perf.character && <>as {perf.character} in{" "}</>}
+            <Link href={perf.film_id ? `/film/${perf.film_id}` : `/search?q=${encodeURIComponent(perf.film)}`} className="touch-target text-foreground/80 hover:text-accent hover:underline transition-colors">{perf.film}</Link>
+            {perf.source && <> based on {formatAdaptedSource(perf.source)}</>}
+            {wonForSome && perf.win && <Trophy role="img" aria-label="Won" className="inline-block w-3 h-3 ml-1 -mt-0.5 text-ink" strokeWidth={2.25} />}
+          </span>
+          {!isActing && perf.badges && Object.keys(perf.badges).length > 0 && (
+            <span className="text-foreground">
+              <OtherAwardsRow awards={perf.badges} categoryName={categoryName} categoryGroup={categoryGroup} awardContexts={awardContexts} currentFilm={perf.film}
+                peopleIds={nominee.contributors?.map(c => c.id).filter((id): id is number => id != null) ?? []} />
+            </span>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+
   if (categoryGroup === "film") {
     highlightText = nominee.film;
     if (nominee.contributors && nominee.contributors.length > 0) {
-      const rolesMap = new Map<string, { id?: number; name: string }[]>();
-      nominee.contributors.forEach(c => {
-        const r = c.role || "Producer";
-        if (!rolesMap.has(r)) rolesMap.set(r, []);
-        rolesMap.get(r)!.push({ id: c.id, name: c.name });
-      });
-      secondaryContent = Array.from(rolesMap.entries()).map(([role, names]) => {
-        const displayRole = (names.length > 1 && !role.includes('&') && !role.endsWith('s')) ? `${role}s` : role;
+      secondaryContent = filmRoles(categoryName, nominee.contributors).map(([role, names]) => {
         return (
           <div key={role} className="text-xs text-muted-foreground leading-snug mt-0.5 group-hover:text-foreground/70 transition-colors">
-            <span className="font-medium mr-1">{displayRole}:</span> <LinkedNamesList people={names} className="touch-target hover:text-accent hover:underline transition-colors" />
+            {role && <span className="font-medium mr-1">{roleLabel(role, names.length)}:</span>} <LinkedNamesList people={names} className="touch-target hover:text-accent hover:underline transition-colors" />
           </div>
         );
       });
@@ -150,7 +168,7 @@ function NomineeRow({
     secondaryContent = (
       <>
         <div className="text-xs text-muted-foreground leading-snug mt-0.5">
-          <span className="italic">{nominee.film}</span>{sourceStr}
+          {!severalFilms && <><span className="italic">{nominee.film}</span>{sourceStr}</>}
         </div>
         {writers}
       </>
@@ -187,7 +205,7 @@ function NomineeRow({
 
     secondaryContent = (
       <>
-        <div className="text-xs text-muted-foreground leading-snug mt-0.5"><span className="italic">{nominee.film}</span></div>
+        {!severalFilms && <div className="text-xs text-muted-foreground leading-snug mt-0.5"><span className="italic">{nominee.film}</span></div>}
         {designers || (
           nominee.role && <div className="text-xs text-muted-foreground leading-snug mt-0.5">· {nominee.role}</div>
         )}
@@ -197,18 +215,7 @@ function NomineeRow({
     const namesArray = nominee.contributors || [{ id: nominee.id, name: nominee.name, lastName: nominee.lastName, isInverted: nominee.isInverted }];
     highlightText = <LinkedNamesList people={namesArray} className="touch-target hover:text-accent hover:underline transition-colors" />;
 
-    if (isActing && nominee.performances && nominee.performances.length > 1) {
-      secondaryContent = (
-        <div className="flex flex-col gap-0.5 mt-1">
-          {nominee.performances.map((perf, idx) => (
-            <div key={idx} className="text-xs text-muted-foreground leading-snug">
-              {perf.character && <>as {perf.character} in{" "}</>}
-              <Link href={perf.film_id ? `/film/${perf.film_id}` : `/search?q=${encodeURIComponent(perf.film)}`} className="text-foreground/80 hover:text-accent hover:underline transition-colors">{perf.film}</Link>
-            </div>
-          ))}
-        </div>
-      );
-    } else {
+    if (!severalFilms) {
       if (isActing) {
         if (nominee.character || nominee.film) {
           secondaryContent = (
@@ -283,6 +290,7 @@ function NomineeRow({
             {secondaryContent}
           </div>
         )}
+        {filmLines}
       </div>
     </div>
   );

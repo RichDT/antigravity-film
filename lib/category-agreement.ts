@@ -1,6 +1,7 @@
 // Year by year, did another awarding body give its award to Rich Picks' winner? Read entirely from the
 // badges and popover contexts the category timeline already loads (lib/awards.ts getYearsForCategory).
 import type { YearData } from "@/lib/awards";
+import { winningFilms } from "@/lib/nominee-groups";
 
 export const ORG_LABELS: Record<string, string> = {
   oscar: "Oscar", globe: "Globe", nbr: "NBR", sag: "SAG", dga: "DGA", bafta: "BAFTA", pga: "PGA", wga: "WGA", ace: "ACE",
@@ -44,7 +45,7 @@ export function richWinnersByYear(years: YearData[]): RichWinnerYear[] {
   for (let yr = settled[0].year; yr <= settled[settled.length - 1].year; yr++) {
     const y = byYear.get(yr);
     // a tie names every winner
-    const names = y?.winner ? [...new Set([y.winner, ...(y.tiedWinners ?? [])].map(w => credit(w.name, w.film)))] : [];
+    const names = y?.winner ? [...new Set([y.winner, ...(y.tiedWinners ?? [])].flatMap(w => winningFilms(w).map(f => credit(w.name === w.film ? f : w.name, f))))] : [];
     out.push({ year: yr, rich: names.length ? names.join("; ") : null });
   }
   return out;
@@ -67,7 +68,7 @@ export function agreementRows(years: YearData[], categoryName: string, group: st
       const winners = sections.flatMap((s: any) => s.nominees.filter((n: any) => n.isWinner));
       if (!y?.winner || winners.length === 0) { cells.push({ year: yr, state: "none" }); continue; }
       // in a tie, agreeing with either winner counts
-      const badges = [y.winner, ...(y.tiedWinners ?? [])].flatMap((w: any) => [w.otherOtherAwards, ...(w.performances ?? []).map((p: any) => p.badges)]).filter(Boolean);
+      const badges = [y.winner, ...(y.tiedWinners ?? [])].flatMap((w: any) => [w.otherOtherAwards, ...(w.performances ?? []).filter((p: any) => p.win !== false).map((p: any) => p.badges)]).filter(Boolean);
       const won = badges.some((b: any) => b[org] === "won");
       decided++; if (won) agreed++;
       const theirs = winners.map((n: any) => credit(n.displayName, n.film)).join("; ");

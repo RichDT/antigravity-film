@@ -126,14 +126,17 @@ export default async function CategoryDetailPage(props: Props) {
   const openYear = considering.find(c => c.rows.length > 0);
   const openYears = considering.filter(c => c.rows.length > 0).map(c => c.year).sort((a, b) => b - a);
   const latest = years.filter(y => y.winner).sort((a, b) => b.year - a.year)[0];
-  const candidateIds = [...new Set([...(openYear?.rows.map(r => r.nominee.film_id) ?? []), latest?.winner?.film_id].filter((id): id is number => !!id))];
+  // someone up for several films stands once for each here, so the highest graded of all leads
+  const openFilms = (openYear?.rows ?? []).flatMap(({ nominee: n }) => (n.performances?.length ?? 0) > 1
+    ? n.performances!.map(p => ({ ...n, film: p.film, film_id: p.film_id, performances: [p] })) : [n]);
+  const candidateIds = [...new Set([...openFilms.map(n => n.film_id), latest?.winner?.film_id].filter((id): id is number => !!id))];
   const gradeRes = candidateIds.length
     ? await query(`SELECT film_id, grade FROM reviews WHERE film_id = ANY($1::int[]) AND grade IS NOT NULL AND grade <> ''`, [candidateIds])
     : { rows: [] as any[] };
   const gradeOf = new Map<number, string>(gradeRes.rows.map((r: any) => [r.film_id, r.grade]));
-  const openLeader = openYear?.rows
-    .filter(r => r.nominee.film_id && gradeOf.has(r.nominee.film_id))
-    .sort((a, b) => gv(gradeOf.get(b.nominee.film_id!)!) - gv(gradeOf.get(a.nominee.film_id!)!))[0]?.nominee;
+  const openLeader = openFilms
+    .filter(n => n.film_id && gradeOf.has(n.film_id))
+    .sort((a, b) => gv(gradeOf.get(b.film_id!)!) - gv(gradeOf.get(a.film_id!)!))[0];
   const pick = openLeader ? { n: openLeader, year: openYear!.year, label: "Highest graded so far" }
     : latest?.winner ? { n: latest.winner, year: latest.year, label: `Rich Picks ${categoryDef.name}` } : null;
   let headerTicket: YearTicketFilm | null = null;

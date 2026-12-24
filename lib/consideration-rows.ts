@@ -1,6 +1,7 @@
 // Shape a category's considerations like nominations, so the year page's cards and the category
 // timeline render them with the same rows. Pure transform: no data is changed.
 import { CATEGORY_GROUPS_MAPPING, considerationBadgeKey, type ConsiderationAwards, type ConsiderationEntry, type Nominee } from "@/lib/awards";
+import { groupNomineesByPeople } from "@/lib/nominee-groups";
 
 export type ConsiderationRow = { key: string; nominee: Nominee; /** the group to render the row as ("film" when no names are confirmed yet) */ group: string };
 
@@ -49,5 +50,9 @@ export function considerationRows(catName: string, entries: ConsiderationEntry[]
       rows.push({ key: String(filmId), group, nominee: { name: names.join(", "), film: title, film_id: filmId, contributors: names.map(n => person(n, roles[n])), otherOtherAwards: badgesFor(filmId) } });
     }
   }
-  return rows;
+  // the same people under consideration for several films share one row, as nominations do
+  const named = groupNomineesByPeople(catName, group, rows.filter(r => r.group !== "film").map(r => r.nominee));
+  const keyOf = new Map(rows.map(r => [`${r.nominee.film_id}-${r.nominee.name}`, r.key]));
+  if (named.length === rows.filter(r => r.group !== "film").length) return rows;
+  return [...named.map(n => ({ key: keyOf.get(`${n.film_id}-${n.name}`) ?? n.name, group, nominee: n })), ...rows.filter(r => r.group === "film")];
 }

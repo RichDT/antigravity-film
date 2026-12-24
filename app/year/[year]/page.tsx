@@ -44,6 +44,7 @@ import { ConsideringBanner } from "@/components/ConsideringBanner";
 import { HexIcon } from "@/components/admit-one/hex-icon";
 import { YearTicket, GradeSpread, type YearTicketFilm } from "@/components/year/YearHeaderExtras";
 import { loadTickets } from "@/lib/home-data";
+import { filmRoles, roleLabel } from "@/lib/category-label";
 import { considerationRows } from "@/lib/consideration-rows";
 import { getUnseenFilmsForYear } from "@/lib/unseen-films";
 import { queryCached as query } from "@/lib/db";
@@ -190,17 +191,10 @@ function NomineeRow({ nominee, isWinner, isActing, category }: { nominee: Nomine
   if (category.group === "film") {
     highlightText = nominee.film;
     if (nominee.contributors && nominee.contributors.length > 0) {
-      const rolesMap = new Map<string, { id?: number; name: string }[]>();
-      nominee.contributors.forEach(c => {
-        const r = c.role || "Producer";
-        if (!rolesMap.has(r)) rolesMap.set(r, []);
-        rolesMap.get(r)!.push({ id: c.id, name: c.name });
-      });
-      secondaryContent = Array.from(rolesMap.entries()).map(([role, names]) => {
-        const displayRole = (names.length > 1 && !role.includes('&') && !role.endsWith('s') && role !== 'Cast') ? `${role}s` : role;
+      secondaryContent = filmRoles(category.name, nominee.contributors).map(([role, names]) => {
         return (
           <div key={role} className="text-[11px] text-muted-foreground leading-snug mt-0.5 group-hover:text-foreground/70 transition-colors">
-            <span className="font-medium mr-1">{displayRole}:</span> <LinkedNamesList people={names} className="touch-target hover:text-accent hover:underline transition-colors" />
+            {role && <span className="font-medium mr-1">{roleLabel(role, names.length)}:</span>} <LinkedNamesList people={names} className="touch-target hover:text-accent hover:underline transition-colors" />
           </div>
         );
       });
@@ -372,8 +366,11 @@ function NomineeRow({ nominee, isWinner, isActing, category }: { nominee: Nomine
     // For acting: performances are rendered separately below — no secondaryContent needed
   }
 
-  // ── Acting: unified film-first layout with per-film badges ──────────────────
-  const actingContent = isActing && nominee.performances && nominee.performances.length > 0 ? (
+  // ── Film-first layout with per-film badges: acting, and anyone up for several films in the category ──
+  const severalFilms = (nominee.performances?.length ?? 0) > 1;
+  // won for some of the films but not all: the trophy goes beside those
+  const wonForSome = isWinner && severalFilms && nominee.performances!.some(p => p.win) && nominee.performances!.some(p => !p.win);
+  const actingContent = nominee.performances && (isActing ? nominee.performances.length > 0 : severalFilms) ? (
     <div className={`space-y-2 ${nominee.performances.length > 1 ? 'mt-2' : 'mt-1.5'}`}>
       {nominee.performances.map((perf, idx) => {
         const hasBadges = perf.badges && Object.keys(perf.badges).length > 0;
@@ -395,6 +392,10 @@ function NomineeRow({ nominee, isWinner, isActing, category }: { nominee: Nomine
             >
               {perf.film}
             </Link>
+            {wonForSome && perf.win && <Trophy role="img" aria-label="Won" className="inline-block w-3.5 h-3.5 ml-1.5 -mt-0.5 text-ink" strokeWidth={2.25} />}
+            {perf.source && (
+              <div className="text-[11px] text-muted-foreground/80 leading-snug mt-0.5">based on {formatAdaptedSource(perf.source)}</div>
+            )}
             {/* Badges scoped to this film — unambiguous */}
             {hasBadges && (
               <div className="mt-1">
@@ -422,7 +423,7 @@ function NomineeRow({ nominee, isWinner, isActing, category }: { nominee: Nomine
         </div>
 
         {/* For non-acting, non-film-group: show the film title below the person's name */}
-        {nominee.film && !isActing && !isActingCategory(category.name) && category.group !== "film" && (
+        {nominee.film && !severalFilms && !isActing && !isActingCategory(category.name) && category.group !== "film" && (
           <div className="text-[13px] md:text-sm text-foreground/80 font-medium mb-1 group-hover:text-foreground transition-colors">
             <Link href={nominee.film_id ? `/film/${nominee.film_id}` : `/search?q=${encodeURIComponent(nominee.film)}`} className="touch-target hover:text-accent hover:underline transition-colors">{nominee.film}</Link>
           </div>
