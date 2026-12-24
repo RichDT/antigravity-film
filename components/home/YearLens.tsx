@@ -400,7 +400,7 @@ export default function YearLens(p: Props) {
       <ol className={cols === 2 ? "grid grid-cols-2 grid-rows-5 grid-flow-col gap-x-8 gap-y-2.5" : "space-y-2.5"}>
         {preTop.filter(t => t.yr === shown).map((t, i) => (
           <li key={t.film_id} className="flex items-center gap-2.5">
-            <span className="w-5 h-5 shrink-0 flex items-center justify-center rounded-sm text-[11px] font-medium tabular-nums border border-dotted border-foreground/35 text-muted-foreground">{i + 1}</span>
+            <span className="w-5 h-5 shrink-0 flex items-center justify-center rounded-sm text-[11px] font-medium tabular-nums border border-foreground/35 text-muted-foreground">{i + 1}</span>
             <Link href={`/film/${t.film_id}`} className="text-sm font-medium hover:text-accent">{t.title}</Link>
             <span className="text-[10px] text-muted-foreground">{t.wins ? `${t.wins} ${t.wins === 1 ? "win" : "wins"} · ` : ""}{t.noms} {t.noms === 1 ? "nomination" : "nominations"}</span>
           </li>
@@ -414,7 +414,7 @@ export default function YearLens(p: Props) {
       <ol className={cols === 2 ? "grid grid-cols-2 grid-rows-5 grid-flow-col gap-x-8 gap-y-2.5" : "space-y-2.5"}>
         {top.map(it => (
           <li key={it.key} className="group flex items-center gap-2.5 min-w-0">
-            <span className={`w-5 h-5 shrink-0 flex items-center justify-center rounded-sm text-[11px] font-medium tabular-nums ${open ? "border border-dashed border-sky-500/50 text-sky-300" : "border border-dotted border-foreground/35 text-muted-foreground"}`}>{it.rank}</span>
+            <span className={`w-5 h-5 shrink-0 flex items-center justify-center rounded-sm text-[11px] font-medium tabular-nums ${open ? "border border-dashed border-sky-500/50 text-sky-300" : "border border-foreground/35 text-muted-foreground"}`}>{it.rank}</span>
             <HexGrade grade={it.grade} />
             <div className="min-w-0 flex items-baseline gap-2 flex-wrap">
               {it.filmId ? <Link href={`/film/${it.filmId}`} className="font-medium text-sm hover:text-accent underline-offset-2 hover:underline">{it.film}</Link> : <span className="font-medium text-sm">{it.film}</span>}
@@ -430,7 +430,7 @@ export default function YearLens(p: Props) {
   const nominees = rpNoms.filter(n => n.yr === shown);
   const leader = top[0];
   const pickBlock = shown >= RP_START && (
-    <div className={`rounded-[14px] border-2 border-dashed p-4 ${s.rp_bp ? "border-primary/45" : "border-sky-500/40 bg-sky-500/[0.04]"}`}>
+    <div className={`rounded-[14px] border-2 p-4 ${s.rp_bp ? "border-primary/45" : "border-dashed border-sky-500/40 bg-sky-500/[0.04]"}`}>
       <p className={`text-[11px] uppercase tracking-ticket mb-3 flex items-center gap-1.5 ${s.rp_bp ? "text-primary" : "text-sky-300"}`}><Trophy className="w-3.5 h-3.5" />Rich’s Best Picture</p>
       {s.rp_bp && s.rp_bp_id ? (
         <MiniTicket f={asTicket(s.rp_bp_id, s.rp_bp, shown, top.find(t => t.filmId === s.rp_bp_id || t.film === s.rp_bp)?.grade ?? "")} />
