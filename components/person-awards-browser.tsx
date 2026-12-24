@@ -1,5 +1,6 @@
 'use client';
 
+import { CARD_TONE } from "@/components/admit-one/card-tone";
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { OtherAwardsRow, RichPicksHexBadge } from "@/components/award-icons";
@@ -76,15 +77,17 @@ export function PersonAwardsBrowser({ groupedNoms, wide = false }: Props) {
         </p>
       ) : (
         <div className={`grid grid-cols-1 md:grid-cols-2 ${wide ? "xl:grid-cols-3" : ""} gap-4 lg:gap-6 items-start`}>
-          {displayedGroups.map((group, groupIdx) => (
+          {displayedGroups.map((group, groupIdx) => {
+            const tone = CARD_TONE[group.noms.some((n: any) => n.hasRichPick && n.win) ? "decided" : "open"];
+            return (
             <div
               key={group.id}
-              className="stock rounded-[14px] overflow-hidden flex flex-col animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both"
+              className={`stock rounded-[14px] overflow-hidden flex flex-col ${tone.card} animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both`}
               style={{ animationDelay: `${groupIdx * 100}ms` }}
             >
               {/* Group Header */}
-              <div className="px-4 pt-4 pb-3 border-b-2 border-dashed border-perforation flex items-center gap-2.5">
-                <HexIcon icon={groupIcon(group.id)} size="sm" />
+              <div className={`px-4 pt-4 pb-3 border-b-2 border-dashed ${tone.top} flex items-center gap-2.5`}>
+                <HexIcon icon={groupIcon(group.id)} tone={tone.icon} size="sm" />
                 <h3 className="font-display text-2xl font-black uppercase leading-none">{group.label}</h3>
               </div>
 
@@ -167,7 +170,8 @@ export function PersonAwardsBrowser({ groupedNoms, wide = false }: Props) {
                 })}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

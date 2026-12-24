@@ -1,3 +1,4 @@
+import { CARD_TONE } from "@/components/admit-one/card-tone";
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Eye, Sparkles, Trophy, Award, ExternalLink } from 'lucide-react';
@@ -102,9 +103,7 @@ export default async function AboutPage() {
             {stages.map((st, i) => {
               // Blue: films to be considered, seen or not. Rose: nominees. Gold: what's settled
               const blue = st.name === 'Watching' || st.name === 'Considering';
-              const look = blue ? { card: 'ring-2 ring-sky-400/70', top: 'border-sky-700/40 bg-sky-300/35' }
-                : st.name === 'Decided' ? { card: 'ring-2 ring-primary', top: 'border-[#8a6410]/50 bg-primary/40' }
-                : { card: '', top: 'border-perforation' };
+              const look = CARD_TONE[blue ? 'considering' : st.name === 'Decided' ? 'decided' : 'open'];
               return (
                 <li key={st.name} className={`stock rounded-[14px] overflow-hidden ${look.card}`}>
                   <div className={`flex items-center gap-2.5 min-h-14 px-4 pt-1 border-b-2 border-dashed ${look.top}`}>

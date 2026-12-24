@@ -1,3 +1,4 @@
+import { CARD_TONE, type CardTone } from "@/components/admit-one/card-tone";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUp, Trophy } from "lucide-react";
@@ -23,11 +24,11 @@ function byFilm(wins: PeerWin[]): Pick[] {
   return [...m.values()].map(p => ({ ...p, orgs: p.orgs.sort((a, b) => a.localeCompare(b)) })).sort((a, b) => b.orgs.length - a.orgs.length || a.title.localeCompare(b.title));
 }
 
-/** Punched half-circles at the ends of a card's perforation, outlined in blue when the card is. */
-const TicketNotches = ({ blue }: { blue: boolean }) => (
+/** Punched half-circles at the ends of a card's perforation, outlined in the card's own blue or gold. */
+const TicketNotches = ({ tone }: { tone: CardTone }) => (
   <>
     {["-left-3.5 [clip-path:inset(0_0_0_calc(50%-2px))]", "-right-3.5 [clip-path:inset(0_calc(50%-2px)_0_0)]"].map(side => (
-      <span key={side} aria-hidden className={`absolute -top-3.5 size-7 rounded-full bg-background ${blue ? "border-2 border-[#6bb7e6]" : ""} ${side}`} />
+      <span key={side} aria-hidden className={`absolute -top-3.5 size-7 rounded-full bg-background ${tone === "considering" ? "border-2 border-[#6bb7e6]" : tone === "decided" ? "border-2 border-primary" : ""} ${side}`} />
     ))}
   </>
 );
@@ -62,10 +63,12 @@ export default async function YearsPage() {
           const won = picks.get(s.yr) ?? [];
           const others = byFilm(peers.get(s.yr) ?? []);
           const considering = !won.length && !s.noms;
+          const cardTone: CardTone = considering ? "considering" : won.length ? "decided" : "open";
+          const tone = CARD_TONE[cardTone];
           const leader = won.length ? null : rankYear(s.yr, data, 1)[0];
           return (
-            <article key={s.yr} className={`stock rounded-[18px] flex flex-col ${considering ? "ring-2 ring-sky-400/70" : ""}`}>
-              <div className={`flex items-end justify-between gap-3 px-6 pt-5 pb-4 rounded-t-[18px] border-b-2 border-dotted ${considering ? "border-sky-700/40 bg-sky-300/35" : "border-perforation"}`}>
+            <article key={s.yr} className={`stock rounded-[18px] flex flex-col ${tone.card}`}>
+              <div className={`flex items-end justify-between gap-3 px-6 pt-5 pb-4 rounded-t-[18px] border-b-2 border-dotted ${tone.top}`}>
                 <h2 className="font-display text-6xl font-black leading-[0.8]"><Link href={`/year/${s.yr}`} className="hover:opacity-75">{s.yr}</Link></h2>
                 <p className="text-right text-[11px] leading-snug text-ink-muted">
                   {s.reviewed > 0 && <>{s.reviewed} graded<br /></>}
@@ -81,7 +84,7 @@ export default async function YearsPage() {
                   : <p className="text-sm text-ink-muted">Nothing graded yet</p>}
               </div>
               <div className="relative px-6 pt-4 pb-5 border-t-2 border-dashed border-perforation">
-                <TicketNotches blue={considering} />
+                <TicketNotches tone={cardTone} />
                 <p className="text-[10px] uppercase tracking-ticket text-ink-muted">Elsewhere</p>
                 {others.length ? <ul className="mt-1.5 space-y-1.5">
                   {others.map(o => (

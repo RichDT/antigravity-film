@@ -1,5 +1,6 @@
 'use client';
 
+import { CARD_TONE } from "@/components/admit-one/card-tone";
 import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import Link from 'next/link';
@@ -310,14 +311,16 @@ function YearBlock({
   // still open: under consideration, or nominated this season with no winner yet
   const open = !!considering || (!yearData.winner && yearData.nominees.length > 0 && yearData.year >= new Date().getFullYear() - 1);
 
+  const tone = CARD_TONE[considering ? "considering" : yearData.winner ? "decided" : "open"];
+
   return (
     <div id={`y${yearData.year}`} className="relative scroll-mt-40">
       {/* this year's stretch of the rail, down to the next year's stop: solid once decided, dashed while open */}
       <span aria-hidden data-rail={open ? "open" : "decided"} className={`absolute -left-[1.1rem] md:-left-[1.35rem] border-l-2 border-primary/40 ${open ? "border-dashed" : ""} ${index === 0 ? "top-2" : "top-6"} ${last ? "bottom-2" : "-bottom-10"}`} />
       {/* the year's stop on the timeline rail */}
       <span aria-hidden className={`absolute -left-[1.41rem] md:-left-[1.67rem] top-5 w-3 h-3.5 clip-hexagon ${considering ? "bg-sky-400" : yearData.winner ? "bg-primary" : "bg-foreground/45"}`} />
-    <div className={`stock rounded-[14px] overflow-hidden ${considering ? "ring-2 ring-sky-400/70" : ""} animate-in slide-in-from-bottom-4 fade-in duration-500`} style={{ animationFillMode: "both", animationDelay: `${Math.min(index, 12) * 50}ms` }}>
-      <div className={`flex items-center gap-3 px-4 pt-3 pb-2 border-b-2 border-dashed ${considering ? "border-sky-700/40 bg-sky-300/35" : "border-perforation"}`}>
+    <div className={`stock rounded-[14px] overflow-hidden ${tone.card} animate-in slide-in-from-bottom-4 fade-in duration-500`} style={{ animationFillMode: "both", animationDelay: `${Math.min(index, 12) * 50}ms` }}>
+      <div className={`flex items-center gap-3 px-4 pt-3 pb-2 border-b-2 border-dashed ${tone.top}`}>
         <Link
           href={`/year/${yearData.year}`}
           className="touch-target font-display text-3xl font-black leading-none hover:opacity-70 transition-opacity"

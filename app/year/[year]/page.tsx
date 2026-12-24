@@ -1,3 +1,4 @@
+import { CARD_TONE } from "@/components/admit-one/card-tone";
 import React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -444,11 +445,12 @@ function NomineeRow({ nominee, isWinner, isActing, category }: { nominee: Nomine
 function CategoryCard({ category, index }: { category: Category; index: number }) {
   const Icon = getCategoryIcon(category.icon);
   const isActing = isActingCategory(category.name);
+  const tone = CARD_TONE[category.winner ? "decided" : "open"];
 
   return (
-    <div className="stock rounded-[14px] overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both" style={{ animationDelay: `${index * 50}ms` }}>
-      <Link href={`/categories/${category.name.toLowerCase().replace(/[\s\W]+/g, "-").replace(/^-+|-+$/g, "")}`} className="px-4 pt-4 pb-3 border-b-2 border-dashed border-perforation flex items-center gap-2.5 hover:bg-secondary transition-colors">
-        <HexIcon icon={Icon} />
+    <div className={`stock rounded-[14px] overflow-hidden ${tone.card} animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both`} style={{ animationDelay: `${index * 50}ms` }}>
+      <Link href={`/categories/${category.name.toLowerCase().replace(/[\s\W]+/g, "-").replace(/^-+|-+$/g, "")}`} className={`px-4 pt-4 pb-3 border-b-2 border-dashed ${tone.top} ${tone.hover} flex items-center gap-2.5 transition-colors`}>
+        <HexIcon icon={Icon} tone={tone.icon} />
         <h3 className="font-display text-2xl font-black uppercase leading-none">{category.name}</h3>
       </Link>
 

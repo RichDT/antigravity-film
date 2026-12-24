@@ -1,5 +1,6 @@
 'use client'
 
+import { CARD_TONE } from "@/components/admit-one/card-tone";
 import { useState, useEffect, useCallback } from 'react'
 import { AdminHeader } from '@/components/admin/AdminHeader'
 import { HexIcon } from '@/components/admit-one/hex-icon'
@@ -369,11 +370,12 @@ export default function WinnersBallotForm() {
                     const catIconName = CATEGORY_ICONS[cat.category_name] || 'trophy'
                     const CatIcon = ICON_MAP[catIconName] || Trophy
                     const selCount = getSelectionCount(cat.category_name)
+                    const tone = CARD_TONE[selCount > 0 ? 'decided' : 'open']
 
                     return (
-                      <div key={cat.category_name} className="stock rounded-[14px] overflow-hidden">
-                        <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-2.5 border-b-2 border-dashed border-perforation">
-                          <HexIcon icon={CatIcon} tone="ink" size="sm" />
+                      <div key={cat.category_name} className={`stock rounded-[14px] overflow-hidden ${tone.card}`}>
+                        <div className={`flex items-center gap-2.5 px-4 pt-3.5 pb-2.5 border-b-2 border-dashed ${tone.top}`}>
+                          <HexIcon icon={CatIcon} tone={tone.icon} size="sm" />
                           <span className="font-display text-xl font-black uppercase leading-none flex-1">{cat.category_name}</span>
                           <span className={`shrink-0 text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded ${
                             selCount > 0 ? 'bg-primary text-ink' : 'bg-muted text-muted-foreground'

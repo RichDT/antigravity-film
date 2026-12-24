@@ -1,4 +1,5 @@
 'use client';
+import { CARD_TONE } from "@/components/admit-one/card-tone";
 import { HexIcon } from "@/components/admit-one/hex-icon";
 import { groupIcon } from "@/components/person/group-icons";
 
@@ -66,15 +67,16 @@ export function FilmAwardsBrowser({ groupedNoms }: Props) {
           {displayedGroups.map((group, groupIdx) => {
             // Considerations (not yet official nominations) take the year page's consideration blue
             const hasConsideration = group.noms.some((n: any) => n.considered && !n.hasRichPick);
+            const tone = CARD_TONE[hasConsideration ? "considering" : group.noms.some((n: any) => n.hasRichPick && n.win) ? "decided" : "open"];
             return (
             <div 
               key={group.id} 
-              className={`stock rounded-[14px] overflow-hidden flex flex-col motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-500 fill-mode-both ${hasConsideration ? 'ring-2 ring-sky-400/70' : ''}`}
+              className={`stock rounded-[14px] overflow-hidden flex flex-col motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-500 fill-mode-both ${tone.card}`}
               style={{ animationDelay: `${groupIdx * 100}ms` }}
             >
-              {/* under consideration: the year page's blue header, no tag */}
-              <div className={`px-4 pt-4 pb-3 border-b-2 border-dashed flex items-center gap-2.5 ${hasConsideration ? 'border-sky-700/40 bg-sky-300/35' : 'border-perforation'}`}>
-                <HexIcon icon={groupIcon(group.id)} tone={hasConsideration ? 'sky' : 'ink'} size="sm" />
+              {/* blue under consideration, gold where Rich named it a winner */}
+              <div className={`px-4 pt-4 pb-3 border-b-2 border-dashed flex items-center gap-2.5 ${tone.top}`}>
+                <HexIcon icon={groupIcon(group.id)} tone={tone.icon} size="sm" />
                 <h3 className="font-display font-black uppercase text-2xl leading-none">{group.label}</h3>
               </div>
 

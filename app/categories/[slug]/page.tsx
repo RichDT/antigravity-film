@@ -1,5 +1,6 @@
 import { HexIcon } from "@/components/admit-one/hex-icon";
 import { YearTicket, type YearTicketFilm } from "@/components/year/YearHeaderExtras";
+import { ConsideringBanner } from "@/components/ConsideringBanner";
 import { PodiumHallOfFame } from "@/components/category/CategoryHeaderExtras";
 import { AgreementStrip } from "@/components/category/AgreementStrip";
 import { agreementRows, richWinnersByYear } from "@/lib/category-agreement";
@@ -123,6 +124,7 @@ export default async function CategoryDetailPage(props: Props) {
   // ── header: the latest Rich Picks winner (or the highest graded so far while a year is open) ──
   const agreement = agreementRows(years, categoryDef.name, categoryDef.group);
   const openYear = considering.find(c => c.rows.length > 0);
+  const openYears = considering.filter(c => c.rows.length > 0).map(c => c.year).sort((a, b) => b - a);
   const latest = years.filter(y => y.winner).sort((a, b) => b.year - a.year)[0];
   const candidateIds = [...new Set([...(openYear?.rows.map(r => r.nominee.film_id) ?? []), latest?.winner?.film_id].filter((id): id is number => !!id))];
   const gradeRes = candidateIds.length
@@ -160,6 +162,7 @@ export default async function CategoryDetailPage(props: Props) {
     };
   }
   const Icon = getCategoryIcon(categoryDef.icon);
+  const longTitle = categoryDef.name.split(/[\s-]/).some((w: string) => w.length > 10);
   const isActing = isActingCategory(categoryDef.name);
 
   return (
@@ -174,10 +177,11 @@ export default async function CategoryDetailPage(props: Props) {
           />
 
           <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:gap-12">
-            <div className="flex items-center gap-4 min-w-0 lg:w-[24rem] shrink-0">
+            <div className={`flex items-center gap-4 min-w-0 ${longTitle ? "lg:w-[28rem]" : "lg:w-[24rem]"} shrink-0`}>
               <HexIcon icon={Icon} tone="gold" size="lg" />
               <div className="min-w-0">
-                <h1 className="font-display text-5xl md:text-7xl font-black uppercase leading-[0.85] text-balance">
+                {/* a very long word (Cinematography, Documentary) is set smaller, so it isn’t cut off or run into the ticket */}
+                <h1 className={`font-display ${longTitle ? "text-[min(2.5rem,10vw)] lg:text-[3.5rem]" : "text-5xl"} md:text-7xl font-black uppercase leading-[0.85] text-balance`}>
                   {categoryDef.name}
                 </h1>
                 <p className="text-sm text-muted-foreground mt-2">{categoryDef.description}</p>
@@ -192,6 +196,15 @@ export default async function CategoryDetailPage(props: Props) {
               </div>
             )}
           </div>
+
+          {openYears.length > 0 && (
+            <ConsideringBanner title="Under Consideration" className="mt-8">
+              Rich Picks nominations for {openYears.map((y, i) => (
+                <span key={y}>{i > 0 && (i < openYears.length - 1 ? ", " : openYears.length > 2 ? ", and " : " and ")}<a href={`#y${y}`}>{y}</a></span>
+              ))} have not been announced yet. The blue {openYears.length > 1 ? "cards below show" : "card below shows"} Rich’s current considerations for {categoryDef.name}.
+              {" "}<Link href="/picks">Make your own community picks →</Link>
+            </ConsideringBanner>
+          )}
         </div>
       </div>
 
