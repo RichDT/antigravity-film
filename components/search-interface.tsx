@@ -263,7 +263,7 @@ function FilmResult({ film }: { film: Film }) {
         </span>
         <span className="relative w-24 sm:w-32 shrink-0 flex items-center justify-center rounded-r-[14px] border-l-2 border-dashed border-perforation">
           <Notches size="sm" axis="y" />
-          {film.grade ? <GradeStampSmall grade={film.grade} className="my-2 h-[76px] w-[66px]" />
+          {film.grade ? <GradeStampSmall grade={film.grade} seed={Number(film.id)} className="my-2 h-[76px] w-[66px]" />
             : film.rank ? <span className="text-center"><span className="block text-[9px] uppercase tracking-ticket text-ink-muted">Rank in year</span><span className="mt-1 block font-display text-2xl font-black leading-none">No. {film.rank}</span></span>
             : film.unseen ? <span className="flex flex-col items-center gap-1 text-[9px] uppercase tracking-ticket text-sky-800"><HexIcon icon={Eye} tone="sky" size="sm" />To see</span>
             : <span className="px-3 text-center text-[9px] uppercase tracking-ticket text-ink-muted">Not graded</span>}

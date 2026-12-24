@@ -41,7 +41,7 @@ export function YearTicket({ film, label, year }: { film: YearTicketFilm; label:
           ) : (
             <>
               <TicketLabel className="text-[10px] max-md:w-16 max-md:shrink-0">Grade</TicketLabel>
-              <StubGrade grade={film.grade} className="text-4xl" stampClassName="w-28 h-[129px]" />
+              <StubGrade grade={film.grade} seed={film.filmId} className="text-4xl" stampClassName="w-28 h-[129px]" />
               <Link href={`/film/${film.filmId}#review`} className="text-[10px] uppercase tracking-ticket text-ink-muted hover:text-ink max-md:ml-auto max-md:text-right">Full review</Link>
             </>
           )}

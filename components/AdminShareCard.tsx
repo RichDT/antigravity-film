@@ -125,12 +125,12 @@ const GLYPH_EM: Record<string, number> = { '+': 0.56, '–': 0.5 }
 const SLASH_EM = 0.6 // the bar plus the space either side
 
 /** The grade as Rich's stamp, as on the site's tickets, sized to fill the stub. */
-function CardGrade({ grade, maxWidth, maxSize }: { grade: string; maxWidth: number; maxSize: number }) {
+function CardGrade({ grade, seed, maxWidth, maxSize }: { grade: string; seed: number; maxWidth: number; maxSize: number }) {
   const parts = gradeParts(grade).map(minus)
   if (!parts.length) parts.push('—')
   const em = parts.reduce((w, p) => w + [...p].reduce((x, ch) => x + (GLYPH_EM[ch] ?? 0.53), 0), 0) + SLASH_EM * (parts.length - 1)
   const size = Math.floor(Math.min(maxSize, maxWidth / em))
-  return <GradeStampWide grade={grade} scale={2.5} finish={{ shine: 'gloss', border: true }} pad="" style={{ fontSize: size, padding: '30px 64px', fontFamily: DISPLAY, fontVariationSettings: '"opsz" 72' }} />
+  return <GradeStampWide grade={grade} seed={seed} scale={2.5} pad="" style={{ fontSize: size, padding: '30px 64px', fontFamily: DISPLAY, fontVariationSettings: '"opsz" 72' }} />
 }
 
 export type CardFormat = 'story' | 'post'
@@ -188,7 +188,7 @@ function DownloadCard({ film, format = 'story' }: { film: FilmShareData; format?
         <div style={{ height: F.stub, padding: '0 72px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderRadius: '0 0 22px 22px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 28 }}>
             <small style={{ fontFamily: MONO, fontWeight: 500, fontSize: 20, letterSpacing: '.3em', writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>GRADE</small>
-            <CardGrade grade={film.grade} maxWidth={335} maxSize={F.stub - 140} />
+            <CardGrade grade={film.grade} seed={film.id} maxWidth={335} maxSize={F.stub - 140} />
           </div>
           <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 12, fontSize: 24 }}>
             <span style={{ fontSize: 20, letterSpacing: '.25em', opacity: 0.7 }}>FULL REVIEW</span>

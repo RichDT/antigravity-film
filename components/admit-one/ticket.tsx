@@ -1,7 +1,9 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { cn } from '@/lib/utils'
+import { useId } from 'react'
 import { gradeStock } from '@/lib/grade-tints'
+import { miss } from '@/lib/jitter'
 
 // ── Admit One parts ──────────────────────────────────────────────────────────
 // Rose ticket stock on oxblood, from the original share card. A `stock` surface
@@ -101,12 +103,12 @@ export function StubContent({ label, line, mark, children }: { label: string; li
  * its size set from outside and even padding) for its shape to be read; without one, the stamp is the wide one.
  * `className` gives the wide stamp's font size, `stampClassName` the hexagon's size.
  */
-export function StubGrade({ grade, className, stampClassName }: { grade: string | null | undefined; className?: string; stampClassName?: string }) {
+export function StubGrade({ grade, seed, className, stampClassName }: { grade: string | null | undefined; seed?: number; className?: string; stampClassName?: string }) {
   if (!gradeParts(grade).length) return <GradeLine grade={grade} className={className} />
   return (
     <>
-      <GradeStampWide grade={grade} pad="px-5 py-2" className={cn(className, '[@container_(max-aspect-ratio:1/1)]:hidden')} />
-      <GradeStampSmall grade={grade} className={cn('hidden [@container_(max-aspect-ratio:1/1)]:block', stampClassName)} />
+      <GradeStampWide grade={grade} seed={seed} pad="px-5 py-2" className={cn(className, '[@container_(max-aspect-ratio:1/1)]:hidden')} />
+      <GradeStampSmall grade={grade} seed={seed} className={cn('hidden [@container_(max-aspect-ratio:1/1)]:block', stampClassName)} />
     </>
   )
 }
@@ -149,13 +151,6 @@ const CAP = 0.8, LETTER = 0.47, PAIR = 0.99, MARK_LOW = 0.62
 // A point-up hexagon 100 wide: its corners, and the corner-to-corner diagonal (lower left to upper right)
 const HEX_H = 200 / Math.sqrt(3), HEX_Q = HEX_H / 4, SLOPE = 1 / Math.sqrt(3)
 const HEX = `50,0 100,${HEX_Q} 100,${HEX_Q * 3} 50,${HEX_H} 0,${HEX_Q * 3} 0,${HEX_Q}`
-// The sticker's white cut edge: the hexagon less the same hexagon at `k` of its size
-const CUT_EDGE = '#fffaf2'
-const cutEdge = (k: number) => {
-  const inner = HEX.split(' ').map((p) => p.split(',').map((v, i) => { const c = i ? HEX_H / 2 : 50; return (c + (Number(v) - c) * k).toFixed(2) }).join(',')).join(' ')
-  return `M${HEX}ZM${inner}Z`
-}
-
 /** The two inks of a split grade, or one ink twice. */
 const inks = (parts: string[]) => {
   const [a, b] = [gradeStock(parts[0]) ?? 'var(--stock)', gradeStock(parts[1] ?? parts[0]) ?? 'var(--stock)']
@@ -183,83 +178,114 @@ function hexLetters(parts: string[], max: number, clear = 11) {
   return [place(a, -1), place(b, 1)]
 }
 
-const LOWER_HALF = `0,${HEX_Q * 3} 100,${HEX_Q} 100,${HEX_Q * 3} 50,${HEX_H}`
+const UPPER_HALF = `0,${HEX_Q * 3} 0,${HEX_Q} 50,0 100,${HEX_Q}`, LOWER_HALF = `0,${HEX_Q * 3} 100,${HEX_Q} 100,${HEX_Q * 3} 50,${HEX_H}`
 
-/** The camera iris printed on a sticker: `iris` open wide, `iris-closed` nearly shut, `iris-turning` six curling arms around a small opening. */
-export type StickerIris = 'iris' | 'iris-closed' | 'iris-turning'
-const IRIS: StickerIris = 'iris'
+// Grades are stamped by hand onto a hexagon printed on the ticket: first the colour, cut with a camera iris (one stamp
+// for each half of a split grade), then the letters. Each strike lands a little off the printed line, and off the others.
 
-/** A small grade sticker, for lists: a hexagon of the grade's own colour with a coarser iris, the same white cut edge, and the same gloss. */
-export function HexGrade({ grade, iris = IRIS, className = 'h-[46px] w-10' }: { grade: string | null | undefined; iris?: StickerIris; className?: string }) {
+/** A small stamped grade, for lists: the colour and its iris, the worn ink, and the letters, with no printed line to aim for. */
+export function HexGrade({ grade, className = 'h-[46px] w-10' }: { grade: string | null | undefined; className?: string }) {
   const parts = gradeParts(grade), [a, b] = inks(parts)
   return (
     <svg role="img" aria-label={`Grade: ${parts.join(' / ') || 'none'}`} viewBox={`0 0 100 ${HEX_H}`} fill="currentColor" className={cn('clip-hexagon shrink-0 text-ink', className)}>
       <polygon points={HEX} fill={a} />
       {parts.length > 1 && <polygon points={LOWER_HALF} fill={b} />}
-      <image href={`/textures/sticker-${iris}-small.svg`} width="100" height={HEX_H} />
-      <image href="/textures/sticker-gloss.svg" width="100" height={HEX_H} />
+      <image href="/textures/stamp-aperture-small.svg" width="100" height={HEX_H} />
+      {/* the ink at the size it has on the big stamp, so its flecks stay flecks */}
+      <image href="/textures/stamp-ink.png" x="-60" y="-280" width="600" height="692" preserveAspectRatio="none" />
       {parts.length > 1 && <line x1="0" y1={HEX_Q * 3} x2="100" y2={HEX_Q} stroke="currentColor" strokeWidth="4" />}
       {hexLetters(parts, Infinity, 15).map((l, i) => <text key={i} x={l.x} y={l.y} fontSize={l.f} textAnchor={l.anchor} className="font-display font-black">{l.g}</text>)}
-      <path d={cutEdge(0.9)} fillRule="evenodd" fill={CUT_EDGE} />
     </svg>
   )
 }
 
-/** How light falls on a sticker (public/textures/sticker-*.svg). */
-export type StickerShine = 'gloss' | 'streak' | 'dome'
-
-/** How a sticker is finished: `lift` casts the faint shadow of its edge on the ticket, `border` leaves a white cut edge. */
-export type StickerFinish = { iris?: StickerIris; shine?: StickerShine; lift?: boolean; border?: boolean }
-const STICKER_FINISH: StickerFinish = { shine: 'gloss', lift: true, border: true }
-const LIFT = 'drop-shadow-[0_1px_1px_rgb(58_20_24/0.45)] '
+/** Without a film to go by, a stamp's misses follow from its grade. */
+const seedOf = (grade: string | null | undefined) => [...(grade ?? '')].reduce((n, c) => n * 31 + c.charCodeAt(0), 7)
 
 /**
- * A big grade as Rich's sticker on a ticket: a glossy hexagon in the grade's colour, printed with a camera iris, with
- * a white cut edge. The letters are `font` px high in a sticker 276px wide.
+ * A big grade, stamped on a ticket. The printed hexagon never moves; `seed` (the film's id) sets how each stamp misses
+ * it, the same way every time. The letters are `font` px high in a hexagon 276px wide.
  */
-export function GradeStamp({ grade, font = 96, finish = STICKER_FINISH, className }: { grade: string | null | undefined; font?: number; finish?: StickerFinish; className?: string }) {
-  const parts = gradeParts(grade), [a, b] = inks(parts)
-  const shine = (opacity: number) => finish.shine && <image href={`/textures/sticker-${finish.shine}.svg`} width="100" height={HEX_H} opacity={opacity} />
+export function GradeStamp({ grade, seed = seedOf(grade), font = 96, className }: { grade: string | null | undefined; seed?: number; font?: number; className?: string }) {
+  const id = useId(), parts = gradeParts(grade), split = parts.length > 1
+  const strike = (n: number, off: number, deg: number) =>
+    `translate(${(miss(seed, n) * off).toFixed(2)} ${(miss(seed, n + 1) * off).toFixed(2)}) rotate(${(miss(seed, n + 2) * deg).toFixed(2)} 50 ${HEX_H / 2})`
+  // the ink's flaws, a different way round for each strike
+  const wear = (name: string, file: string, n: number) => (
+    <mask id={id + name} maskUnits="userSpaceOnUse" x="-20" y="-12.3" width="140" height="140">
+      <image href={`/textures/${file}.png`} x="-20" y="-12.3" width="140" height="140" transform={`rotate(${60 * Math.round(miss(seed, n) * 3)} 50 ${HEX_H / 2})`} />
+    </mask>
+  )
   return (
     <svg role="img" aria-label={`Grade: ${parts.join(' / ') || 'none'}`} viewBox={`0 0 100 ${HEX_H}`} fill="currentColor"
-      className={cn('h-[318px] w-[276px] shrink-0 text-ink', finish.lift && LIFT, className)}>
-      <polygon points={HEX} fill={a} />
-      {parts.length > 1 && <polygon points={LOWER_HALF} fill={b} />}
-      <image href={`/textures/sticker-${finish.iris ?? IRIS}.svg`} width="100" height={HEX_H} />
-      {/* most of the shine lies under the lettering, which stays dark; a trace passes over it */}
-      {shine(1)}
-      {parts.length > 1 && <line x1="0" y1={HEX_Q * 3} x2="100" y2={HEX_Q} stroke="currentColor" strokeWidth={font > 100 ? 2.4 : 1.1} />}
-      {hexLetters(parts, font / 2.76).map((l, i) => <text key={i} x={l.x} y={l.y} fontSize={l.f} textAnchor={l.anchor} className="font-display font-black">{l.g}</text>)}
-      {shine(0.3)}
-      {finish.border && <path d={cutEdge(font > 100 ? 0.92 : 0.95)} fillRule="evenodd" fill={CUT_EDGE} />}
+      className={cn('isolate h-[318px] w-[276px] shrink-0 overflow-visible text-ink', className)}>
+      {wear('ink', 'stamp-wear', 51)}
+      {wear('ink2', 'stamp-wear', 52)}
+      {wear('type', 'stamp-wear-light', 53)}
+      <polygon points={HEX} fill="none" stroke="currentColor" strokeWidth={font > 100 ? 1.6 : 0.6} strokeOpacity="0.75" strokeLinejoin="round" />
+      {inks(parts).slice(0, split ? 2 : 1).map((ink, i) => {
+        const shape = split ? (i ? LOWER_HALF : UPPER_HALF) : HEX
+        return (
+          <g key={i} transform={strike(61 + i * 5, 1.15, 1.5)} className="mix-blend-multiply">
+            <g mask={`url(#${id}${i ? 'ink2' : 'ink'})`}>
+              <clipPath id={`${id}half${i}`}><polygon points={shape} /></clipPath>
+              <g clipPath={`url(#${id}half${i})`}>
+                <polygon points={shape} fill={ink} />
+                <image href="/textures/stamp-aperture.svg" width="100" height={HEX_H} />
+              </g>
+            </g>
+          </g>
+        )
+      })}
+      <g transform={strike(75, 1, 1.5)}>
+        <g mask={`url(#${id}type)`}>
+          {split && <line x1="0" y1={HEX_Q * 3} x2="100" y2={HEX_Q} stroke="currentColor" strokeWidth={font > 100 ? 2.4 : 1.1} />}
+          {hexLetters(parts, font / 2.76).map((l, i) => <text key={i} x={l.x} y={l.y} fontSize={l.f} textAnchor={l.anchor} className="font-display font-black">{l.g}</text>)}
+        </g>
+      </g>
     </svg>
   )
 }
 
-/** The sticker on small tickets, with letters as large as fit. */
-export function GradeStampSmall({ grade, className }: { grade: string | null | undefined; className?: string }) {
-  return <GradeStamp grade={grade} font={118} className={className} />
+/** The printed hexagon with nothing stamped on it, only `children` set small in the middle. */
+export function BlankStamp({ children, className }: { children?: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn('relative flex h-[318px] w-[276px] items-center justify-center text-ink', className)}>
+      <svg aria-hidden viewBox={`0 0 100 ${HEX_H}`} className="absolute inset-0 size-full overflow-visible">
+        <polygon points={HEX} fill="none" stroke="currentColor" strokeWidth="0.6" strokeOpacity="0.75" strokeLinejoin="round" />
+      </svg>
+      {children}
+    </div>
+  )
 }
 
-// The gloss on a low, wide sticker: light from the upper left, dimming toward the lower right
-const WIDE_SHINE = 'linear-gradient(160deg, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.1) 40%, transparent 60%, rgb(58 20 24 / 0.12))'
+/** The stamp on small tickets, with letters as large as fit. */
+export function GradeStampSmall({ grade, seed, className }: { grade: string | null | undefined; seed?: number; className?: string }) {
+  return <GradeStamp grade={grade} seed={seed} font={118} className={className} />
+}
 
-/** The same sticker cut low and wide, for a grade on one line. `className` gives the font size; `pad` the room around it; `scale` enlarges its edges, for the share cards. */
-export function GradeStampWide({ grade, finish = STICKER_FINISH, className, pad = 'px-8 py-3', scale: k = 1, style }: { grade: string | null | undefined; finish?: StickerFinish; className?: string; pad?: string; scale?: number; style?: React.CSSProperties }) {
+/** The same stamps cut low and wide, for a grade on one line. `className` gives the font size; `pad` the room around it; `scale` enlarges its corners and flecks, for the share cards. */
+export function GradeStampWide({ grade, seed = seedOf(grade), className, pad = 'px-8 py-3', scale: k = 1, style }: { grade: string | null | undefined; seed?: number; className?: string; pad?: string; scale?: number; style?: React.CSSProperties }) {
   const parts = gradeParts(grade), [a, b] = inks(parts)
   // the low hexagon's corners, `d` em in from its edge all round
   const pts = (d: number) => {
     const tip = `${d * 1.12}em`, c = `calc(min(${22.4 * k}px, 0.36em) + ${d * 0.62}em)`
     return `${tip} 50%, ${c} ${d}em, calc(100% - ${c}) ${d}em, calc(100% - ${tip}) 50%, calc(100% - ${c}) calc(100% - ${d}em), ${c} calc(100% - ${d}em), ${tip} 50%`
   }
+  const strike = (n: number, off: number, deg: number) =>
+    `translate(${(miss(seed, n) * off).toFixed(3)}em, ${(miss(seed, n + 1) * off).toFixed(3)}em) rotate(${(miss(seed, n + 2) * deg).toFixed(2)}deg)`
+  const wear = (file: string, n: number) => ({ maskImage: `url(/textures/${file}.png)`, maskSize: `${386 * k}px`, maskPosition: `${Math.round(miss(seed, n) * 180 * k)}px ${Math.round(miss(seed, n + 1) * 180 * k)}px` })
+  const box = 'flex items-center justify-center'
   return (
-    <div className={cn('w-fit text-ink', finish.lift && LIFT, className)}>
-      <div className={cn('relative isolate flex items-center overflow-hidden justify-center', pad)} style={{ clipPath: `polygon(${pts(0)})`, backgroundColor: a, ...style }}>
+    <div className={cn('relative isolate w-fit text-ink', box, pad, className)} style={style}>
+      <span aria-hidden className="absolute inset-0 bg-ink/75" style={{ clipPath: `polygon(evenodd, ${pts(0)}, ${pts(0.018)})` }} />
+      <div aria-hidden className={cn('absolute inset-0 overflow-hidden mix-blend-multiply text-transparent', box, pad)}
+        style={{ clipPath: `polygon(${pts(0)})`, backgroundColor: a, padding: style?.padding, transform: strike(61, 0.035, 1), ...wear('stamp-wear', 51) }}>
+        {/* the grade again, unseen, so the second colour starts at its slash */}
         <GradeLine grade={grade} after={parts.length > 1 ? b : undefined} />
-        <span aria-hidden className="absolute inset-0 -z-10 bg-center bg-no-repeat" style={{ backgroundImage: `url(/textures/sticker-${finish.iris ?? IRIS}-wide.svg)`, backgroundSize: '10em auto' }} />
-        {finish.shine && ['-z-10', 'opacity-30'].map((c) => <span key={c} aria-hidden className={cn('pointer-events-none absolute inset-0', c)} style={{ backgroundImage: WIDE_SHINE }} />)}
-        {finish.border && <span aria-hidden className="absolute inset-0" style={{ backgroundColor: CUT_EDGE, clipPath: `polygon(evenodd, ${pts(0)}, ${pts(0.065)})` }} />}
+        <span className="absolute inset-0 -z-10 bg-[url(/textures/stamp-aperture-wide.svg)] bg-center bg-no-repeat" style={{ backgroundSize: '10em auto' }} />
       </div>
+      <div style={{ transform: strike(75, 0.03, 1.1), ...wear('stamp-wear-light', 53) }}><GradeLine grade={grade} /></div>
     </div>
   )
 }

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { Ticket, TicketLabel, TicketRows, GradeStamp, GradeStampWide, Notches, StubContent, pillClass, gradeParts } from "@/components/admit-one/ticket";
+import { jitter } from "@/lib/jitter";
 import type { TicketInfo } from "@/lib/home-rank";
 import { Courier_Prime, Nothing_You_Could_Do } from "next/font/google";
 
@@ -14,12 +15,6 @@ const typewriter = Courier_Prime({ weight: "400", subsets: ["latin", "latin-ext"
 const pen = Nothing_You_Could_Do({ weight: "400", subsets: ["latin"], preload: false });
 const RIBBON = "#2c2b33", PEN = "#1f3f95";
 
-/** A number from -1 to 1 that looks random but never changes for a film, so each card keeps its own small misalignments (`n` picks which one). */
-function jitter(filmId: number, n: number) {
-  let h = Math.imul(filmId ^ (n * 0x9e3779b1), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return ((h ^ (h >>> 16)) >>> 0) / 0xffffffff * 2 - 1;
-}
 /** Set by hand: up to `x` and `y` px off its place, and `deg` degrees off level. */
 const setByHand = (filmId: number, n: number, x: number, y: number, deg: number): React.CSSProperties =>
   ({ transform: `translate(${(jitter(filmId, n) * x).toFixed(1)}px, ${(jitter(filmId, n + 1) * y).toFixed(1)}px) rotate(${(jitter(filmId, n + 2) * deg).toFixed(2)}deg)` });
@@ -41,16 +36,23 @@ function creditRows(f: TicketFilm) {
 const HERO_SIZE = "text-6xl sm:text-7xl md:text-8xl";
 // the big stamp's letters are 96px: the text-8xl above
 
+/** The pen stroke down the margin of a note. */
+function PenStroke({ f, className }: { f: TicketFilm; className: string }) {
+  const bow = jitter(f.filmId, 11) * 2.5, lean = jitter(f.filmId, 12) * 2;
+  return (
+    <svg aria-hidden viewBox="0 0 10 100" preserveAspectRatio="none" className={`absolute inset-y-0 h-full overflow-visible ${className}`}>
+      <path d={`M${7 + lean} -1 C${3 + bow} 16 ${5.5 - bow} 34 ${3.5 + bow / 2} 52 S${2 - bow / 2} 84 ${6 - lean} 100`} fill="none" stroke={PEN} strokeWidth="2.1" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
 /** The review quote as another row of the card, "Notes", typed in a little out of true. On phones only its first line is indented past the label. */
 function TypedNotes({ f }: { f: TicketFilm }) {
-  const bow = jitter(f.filmId, 11) * 2.5, lean = jitter(f.filmId, 12) * 2;
   return (
     <dl className="relative -mt-4 sm:flex sm:items-baseline sm:gap-4">
       <dt className="w-24 shrink-0 text-xs uppercase tracking-[0.18em] text-ink-muted max-sm:absolute max-sm:left-0 max-sm:top-1.5">Notes</dt>
       <dd className="relative min-w-0 flex-1 origin-left" style={setByHand(f.filmId, 1, 3.5, 3, 0.65)}>
-        <svg aria-hidden viewBox="0 0 10 100" preserveAspectRatio="none" className="absolute -left-4 inset-y-0 h-full w-2.5 overflow-visible">
-          <path d={`M${7 + lean} -1 C${3 + bow} 16 ${5.5 - bow} 34 ${3.5 + bow / 2} 52 S${2 - bow / 2} 84 ${6 - lean} 100`} fill="none" stroke={PEN} strokeWidth="2.1" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-        </svg>
+        <PenStroke f={f} className="-left-4 w-2.5" />
         <p className={`${typewriter.className} text-[16px] leading-[1.5] text-pretty max-sm:indent-28 md:text-[17px]`} style={{ color: RIBBON, WebkitTextStroke: "0.2px" }}>
           “{f.quote}”{" "}
           <span className={`${pen.className} relative top-1 -my-2 ml-2 inline-block whitespace-nowrap indent-0 text-[23px] leading-none md:text-[25px]`}
@@ -71,8 +73,8 @@ function HeroTicket({ f, live }: { f: TicketFilm; live: boolean }) {
       // tickets with a quote are all as tall as the tallest, so spare height is shared out between the parts
       bodyClassName="justify-between"
       stub={
-        <StubContent label="Grade" line={<div style={setByHand(f.filmId, 31, 2, 1, 1)}><GradeStampWide grade={f.grade} className={HERO_SIZE} /></div>}
-          mark={<div className="-mx-6" style={setByHand(f.filmId, 41, 4, 4, 2.5)}><GradeStamp grade={f.grade} /></div>}>
+        <StubContent label="Grade" line={<GradeStampWide grade={f.grade} seed={f.filmId} className={HERO_SIZE} />}
+          mark={<GradeStamp grade={f.grade} seed={f.filmId} className="-mx-6" />}>
           <Link href={f.quote ? `/film/${f.filmId}#review` : `/film/${f.filmId}`} tabIndex={live ? 0 : -1} className={pillClass(true)}>
             {f.quote ? "Read the review" : "View the film"}
           </Link>
@@ -207,13 +209,23 @@ export function MiniTicket({ f, label = "Admit one" }: { f: TicketFilm; label?: 
           <Link href={`/film/${f.filmId}`} className="hover:opacity-75">{f.title}</Link>
         </h3>
         <TicketRows rows={rows} className="text-xs [&>div]:flex-col [&>div]:items-start [&>div]:gap-0.5 [&>div]:py-1.5 [&_dt]:w-auto [&_dt]:text-[10px]" />
-        {f.quote && <p className="line-clamp-3 text-[11px] leading-relaxed">“{f.quote}”</p>}
+        {f.quote && (
+          // the hero's typed notes, at this card's size: cut off after a few lines, and signed below
+          <dl className="-mt-1.5">
+            <dt className="text-[10px] uppercase tracking-[0.18em] text-ink-muted">Notes</dt>
+            <dd className="relative mt-1.5 pl-3" style={setByHand(f.filmId, 1, 1.5, 1, 0.5)}>
+              <PenStroke f={f} className="-left-0.5 w-1.5" />
+              <p className={`${typewriter.className} line-clamp-4 text-[13px] leading-[1.45]`} style={{ color: RIBBON, WebkitTextStroke: "0.2px" }}>“{f.quote}”</p>
+              <p className={`${pen.className} mt-0.5 pr-1 text-right text-[18px] leading-none`} style={{ color: PEN, WebkitTextStroke: "0.4px", ...setByHand(f.filmId, 21, 3, 1, 2.5) }}>– Rich</p>
+            </dd>
+          </dl>
+        )}
       </div>
       <div aria-hidden className="relative h-0 border-t-2 border-dashed border-perforation"><Notches size="sm" /></div>
       <div className={`flex ${split ? "flex-col gap-3 @xs:flex-row @xs:items-center @xs:justify-between" : "items-center justify-between gap-3"} rounded-b-[14px] px-5 py-4`}>
         <div className="flex items-center gap-2.5">
           <TicketLabel as="span" className="text-[9px] [writing-mode:vertical-rl] rotate-180">Grade</TicketLabel>
-          <GradeStampWide grade={f.grade} className="text-6xl lg:max-xl:text-5xl" pad="px-7 py-3" />
+          <GradeStampWide grade={f.grade} seed={f.filmId} className="text-6xl lg:max-xl:text-5xl" pad="px-7 py-3" />
         </div>
         <Link href={f.quote ? `/film/${f.filmId}#review` : `/film/${f.filmId}`} className={`${split ? "" : "text-right"} text-[10px] uppercase tracking-ticket text-ink-muted hover:text-ink`}>
           {f.quote ? "Full" : "View"}{split ? " " : <br />}{f.quote ? "review" : "film"}

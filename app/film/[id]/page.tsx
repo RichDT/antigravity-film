@@ -622,8 +622,8 @@ export default async function FilmPage(props: Props) {
               {reviewText && <ReviewToggle />}
             </StubContent>
             ) : (
-            <StubContent label="Grade" line={grade ? <GradeStampWide grade={grade} className="text-6xl md:text-8xl" /> : <GradeLine grade={grade} className="text-6xl md:text-8xl" />}
-              mark={grade ? <GradeStamp grade={grade} className="-mx-6" /> : <GradeLine grade={grade} className="text-[10rem]" />}>
+            <StubContent label="Grade" line={grade ? <GradeStampWide grade={grade} seed={film.id} className="text-6xl md:text-8xl" /> : <GradeLine grade={grade} className="text-6xl md:text-8xl" />}
+              mark={grade ? <GradeStamp grade={grade} seed={film.id} className="-mx-6" /> : <GradeLine grade={grade} className="text-[10rem]" />}>
               {reviewText ? (
                 <ReviewToggle />
               ) : (

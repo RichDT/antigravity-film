@@ -35,7 +35,7 @@ function Stub({ t }: { t: PersonTicketItem }) {
   return (
     <>
       <TicketLabel className="text-[9px]">Grade</TicketLabel>
-      <StubGrade grade={t.grade} className="text-3xl" stampClassName="w-[66px] h-[76px]" />
+      <StubGrade grade={t.grade} seed={t.filmId} className="text-3xl" stampClassName="w-[66px] h-[76px]" />
       {t.grade
         ? <Link href={`/film/${t.filmId}#review`} className="text-[9px] uppercase tracking-ticket text-ink-muted hover:text-ink">Review</Link>
         : <span className="text-[9px] uppercase tracking-ticket text-ink-muted">Not reviewed</span>}
