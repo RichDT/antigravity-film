@@ -386,7 +386,7 @@ export function pillClass(onStock?: boolean) {
   )
 }
 
-/** The gold hexagon RP mark (the site's logo, as in the favicon). */
+/** The site's logo: the gold hexagon with a stepped RP in Big Shoulders, as in the browser tab icon. The classic serif mark stays at /brand/hex-mark.svg. */
 export function HexMark({ className }: { className?: string }) {
-  return <Image src="/brand/hex-mark.svg" alt="" width={392} height={448} priority className={cn('h-9 w-auto', className)} />
+  return <Image src="/brand/hex-mark-stepped.svg" alt="" width={392} height={448} priority className={cn('h-9 w-auto', className)} />
 }
