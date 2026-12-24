@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Trophy } from "lucide-react";
+import { ArrowUp, Trophy } from "lucide-react";
 import { Notches } from "@/components/admit-one/ticket";
 import { loadLens, type PeerWin } from "@/lib/home-data";
 import { loadRichTopPicks } from "@/lib/browse-data";
@@ -33,6 +33,11 @@ const TicketNotches = ({ blue }: { blue: boolean }) => (
 );
 
 const Stamp = () => <span aria-hidden className="w-7 h-8 shrink-0 clip-hexagon flex items-center justify-center bg-primary"><Trophy className="w-3.5 h-3.5 text-stock" strokeWidth={2.25} /></span>;
+
+/** Back to the top, where the jump buttons are. */
+const ToTop = () => (
+  <a href="#top" aria-label="Back to the top of the page" className="touch-target shrink-0 inline-flex items-center gap-1.5 text-[11px] uppercase tracking-ticket text-muted-foreground hover:text-foreground"><ArrowUp className="size-3.5" />Top</a>
+);
 
 export default async function YearsPage() {
   const [data, rich] = await Promise.all([loadLens(), loadRichTopPicks()]);
@@ -92,11 +97,14 @@ export default async function YearsPage() {
           );
         })}
       </section>
-      <p className="mt-3 text-xs text-muted-foreground"><span aria-hidden className="mr-1.5 inline-block align-middle w-2.5 h-3 clip-hexagon bg-primary" />Someone else’s top film was Rich’s too.</p>
+      <div className="mt-3 flex items-start justify-between gap-4">
+        <p className="text-xs text-muted-foreground"><span aria-hidden className="mr-1.5 inline-block align-middle w-2.5 h-3 clip-hexagon bg-primary" />Someone else’s top film was Rich’s too.</p>
+        <ToTop />
+      </div>
 
       {[...older].map(([d, ys]) => (
         <section key={d} id={`d${d}`} className="mt-14 scroll-mt-28">
-          <h2 className="flex items-center gap-3 mb-4"><span className="font-display text-5xl font-black leading-none">{d}s</span><span aria-hidden className="flex-1 border-t border-dashed border-foreground/25" /></h2>
+          <div className="flex items-center gap-3 mb-4"><h2 className="font-display text-5xl font-black leading-none">{d}s</h2><span aria-hidden className="flex-1 border-t border-dashed border-foreground/25" /><ToTop /></div>
           <ul className="stock relative rounded-[14px]">
             {/* the years sit on the ticket's stub: one perforation down the whole decade */}
             <span aria-hidden className="absolute inset-y-0 left-24 border-l-2 border-dashed border-perforation"><Notches size="sm" axis="y" /></span>

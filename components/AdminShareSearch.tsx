@@ -4,8 +4,9 @@ import { useState, useRef, useCallback, useEffect } from 'react'
 import { AdminHeader } from '@/components/admin/AdminHeader'
 import { HexIcon } from '@/components/admit-one/hex-icon'
 import { HexGrade } from '@/components/admit-one/ticket'
-import Link from 'next/link'
-import { Search, Share2, Film } from 'lucide-react'
+import Link, { useLinkStatus } from 'next/link'
+import { cn } from '@/lib/utils'
+import { Search, Share2, Film, Loader2 } from 'lucide-react'
 
 interface FilmResult {
   film_id: number
@@ -14,20 +15,36 @@ interface FilmResult {
   grade: string | null
 }
 
-export default function AdminShareSearch() {
+/** A result's share icon, turning while its card loads. */
+function ShareIcon() {
+  const { pending } = useLinkStatus()
+  return pending ? <Loader2 className="w-4 h-4 text-ink-muted animate-spin" /> : <Share2 className="w-4 h-4 text-ink-muted" />
+}
+
+/**
+ * Finds a film and opens its Share card. `overlay`: for use above a card already showing, where the results drop down over
+ * the page instead of pushing it down; Escape or a click elsewhere closes them.
+ */
+export function ShareFilmSearch({ overlay }: { overlay?: boolean }) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<FilmResult[]>([])
   const [searching, setSearching] = useState(false)
+  const [open, setOpen] = useState(true)
   const timeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const latest = useRef('')
+  const boxRef = useRef<HTMLDivElement>(null)
 
   const search = useCallback(async (q: string) => {
-    if (q.length < 2) { setResults([]); return }
+    latest.current = q
+    if (q.length < 2) { setResults([]); setSearching(false); return }
     setSearching(true)
     try {
       const res = await fetch(`/api/admin/films-search?q=${encodeURIComponent(q)}`)
       const data = await res.json()
+      if (latest.current !== q) return // a newer search has started
       setResults(data.films || [])
     } catch {
+      if (latest.current !== q) return
       setResults([])
     }
     setSearching(false)
@@ -35,38 +52,44 @@ export default function AdminShareSearch() {
 
   function handleChange(value: string) {
     setQuery(value)
+    setOpen(true)
+    setSearching(value.length >= 2)
     if (timeoutRef.current) clearTimeout(timeoutRef.current)
     timeoutRef.current = setTimeout(() => search(value), 280)
   }
 
   useEffect(() => () => { if (timeoutRef.current) clearTimeout(timeoutRef.current) }, [])
 
+  useEffect(() => {
+    if (!overlay) return
+    const away = (e: PointerEvent) => { if (!boxRef.current?.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('pointerdown', away)
+    return () => document.removeEventListener('pointerdown', away)
+  }, [overlay])
 
+  const none = query.length >= 2 && !searching && results.length === 0
   return (
-    <div className="container max-w-3xl mx-auto px-4 py-12">
-      <AdminHeader icon={Share2} title="Share" sub="Generate an Instagram card for any reviewed film" active="share" />
-
-      {/* Search */}
-      <div className="relative mb-6">
-        <div className="relative">
-          <input
-            type="text"
-            value={query}
-            onChange={e => handleChange(e.target.value)}
-            autoFocus
-            className="stock border border-border rounded-[10px] placeholder:text-ink-muted/60 focus:outline-none focus:ring-2 focus:ring-primary w-full px-4 py-3.5 pl-12 text-lg"
-            placeholder="Search for a film…"
-          />
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-ink-muted" />
-          {searching && (
-            <div className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-ink/30 border-t-ink rounded-full animate-spin" />
-          )}
-        </div>
+    <div ref={boxRef} className={overlay ? 'relative z-20' : undefined} onKeyDown={e => { if (overlay && e.key === 'Escape') setOpen(false) }}>
+      <div className={cn('relative', !overlay && 'mb-6')}>
+        <input
+          type="text"
+          value={query}
+          onChange={e => handleChange(e.target.value)}
+          onFocus={() => setOpen(true)}
+          autoFocus={!overlay}
+          aria-label={overlay ? 'Find another film' : 'Search for a film'}
+          className={cn('stock border border-border rounded-[10px] placeholder:text-ink-muted/60 focus:outline-none focus:ring-2 focus:ring-primary w-full px-4 pl-12', overlay ? 'py-2.5' : 'py-3.5 text-lg')}
+          placeholder={overlay ? 'Find another film…' : 'Search for a film…'}
+        />
+        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-ink-muted" />
+        {searching && (
+          <div className="absolute right-4 top-1/2 -translate-y-1/2"><div className="w-4 h-4 border-2 border-ink/30 border-t-ink rounded-full animate-spin" /></div>
+        )}
       </div>
 
       {/* Results */}
-      {results.length > 0 && (
-        <div className="space-y-2">
+      {open && results.length > 0 && (
+        <div className={cn('space-y-2', overlay && 'absolute inset-x-0 top-full mt-2 max-h-[60vh] overflow-y-auto rounded-[14px] border border-border bg-background p-2 shadow-2xl')}>
           {results.map(film => {
             return (
               <Link
@@ -88,7 +111,7 @@ export default function AdminShareSearch() {
 
                 <div className="flex items-center gap-3">
                   {film.grade ? <HexGrade grade={film.grade} /> : <span className="text-xs text-muted-foreground">no grade</span>}
-                  <Share2 className="w-4 h-4 text-ink-muted" />
+                  <ShareIcon />
                 </div>
               </Link>
             )
@@ -96,15 +119,24 @@ export default function AdminShareSearch() {
         </div>
       )}
 
-      {query.length >= 2 && !searching && results.length === 0 && (
-        <p className="text-center text-muted-foreground text-sm py-8">No films found matching &ldquo;{query}&rdquo;</p>
+      {open && none && (
+        <p className={cn('text-center text-muted-foreground text-sm', overlay ? 'absolute inset-x-0 top-full mt-2 rounded-[14px] border border-border bg-background p-4 shadow-2xl' : 'py-8')}>No films found matching &ldquo;{query}&rdquo;</p>
       )}
 
-      {query.length === 0 && (
+      {!overlay && query.length === 0 && (
         <p className="text-center text-muted-foreground text-sm py-12">
           Start typing to search the film database
         </p>
       )}
+    </div>
+  )
+}
+
+export default function AdminShareSearch() {
+  return (
+    <div className="container max-w-3xl mx-auto px-4 py-12">
+      <AdminHeader icon={Share2} title="Share" sub="Generate an Instagram card for any reviewed film" active="share" />
+      <ShareFilmSearch />
     </div>
   )
 }

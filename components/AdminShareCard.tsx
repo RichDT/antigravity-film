@@ -6,6 +6,7 @@ import { trimQuote } from '@/lib/review-quote'
 import { useRef, useState, useEffect, useLayoutEffect } from 'react'
 import Link from 'next/link'
 import { AdminHeader } from '@/components/admin/AdminHeader'
+import { ShareFilmSearch } from '@/components/AdminShareSearch'
 import { Download, Share2, Check, Loader2, Film } from 'lucide-react'
 import { toPng } from 'html-to-image'
 
@@ -330,6 +331,8 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
       <AdminHeader icon={Film} title="Share Asset" active="share"
         sub={<>Instagram story and post cards for <span className="text-foreground font-medium">{film.title}</span></>}
         navEnd={<Link href={`/film/${film.id}`} className="ml-auto px-1 py-1.5 text-xs text-accent hover:underline">View Film Page →</Link>} />
+
+      <div className="mb-8"><ShareFilmSearch overlay /></div>
 
       <div className="grid md:grid-cols-2 gap-8 items-start">
         {/* Preview — the actual DownloadCard scaled to fit */}
