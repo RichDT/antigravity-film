@@ -5,6 +5,7 @@ import { query } from '@/lib/db'
 import { getYearRanks } from '@/lib/year-rank'
 import { fetchWikipediaCrew } from '@/lib/wikipedia-crew'
 import { findOrCreatePersonId } from '@/lib/person-lookup'
+import { ticketQuote } from '@/lib/review-quote'
 import AdminShareCard from '@/components/AdminShareCard'
 
 type Props = { params: Promise<{ filmId: string }> }
@@ -19,7 +20,7 @@ export default async function AdminSharePage({ params }: Props) {
 
   const [filmRes, crewRes] = await Promise.all([
     query(
-      `SELECT f.film_id, f.title, f.release_year, r.grade, r.review_text
+      `SELECT f.film_id, f.title, f.release_year, r.grade, r.review_text, r.pull_quote
        FROM films f
        LEFT JOIN reviews r ON r.film_id = f.film_id
        WHERE f.film_id = $1`,
@@ -98,7 +99,8 @@ export default async function AdminSharePage({ params }: Props) {
         title: film.title,
         year: film.release_year,
         grade: film.grade || '',
-        reviewText: film.review_text || '',
+        // the homepage's quote if Rich chose one, otherwise the opening; the card trims it to fit
+        quote: ticketQuote(film.review_text, film.pull_quote, 300) ?? '',
         directors,
         writers,
         rank,

@@ -1,5 +1,7 @@
 'use client'
 import { GradeStampWide } from '@/components/admit-one/ticket'
+import { PenStroke, PEN, RIBBON, pen, setByHand, typewriter } from '@/components/admit-one/typed-note'
+import { trimQuote } from '@/lib/review-quote'
 
 import { useRef, useState, useEffect, useLayoutEffect } from 'react'
 import Link from 'next/link'
@@ -12,7 +14,7 @@ interface FilmShareData {
   title: string
   year: number
   grade: string
-  reviewText: string
+  quote: string
   directors: string[]
   writers: string[]
   rank?: number
@@ -62,63 +64,113 @@ const SITE = 'richpicks.app'
 
 function minus(g: string) { return g.replace(/-/g, '–') }
 
-/** Plain text for the quote: drops *italic* markers and trims to whole words. */
-function quoteExcerpt(text: string, max = 190): string {
-  const plain = text.replace(/\*([^*]+)\*/g, '$1').replace(/\s+/g, ' ').trim()
-  if (plain.length <= max) return plain
-  return plain.slice(0, max).replace(/\s\S*$/, '') + '…'
-}
-
 /** The title's starting size: 200px, with long titles stepped down to stay within a few lines. */
 function titleSize(title: string, scale = 1): number {
   const n = title.length
   return Math.round((n <= 10 ? 200 : n <= 18 ? 170 : n <= 28 ? 140 : n <= 40 ? 116 : 96) * scale)
 }
 
+// A quote is never cut shorter than this to make room; the title gives way instead
+const QUOTE_MIN = 90
+
 /**
- * The card's title, fitted by measuring the rendered lines: it steps down from its starting size until
- * no line passes `maxWidth` and the ticket's contents stay clear of the perforation. The last two words stay together
- * unless that would cost more than a fifth of the size; then they may break.
+ * The top of the card, fitted by measuring the rendered lines, so that no line of the title passes `titleWidth` and
+ * everything stays clear of the perforation. The quote's type never shrinks. With the whole quote in place the title may
+ * step down to four fifths of its starting size; if that isn't enough, the quote is trimmed to the words that fit. The
+ * title's last two words stay together unless that would cost too much of its size; then they may break.
  */
-function CardTitle({ title, start, maxWidth }: { title: string; start: number; maxWidth: number }) {
-  const ref = useRef<HTMLHeadingElement>(null)
-  const [fit, setFit] = useState({ text: preventOrphan(title), size: start })
+function CardBody({ film, format, rows }: { film: FilmShareData; format: CardFormat; rows: [string, string][] }) {
+  const F = FORMATS[format], { title, quote } = film
+  const start = titleSize(title, F.scale)
+  const titleRef = useRef<HTMLHeadingElement>(null), quoteRef = useRef<HTMLSpanElement>(null)
+  const [fit, setFit] = useState({ text: preventOrphan(title), size: start, quote })
   useLayoutEffect(() => {
     let live = true
     const measure = () => {
-      const el = ref.current
+      const el = titleRef.current, q = quoteRef.current
       if (!live || !el?.parentElement) return
       const box = el.parentElement
       const last = box.lastElementChild as HTMLElement
-      // offsets are whole pixels, so a quote resting on the bottom margin can read 1px past it
+      const setQuote = (t: string) => { if (q) q.textContent = `“${t}”` }
+      // offsets are whole pixels, so a note resting on the bottom margin can read 1px past it
       const room = box.offsetTop + box.clientHeight - parseFloat(getComputedStyle(box).paddingBottom)
+      const clears = () => last.offsetTop + last.offsetHeight <= room + 2
       const tryFit = (text: string, min: number) => {
         el.textContent = text
         for (let size = start; size >= min; size -= 2) {
           el.style.fontSize = `${size}px`
-          if (el.scrollWidth <= el.clientWidth && last.offsetTop + last.offsetHeight <= room + 2) return { text, size }
+          if (el.scrollWidth <= el.clientWidth && clears()) return { text, size }
         }
         return null
       }
-      const next = tryFit(preventOrphan(title), start * 0.8) ?? tryFit(preventLoneOpener(title), start * 0.7) ?? tryFit(title, 40) ?? { text: title, size: 40 }
-      el.textContent = next.text
-      el.style.fontSize = `${next.size}px`
-      setFit(next)
+      const fitTitle = () => tryFit(preventOrphan(title), start * 0.8) ?? tryFit(preventLoneOpener(title), start * 0.7)
+      let shown = quote
+      setQuote(shown)
+      let next = fitTitle()
+      if (!next) {
+        setQuote(trimQuote(quote, QUOTE_MIN))
+        next = fitTitle() ?? tryFit(title, 40) ?? { text: title, size: 40 }
+        el.textContent = next.text
+        el.style.fontSize = `${next.size}px`
+        // the longest cut that still fits
+        let lo = Math.min(QUOTE_MIN, quote.length), hi = quote.length
+        while (lo < hi) {
+          const mid = Math.ceil((lo + hi) / 2)
+          setQuote(trimQuote(quote, mid))
+          if (clears()) lo = mid; else hi = mid - 1
+        }
+        shown = trimQuote(quote, lo)
+        setQuote(shown)
+      }
+      setFit({ ...next, quote: shown })
     }
     measure()
-    // the display face may still be loading on the first pass
+    // the faces may still be loading on the first pass
     document.fonts.ready.then(measure)
     return () => { live = false }
-  }, [title, start, maxWidth])
+  }, [title, quote, start, format])
+  const k = F.quoteSize / 17 // against the homepage hero's 17px notes
   return (
-    <h2 ref={ref} style={{
-      fontFamily: DISPLAY, fontVariationSettings: '"opsz" 72', fontWeight: 900, textTransform: 'uppercase',
-      fontSize: fit.size, lineHeight: 0.86, letterSpacing: '-.005em', margin: '6px 0 0', width: maxWidth, maxWidth: '100%',
-    }}>
-      {fit.text}
-    </h2>
+    // with a note, spare height is shared out between the parts, as on the homepage hero
+    <div style={{ flex: 1, minHeight: 0, padding: '70px 72px 50px', display: 'flex', flexDirection: 'column', gap: 34, justifyContent: quote ? 'space-between' : undefined }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 22, letterSpacing: '.3em', textTransform: 'uppercase', fontWeight: 500 }}>
+        <span>Admit One</span><span>{film.year}</span>
+      </div>
+      <h2 ref={titleRef} style={{
+        fontFamily: DISPLAY, fontVariationSettings: '"opsz" 72', fontWeight: 900, textTransform: 'uppercase',
+        fontSize: fit.size, lineHeight: 0.86, letterSpacing: '-.005em', margin: '6px 0 0', width: F.titleWidth, maxWidth: '100%',
+      }}>
+        {fit.text}
+      </h2>
+      {rows.length > 0 && (
+        <dl style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 14, fontSize: 26 }}>
+          {rows.map(([label, v]) => (
+            <div key={label} style={{ display: 'flex', gap: 16, alignItems: 'baseline' }}>
+              <dt style={{ ...LABEL, width: label.length > 5 ? 190 : 120 }}>{label}</dt>
+              <dd style={{ margin: 0, flex: 1, borderBottom: '2px dotted rgba(58,20,24,.35)', paddingBottom: 8 }}>{v}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {quote && (
+        <dl style={{ margin: 0, display: 'flex', gap: 16, alignItems: 'baseline' }}>
+          <dt style={{ ...LABEL, width: 120 }}>Notes</dt>
+          <dd style={{ position: 'relative', margin: 0, flex: 1, minWidth: 0, transformOrigin: 'left', ...setByHand(film.id, 1, 3.5 * k, 3 * k, 0.65) }}>
+            <PenStroke filmId={film.id} scales style={{ left: -16 * k, width: 10 * k }} />
+            <p className={typewriter.className} style={{ margin: 0, fontSize: F.quoteSize, lineHeight: 1.5, color: RIBBON, WebkitTextStroke: `${0.2 * k}px` }}>
+              <span ref={quoteRef}>{`“${fit.quote}”`}</span>{' '}
+              <span className={pen.className} style={{
+                position: 'relative', top: 4 * k, margin: `${-8 * k}px 0 ${-8 * k}px ${8 * k}px`, display: 'inline-block', whiteSpace: 'nowrap', lineHeight: 1,
+                fontSize: 25 * k, color: PEN, WebkitTextStroke: `${0.5 * k}px`, ...setByHand(film.id, 21, 3 * k, 1.5 * k, 3),
+              }}>– Rich</span>
+            </p>
+          </dd>
+        </dl>
+      )}
+    </div>
   )
 }
+const LABEL: React.CSSProperties = { textTransform: 'uppercase', letterSpacing: '.18em', fontSize: 20, opacity: 0.7, flex: 'none' }
 
 // Approximate advance widths in Big Shoulders Display Black, in em, for fitting the grade to the stub
 const GLYPH_EM: Record<string, number> = { '+': 0.56, '–': 0.5 }
@@ -135,14 +187,13 @@ function CardGrade({ grade, seed, maxWidth, maxSize }: { grade: string; seed: nu
 
 export type CardFormat = 'story' | 'post'
 // Instagram sizes. A story keeps its content clear of the top and bottom ~250px, where the app draws its controls.
-const FORMATS: Record<CardFormat, { w: number; h: number; pad: string; stub: number; quote: number; label: string; scale: number; quoteSize: number; titleWidth: number }> = {
-  story: { w: 1080, h: 1920, pad: '230px 70px', stub: 330, quote: 300, label: 'Story', scale: 1.2, quoteSize: 31, titleWidth: 724 },
-  post: { w: 1080, h: 1350, pad: '70px', stub: 300, quote: 190, label: 'Post', scale: 1, quoteSize: 27, titleWidth: 796 },
+const FORMATS: Record<CardFormat, { w: number; h: number; pad: string; stub: number; label: string; scale: number; quoteSize: number; titleWidth: number }> = {
+  story: { w: 1080, h: 1920, pad: '230px 70px', stub: 330, label: 'Story', scale: 1.2, quoteSize: 31, titleWidth: 724 },
+  post: { w: 1080, h: 1350, pad: '70px', stub: 300, label: 'Post', scale: 1, quoteSize: 27, titleWidth: 796 },
 }
 
 function DownloadCard({ film, format = 'story' }: { film: FilmShareData; format?: CardFormat }) {
   const F = FORMATS[format]
-  const excerpt = quoteExcerpt(film.reviewText, F.quote)
   const rows: [string, string][] = []
   const dir = joinNames(film.directors), wri = joinNames(film.writers)
   if (dir && dir === wri) rows.push(['Dir. & Wri.', dir])
@@ -159,25 +210,7 @@ function DownloadCard({ film, format = 'story' }: { film: FilmShareData; format?
       fontFamily: MONO, boxSizing: 'border-box',
     }}>
       <div style={{ position: 'relative', width: '100%', height: '100%', background: `${STOCK} url(/textures/paper.png) 0 0 / 768px`, color: INK, borderRadius: 22, display: 'flex', flexDirection: 'column' }}>
-        <div style={{ flex: 1, minHeight: 0, padding: '70px 72px 50px', display: 'flex', flexDirection: 'column', gap: 34 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 22, letterSpacing: '.3em', textTransform: 'uppercase', fontWeight: 500 }}>
-            <span>Admit One</span><span>{film.year}</span>
-          </div>
-          <CardTitle key={format} title={film.title} start={titleSize(film.title, F.scale)} maxWidth={F.titleWidth} />
-          {rows.length > 0 && (
-            <dl style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 14, fontSize: 26 }}>
-              {rows.map(([k, v]) => (
-                <div key={k} style={{ display: 'flex', gap: 16, alignItems: 'baseline' }}>
-                  <dt style={{ textTransform: 'uppercase', letterSpacing: '.18em', fontSize: 20, opacity: 0.7, width: k.length > 5 ? 190 : 120, flex: 'none' }}>{k}</dt>
-                  <dd style={{ margin: 0, flex: 1, borderBottom: '2px dotted rgba(58,20,24,.35)', paddingBottom: 8 }}>{v}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-          {excerpt && (
-            <p style={{ fontSize: F.quoteSize, lineHeight: 1.5, margin: 'auto 0 0' }}>&ldquo;{excerpt}&rdquo;</p>
-          )}
-        </div>
+        <CardBody key={format} film={film} format={format} rows={rows} />
 
         {/* Perforation with punched notches */}
         <div style={{ position: 'relative', height: 0, borderTop: '4px dashed rgba(58,20,24,.45)', margin: '0 40px' }}>
@@ -220,7 +253,7 @@ async function buildCardFontEmbedCSS(): Promise<string> {
     for (const rule of Array.from(rules)) {
       if (!(rule instanceof CSSFontFaceRule)) continue
       const family = rule.style.fontFamily.replace(/['"]/g, '').trim()
-      if (!/Big.Shoulders|IBM.Plex.Mono/i.test(family)) continue
+      if (!/Big.Shoulders|IBM.Plex.Mono|Courier.Prime|Nothing.You.Could.Do/i.test(family)) continue
 
       const src = rule.style.getPropertyValue('src')
       const match = src.match(/url\(['"]?([^'")\s]+)['"]?\)/)

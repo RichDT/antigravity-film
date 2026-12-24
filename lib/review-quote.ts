@@ -24,11 +24,26 @@ export function quoteFits(review: string, quote: string): boolean {
 }
 
 /** The quote to show: the chosen one while it still matches the review, otherwise the opening. */
-export function reviewQuote(review: string | null, chosen: string | null): string | null {
+export function reviewQuote(review: string | null, chosen: string | null, openingMax = OPENING_MAX): string | null {
   if (!review?.trim()) return null
   if (chosen?.trim() && quoteFits(review, chosen)) return chosen.replace(/\s+/g, ' ').trim()
   const text = review.replace(/\*([^*]+)\*/g, '$1').replace(/\s+/g, ' ').trim()
-  return text.length > OPENING_MAX ? text.slice(0, OPENING_MAX).replace(/\s\S*$/, '') + '…' : text
+  return text.length > openingMax ? text.slice(0, openingMax).replace(/\s\S*$/, '') + '…' : text
+}
+
+/** The quote as a ticket prints it, inside double quotation marks: any marks within it become single ones. */
+export function ticketQuote(review: string | null, chosen: string | null, openingMax?: number): string | null {
+  return reviewQuote(review, chosen, openingMax)?.replace(/\*/g, '').replace(/“/g, '‘').replace(/”/g, '’').replace(/"([^"]*)"/g, '‘$1’') ?? null
+}
+
+/** A quote cut to at most `max` characters: at the end of a sentence if that keeps most of it, otherwise after a whole word. */
+export function trimQuote(quote: string, max: number): string {
+  if (quote.length <= max) return quote
+  const cut = quote.slice(0, max).replace(/\s+\S*$/, '')
+  const ends = [...cut.matchAll(/[a-z0-9’)]{3}[.!?][’)]*(?=\s|$)/g)]
+  const last = ends.at(-1)
+  const end = last ? last.index + last[0].length : 0
+  return end >= max * 0.7 ? cut.slice(0, end) : cut.replace(/[\s,;:.…–—-]+$/, '') + '…'
 }
 
 /** What's wrong with a quote being saved, or null when it's fine (an empty one clears the choice). */

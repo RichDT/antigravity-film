@@ -6,18 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { Ticket, TicketLabel, TicketRows, GradeStamp, GradeStampWide, Notches, StubContent, pillClass, gradeParts } from "@/components/admit-one/ticket";
-import { jitter } from "@/lib/jitter";
+import { PenStroke, PEN, RIBBON, pen, setByHand, typewriter } from "@/components/admit-one/typed-note";
 import type { TicketInfo } from "@/lib/home-rank";
-import { Courier_Prime, Nothing_You_Could_Do } from "next/font/google";
-
-// Rich's notes look typed onto the printed card: a typewriter's face in ribbon black, then marked and signed in blue pen
-const typewriter = Courier_Prime({ weight: "400", subsets: ["latin", "latin-ext"], preload: false });
-const pen = Nothing_You_Could_Do({ weight: "400", subsets: ["latin"], preload: false });
-const RIBBON = "#2c2b33", PEN = "#1f3f95";
-
-/** Set by hand: up to `x` and `y` px off its place, and `deg` degrees off level. */
-const setByHand = (filmId: number, n: number, x: number, y: number, deg: number): React.CSSProperties =>
-  ({ transform: `translate(${(jitter(filmId, n) * x).toFixed(1)}px, ${(jitter(filmId, n + 1) * y).toFixed(1)}px) rotate(${(jitter(filmId, n + 2) * deg).toFixed(2)}deg)` });
 
 export type TicketFilm = { filmId: number; title: string; year: number; grade: string; rank?: number; stats?: { label: string; text: string } | null } & TicketInfo;
 
@@ -36,23 +26,13 @@ function creditRows(f: TicketFilm) {
 const HERO_SIZE = "text-6xl sm:text-7xl md:text-8xl";
 // the big stamp's letters are 96px: the text-8xl above
 
-/** The pen stroke down the margin of a note. */
-function PenStroke({ f, className }: { f: TicketFilm; className: string }) {
-  const bow = jitter(f.filmId, 11) * 2.5, lean = jitter(f.filmId, 12) * 2;
-  return (
-    <svg aria-hidden viewBox="0 0 10 100" preserveAspectRatio="none" className={`absolute inset-y-0 h-full overflow-visible ${className}`}>
-      <path d={`M${7 + lean} -1 C${3 + bow} 16 ${5.5 - bow} 34 ${3.5 + bow / 2} 52 S${2 - bow / 2} 84 ${6 - lean} 100`} fill="none" stroke={PEN} strokeWidth="2.1" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-}
-
 /** The review quote as another row of the card, "Notes", typed in a little out of true. On phones only its first line is indented past the label. */
 function TypedNotes({ f }: { f: TicketFilm }) {
   return (
     <dl className="relative -mt-4 sm:flex sm:items-baseline sm:gap-4">
       <dt className="w-24 shrink-0 text-xs uppercase tracking-[0.18em] text-ink-muted max-sm:absolute max-sm:left-0 max-sm:top-1.5">Notes</dt>
       <dd className="relative min-w-0 flex-1 origin-left" style={setByHand(f.filmId, 1, 3.5, 3, 0.65)}>
-        <PenStroke f={f} className="-left-4 w-2.5" />
+        <PenStroke filmId={f.filmId} className="-left-4 w-2.5" />
         <p className={`${typewriter.className} text-[16px] leading-[1.5] text-pretty max-sm:indent-28 md:text-[17px]`} style={{ color: RIBBON, WebkitTextStroke: "0.2px" }}>
           “{f.quote}”{" "}
           <span className={`${pen.className} relative top-1 -my-2 ml-2 inline-block whitespace-nowrap indent-0 text-[23px] leading-none md:text-[25px]`}
@@ -214,7 +194,7 @@ export function MiniTicket({ f, label = "Admit one" }: { f: TicketFilm; label?: 
           <dl className="-mt-1.5">
             <dt className="text-[10px] uppercase tracking-[0.18em] text-ink-muted">Notes</dt>
             <dd className="relative mt-1.5 pl-3" style={setByHand(f.filmId, 1, 1.5, 1, 0.5)}>
-              <PenStroke f={f} className="-left-0.5 w-1.5" />
+              <PenStroke filmId={f.filmId} className="-left-0.5 w-1.5" />
               <p className={`${typewriter.className} line-clamp-4 text-[13px] leading-[1.45]`} style={{ color: RIBBON, WebkitTextStroke: "0.2px" }}>“{f.quote}”</p>
               <p className={`${pen.className} mt-0.5 pr-1 text-right text-[18px] leading-none`} style={{ color: PEN, WebkitTextStroke: "0.4px", ...setByHand(f.filmId, 21, 3, 1, 2.5) }}>– Rich</p>
             </dd>

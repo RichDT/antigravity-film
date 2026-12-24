@@ -2,7 +2,7 @@
 import { query } from "@/lib/db";
 import { FESTIVAL_COLUMNS, type FestivalPremiere } from "@/lib/release";
 import type { TicketInfo } from "@/lib/home-rank";
-import { reviewQuote } from "@/lib/review-quote";
+import { ticketQuote } from "@/lib/review-quote";
 import { filmsData } from "@/lib/films-data";
 import { getAllRichPicksStats, getFilmIdMap, getDBFilmsForDisplay, getTopFilmPerYear, getAnticipationBoardFilms, getConsiderationsByYear } from "@/lib/awards";
 
@@ -124,9 +124,7 @@ export async function loadTickets(ids: number[], considerationYear?: number): Pr
   ]);
   for (const r of crew.rows) (r.crew_role === 'Director' ? out[r.film_id].directors : out[r.film_id].writers).push(r.name);
   for (const r of reviews.rows) {
-    // quotation marks inside the quote become single ones, since the ticket sets it in double
-    out[r.film_id].quote = reviewQuote(r.review_text, r.pull_quote)?.replace(/\*/g, '').replace(/“/g, '‘').replace(/”/g, '’')
-      .replace(/"([^"]*)"/g, '‘$1’') ?? null;
+    out[r.film_id].quote = ticketQuote(r.review_text, r.pull_quote);
   }
   const rank = (n: string) => { const i = CATEGORY_PROMINENCE.indexOf(n); return i < 0 ? 99 : i; };
   for (const r of considered.rows) (out[r.film_id].consideredIn ??= []).push(r.name);
