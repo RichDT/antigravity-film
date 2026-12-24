@@ -1,3 +1,16 @@
+import { HexIcon } from "@/components/admit-one/hex-icon";
+import { YearTicket, type YearTicketFilm } from "@/components/year/YearHeaderExtras";
+import { ConsideringBanner } from "@/components/ConsideringBanner";
+import { PodiumHallOfFame } from "@/components/category/CategoryHeaderExtras";
+import { AgreementStrip } from "@/components/category/AgreementStrip";
+import { agreementRows, richWinnersByYear } from "@/lib/category-agreement";
+import { loadTickets } from "@/lib/home-data";
+import { gv } from "@/lib/home-rank";
+import { isRankOnlyYear, getYearRanks } from "@/lib/year-rank";
+import { considerationRows } from "@/lib/consideration-rows";
+import { getConsiderationYears, getConsiderationsGrouped, getConsiderationAwards } from "@/lib/awards";
+import { queryCached as query } from "@/lib/db";
+import type { ConsiderationYear } from "@/components/category-timeline";
 import React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -82,40 +95,6 @@ function isActingCategory(name: string): boolean {
 }
 
 
-function HallOfFameTable({ entries }: { entries: HallOfFameEntry[] }) {
-  if (entries.length === 0) return null;
-  return (
-    <div className="bg-card border border-border rounded-lg overflow-hidden sticky top-24 shadow-sm animate-in fade-in slide-in-from-right-4 duration-500">
-      <div className="p-4 border-b border-border/50 bg-secondary/30">
-        <h3 className="font-serif text-lg font-semibold flex items-center gap-2 text-foreground/90 tracking-tight">
-          <Trophy className="w-4 h-4 text-accent" />
-          Hall of Fame
-        </h3>
-        <p className="text-xs text-muted-foreground mt-1">All-time leading nominees & winners</p>
-      </div>
-      <div className="divide-y divide-border/50">
-        {entries.map((entry, index) => (
-          <div key={index} className="p-3 flex items-center justify-between hover:bg-secondary/20 transition-colors">
-            <span className="text-sm font-medium truncate pr-4 text-foreground/90" title={entry.name}>
-              {entry.name}
-            </span>
-            <div className="flex items-center gap-3 text-xs flex-shrink-0">
-              <span className="flex items-center gap-1 w-8 justify-end" title="Wins">
-                <span className="font-bold text-accent">{entry.wins}</span>
-                <Trophy className="w-3 h-3 text-accent" />
-              </span>
-              <span className="flex items-center gap-1 w-8 justify-end text-muted-foreground" title="Nominations">
-                <span className="font-medium">{entry.nominations}</span>
-                <Circle className="w-2.5 h-2.5" fill="currentColor" />
-              </span>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export default async function CategoryDetailPage(props: Props) {
   const params = await props.params;
   const categoryDef = await getCategoryBySlug(params.slug);
@@ -125,43 +104,116 @@ export default async function CategoryDetailPage(props: Props) {
   }
 
   const years = await getYearsForCategory(categoryDef.name);
+  // years whose Rich Picks nominations aren't out yet: show Rich's considerations in this category instead
+  const [considerationYears, rpYearsRes] = await Promise.all([
+    getConsiderationYears(),
+    query(`SELECT DISTINCT cer.year FROM nominations n JOIN ceremonies cer USING (ceremony_id) JOIN awards aw ON aw.award_id = cer.award_id
+           JOIN organizations o ON o.organization_id = aw.organization_id WHERE o.short_name = 'Rich Picks'`),
+  ]);
+  const rpYears = new Set(rpYearsRes.rows.map((r: any) => r.year as number));
+  const considering: ConsiderationYear[] = [];
+  for (const y of considerationYears.filter(y => y >= 2005 && !rpYears.has(y))) {
+    const grouped = await getConsiderationsGrouped(y);
+    const entries = grouped[categoryDef.name];
+    if (!entries?.length) continue;
+    const awards = (await getConsiderationAwards(y, { [categoryDef.name]: entries }))[categoryDef.name];
+    considering.push({ year: y, rows: considerationRows(categoryDef.name, entries, awards), awardContexts: awards?.awardContexts });
+  }
   const topNominees = await getTopNomineesForCategory(categoryDef.name);
+
+  // ── header: the latest Rich Picks winner (or the highest graded so far while a year is open) ──
+  const agreement = agreementRows(years, categoryDef.name, categoryDef.group);
+  const openYear = considering.find(c => c.rows.length > 0);
+  const openYears = considering.filter(c => c.rows.length > 0).map(c => c.year).sort((a, b) => b - a);
+  const latest = years.filter(y => y.winner).sort((a, b) => b.year - a.year)[0];
+  // someone up for several films stands once for each here, so the highest graded of all leads
+  const openFilms = (openYear?.rows ?? []).flatMap(({ nominee: n }) => (n.performances?.length ?? 0) > 1
+    ? n.performances!.map(p => ({ ...n, film: p.film, film_id: p.film_id, performances: [p] })) : [n]);
+  const candidateIds = [...new Set([...openFilms.map(n => n.film_id), latest?.winner?.film_id].filter((id): id is number => !!id))];
+  const gradeRes = candidateIds.length
+    ? await query(`SELECT film_id, grade FROM reviews WHERE film_id = ANY($1::int[]) AND grade IS NOT NULL AND grade <> ''`, [candidateIds])
+    : { rows: [] as any[] };
+  const gradeOf = new Map<number, string>(gradeRes.rows.map((r: any) => [r.film_id, r.grade]));
+  const openLeader = openFilms
+    .filter(n => n.film_id && gradeOf.has(n.film_id))
+    .sort((a, b) => gv(gradeOf.get(b.film_id!)!) - gv(gradeOf.get(a.film_id!)!))[0];
+  const pick = openLeader ? { n: openLeader, year: openYear!.year, label: "Highest graded so far" }
+    : latest?.winner ? { n: latest.winner, year: latest.year, label: `Rich Picks ${categoryDef.name}` } : null;
+  let headerTicket: YearTicketFilm | null = null;
+  const pickRank = pick?.n.film_id && !gradeOf.has(pick.n.film_id) && isRankOnlyYear(pick.year)
+    ? (await getYearRanks(pick.year)).get(pick.n.film_id) ?? null : null;
+  if (pick?.n.film_id && (gradeOf.has(pick.n.film_id) || pickRank)) {
+    const n = pick.n;
+    const isFilmRow = categoryDef.group === "film" || n.name === n.film;
+    const crew = isFilmRow ? (await loadTickets([n.film_id!]))[n.film_id!] : null;
+    const personId = n.contributors?.length === 1 ? n.contributors[0].id : n.id;
+    const character = n.performances?.[0]?.character ?? n.character;
+    headerTicket = {
+      filmId: n.film_id!,
+      title: isFilmRow ? n.film : n.name,
+      titleHref: isFilmRow || !personId ? undefined : `/person/${personId}`,
+      grade: gradeOf.get(n.film_id!) ?? "",
+      rank: pickRank,
+      directors: [],
+      stats: null,
+      rows: isFilmRow
+        ? (crew?.directors.length ? [{ label: crew.directors.length > 1 ? "Dirs." : "Dir.", value: crew.directors.join(", ") }] : [])
+        : [
+            { label: "Film", value: <Link href={`/film/${n.film_id}`} className="hover:underline">{n.film}</Link> },
+            ...(isActingCategory(categoryDef.name) && character ? [{ label: "Role", value: character }] : []),
+          ],
+    };
+  }
   const Icon = getCategoryIcon(categoryDef.icon);
+  const longTitle = categoryDef.name.split(/[\s-]/).some((w: string) => w.length > 10);
   const isActing = isActingCategory(categoryDef.name);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
       {/* Hero */}
-      <div className="pt-24 pb-8 px-6 md:px-10 border-b border-border bg-card/30">
-        <div className="max-w-4xl mx-auto">
+      <div className="pt-10 md:pt-12 pb-8 px-6 md:px-10 border-b border-dashed border-border">
+        <div className="max-w-6xl mx-auto">
           <BackButton
             className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors mb-6"
             iconClassName="w-4 h-4"
             label="All Categories"
           />
 
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-14 clip-hexagon bg-accent flex items-center justify-center shadow-[0_0_15px_rgba(212,175,55,0.15)]">
-              <div
-                className="clip-hexagon flex items-center justify-center"
-                style={{ width: "calc(100% - 3px)", height: "calc(100% - 3px)", backgroundColor: "color-mix(in srgb, var(--accent) 20%, var(--background) 80%)" }}
-              >
-                <Icon className="w-6 h-6 text-accent drop-shadow-[0_0_8px_rgba(212,175,55,0.4)]" />
+          <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:gap-12">
+            <div className={`flex items-center gap-4 min-w-0 ${longTitle ? "lg:w-[28rem]" : "lg:w-[24rem]"} shrink-0`}>
+              <HexIcon icon={Icon} tone="gold" size="lg" />
+              <div className="min-w-0">
+                {/* a very long word (Cinematography, Documentary) is set smaller, so it isn’t cut off or run into the ticket */}
+                <h1 className={`font-display ${longTitle ? "text-[min(2.5rem,10vw)] lg:text-[3.5rem]" : "text-5xl"} md:text-7xl font-black uppercase leading-[0.85] text-balance`}>
+                  {categoryDef.name}
+                </h1>
+                <p className="text-sm text-muted-foreground mt-2">{categoryDef.description}</p>
               </div>
             </div>
-            <div>
-              <h1 className="font-serif text-3xl md:text-4xl font-bold text-foreground tracking-tight">
-                {categoryDef.name}
-              </h1>
-              <p className="text-sm text-muted-foreground mt-1.5">{categoryDef.description}</p>
-            </div>
+            {(headerTicket || agreement.length > 0) && (
+              <div className="min-w-0 lg:flex-1 lg:flex lg:justify-center">
+                <div className="min-w-0 w-full lg:max-w-[32rem]">
+                  {headerTicket && pick && <YearTicket film={headerTicket} label={pick.label} year={pick.year} />}
+                  <AgreementStrip rows={agreement} richYears={richWinnersByYear(years)} categoryName={categoryDef.name} />
+                </div>
+              </div>
+            )}
           </div>
+
+          {openYears.length > 0 && (
+            <ConsideringBanner title="Under Consideration" className="mt-8">
+              Rich Picks nominations for {openYears.map((y, i) => (
+                <span key={y}>{i > 0 && (i < openYears.length - 1 ? ", " : openYears.length > 2 ? ", and " : " and ")}<a href={`#y${y}`}>{y}</a></span>
+              ))} have not been announced yet. The blue {openYears.length > 1 ? "cards below show" : "card below shows"} Rich’s current considerations for {categoryDef.name}.
+              {" "}<Link href="/picks">Make your own community picks →</Link>
+            </ConsideringBanner>
+          )}
         </div>
       </div>
 
       {/* Main content - Timeline of years */}
       <main className="max-w-6xl mx-auto px-6 md:px-10 py-12">
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-12 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-12 items-start">
 
           {/* Timeline */}
           <CategoryTimeline
@@ -169,17 +221,18 @@ export default async function CategoryDetailPage(props: Props) {
             isActing={isActing}
             categoryGroup={categoryDef.group}
             categoryName={categoryDef.name}
+            considering={considering}
           />
 
           {/* Hall of Fame Sidebar (Desktop) */}
-          <div className="hidden lg:block">
-            <HallOfFameTable entries={topNominees} />
+          <div className="hidden lg:block self-stretch">
+            <PodiumHallOfFame entries={topNominees} />
           </div>
         </div>
 
         {/* Hall of Fame Sidebar (Mobile) */}
         <div className="mt-12 lg:hidden">
-          <HallOfFameTable entries={topNominees} />
+          <PodiumHallOfFame entries={topNominees} />
         </div>
 
         {/* Stats summary at bottom */}
@@ -188,7 +241,7 @@ export default async function CategoryDetailPage(props: Props) {
             <div className="flex items-center justify-between text-sm text-muted-foreground">
               <span>{years.length} years of recorded history</span>
               <Link href="/categories" className="touch-target hover:text-foreground transition-colors flex items-center gap-1">
-                <ChevronLeft className="w-4 h-4" /> Back to taxonomy
+                <ChevronLeft className="w-4 h-4" /> All categories
               </Link>
             </div>
           </div>

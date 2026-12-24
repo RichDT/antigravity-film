@@ -1,18 +1,23 @@
 'use client';
 
-import React, { useState, useTransition } from 'react';
+import React, { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { PenLine, Pencil } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { useAuthStatus } from '@/lib/use-auth-status';
 import { pasteAsReviewMarkup } from '@/lib/paste-markup';
+import { useReviewDisclosure } from '@/components/film/ReviewDisclosure';
+import { QuoteField } from '@/components/admin/QuoteField';
 
 /** "Rich's Review" on the film page. The formatted review comes in as children (rendered on the
  *  server); the admin gets an inline editor for the raw text. */
-export function RichReviewSection({ filmId, rawText, children }: { filmId: number; rawText: string; children: React.ReactNode }) {
+export function RichReviewSection({ filmId, rawText, pullQuote, children }: { filmId: number; rawText: string; pullQuote: string; children: React.ReactNode }) {
   const { isAdmin } = useAuthStatus();
+  const { open } = useReviewDisclosure();
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(rawText);
+  const [quote, setQuote] = useState(pullQuote);
+  const reviewRef = useRef<HTMLTextAreaElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [refreshing, startRefresh] = useTransition();
@@ -23,7 +28,7 @@ export function RichReviewSection({ filmId, rawText, children }: { filmId: numbe
     setSaving(true); setError(null);
     const res = await fetch('/api/admin/grade', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ filmId, reviewText: draft, replaceReview: true }),
+      body: JSON.stringify({ filmId, reviewText: draft, pullQuote: quote, replaceReview: true }),
     });
     setSaving(false);
     if (!res.ok) { setError((await res.json().catch(() => ({}))).error ?? 'Couldn’t save the review.'); return; }
@@ -33,28 +38,32 @@ export function RichReviewSection({ filmId, rawText, children }: { filmId: numbe
   const busy = saving || refreshing;
 
   return (
-    <section id="review" className="mt-12 scroll-mt-24" aria-labelledby="review-heading">
-      <div className="flex items-center gap-3 mb-6">
-        <PenLine className="w-5 h-5 text-accent" />
-        <h2 id="review-heading" className="font-serif text-xl font-bold text-foreground">Rich&apos;s Review</h2>
-        <div className="h-px flex-1 bg-gradient-to-r from-border/60 to-transparent" />
+    // folded until asked for; the text stays in the page, so search engines and find-in-page still have it
+    <section id="review" hidden={!!rawText && !open && !editing} className="scroll-mt-28 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-4 motion-safe:duration-300" aria-labelledby="review-heading">
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-2 mb-8">
+        <div className="flex flex-col gap-1">
+          <p className="text-xs uppercase tracking-ticket text-muted-foreground">The review</p>
+          <h2 id="review-heading" className="font-display text-4xl md:text-5xl font-black uppercase leading-none">Rich&apos;s review</h2>
+        </div>
+        <span aria-hidden className="mb-2 h-px flex-1 border-t border-dashed border-foreground/35" />
         {isAdmin && !editing && (
-          <button onClick={() => { setDraft(rawText); setEditing(true); }}
-            className="touch-target inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-accent border border-border hover:border-accent/50 rounded-md px-2.5 py-1 transition-colors">
+          <button onClick={() => { setDraft(rawText); setQuote(pullQuote); setEditing(true); }}
+            className="touch-target inline-flex items-center gap-1.5 rounded-full border border-foreground/60 px-4 py-2 text-xs uppercase tracking-ticket text-foreground hover:bg-foreground hover:text-background transition-colors">
             <Pencil className="w-3.5 h-3.5" /> {rawText ? 'Edit review' : 'Add review'}
           </button>
         )}
       </div>
 
       {editing ? (
-        <div className="rounded-lg border border-accent/40 bg-card px-5 py-5 md:px-6 max-w-3xl space-y-3">
+        <div className="rounded-lg border border-accent/40 bg-card px-5 py-5 md:px-6 space-y-3">
           <textarea
+            ref={reviewRef}
             value={draft}
             onChange={e => setDraft(e.target.value)}
             onPaste={e => pasteAsReviewMarkup(e, draft, setDraft)}
             rows={16}
             autoFocus
-            className="w-full font-reading text-[17px] leading-[1.7] bg-background/60 border border-border rounded-md px-4 py-3 text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 resize-y"
+            className="w-full font-review text-[17px] leading-[1.75] bg-background/60 border border-border rounded-md px-4 py-3 text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 resize-y"
             placeholder="Write the review…"
           />
           <p className="text-xs text-muted-foreground leading-relaxed">
@@ -62,20 +71,20 @@ export function RichReviewSection({ filmId, rawText, children }: { filmId: numbe
             Titles cited as <span className="font-mono">Director’s (2002) Title</span> or <span className="font-mono">Title (2020)</span>, borrowed words like
             <em> début</em>, and names of people on the site are styled and linked automatically.
           </p>
+          <QuoteField review={draft} value={quote} onChange={setQuote} reviewRef={reviewRef}
+            className="w-full font-review text-[17px] leading-[1.6] bg-background/60 border border-border rounded-md px-4 py-3 text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40 resize-y" />
           {error && <p className="text-sm text-red-400">{error}</p>}
           <div className="flex items-center justify-end gap-2">
             <button onClick={() => { setEditing(false); setError(null); }} disabled={busy}
               className="px-3 py-1.5 text-sm rounded-md border border-border text-muted-foreground hover:text-foreground disabled:opacity-50">Cancel</button>
-            <button onClick={save} disabled={busy || draft === rawText}
-              className="px-3 py-1.5 text-sm font-semibold rounded-md bg-accent text-accent-foreground hover:opacity-90 disabled:opacity-50">
+            <button onClick={save} disabled={busy || (draft === rawText && quote === pullQuote)}
+              className="px-3 py-1.5 btn-gold rounded-md disabled:opacity-50">
               {saving ? 'Saving…' : refreshing ? 'Updating page…' : 'Save review'}
             </button>
           </div>
         </div>
       ) : rawText ? (
-        <div className="rounded-lg border border-border bg-card px-5 py-6 md:px-8 md:py-7 max-w-3xl">
-          {children}
-        </div>
+        children
       ) : (
         <p className="text-sm text-muted-foreground italic">No written review yet.</p>
       )}

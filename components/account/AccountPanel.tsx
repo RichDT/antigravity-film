@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Download, LogOut, Trash2, Loader2, Upload } from 'lucide-react';
+import { Download, IdCard, LogOut, Trash2, Loader2, Upload, Wrench } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { MyFilms } from '@/components/account/MyFilms';
+import { HexIcon } from '@/components/admit-one/hex-icon';
 
 const HANDLE_RE = /^[a-z0-9_.]{3,24}$/;
 
@@ -63,42 +64,48 @@ export function AccountPanel({ email, handle: initialHandle, isAdmin }: { email:
 
   return (
     <div className="mt-6 space-y-6">
-      <section className="rounded-lg border border-border bg-card p-4">
-        <p className="text-xs text-muted-foreground">Signed in as</p>
-        <p className="text-sm">{email}</p>
+      <section className="stock rounded-[14px] p-5" aria-labelledby="account-id-heading">
+        <h2 id="account-id-heading" className="font-display text-2xl font-black uppercase leading-none flex items-center gap-2.5">
+          <HexIcon icon={IdCard} size="sm" /> Account ID
+        </h2>
+        <p className="mt-4 text-[10px] uppercase tracking-ticket text-muted-foreground">Signed in as</p>
+        <p className="text-sm font-semibold">{email}</p>
         <form onSubmit={saveHandle} className="mt-4">
-          <label htmlFor="handle" className="block text-xs text-muted-foreground mb-1">Public handle</label>
+          <label htmlFor="handle" className="block text-[10px] uppercase tracking-ticket text-muted-foreground mb-1">Public handle</label>
           <div className="flex gap-2">
-            <div className="flex-1 flex items-center rounded-md border border-border bg-background focus-within:border-accent/60">
+            <div className="flex-1 flex items-center rounded-md border border-border bg-white/50 focus-within:border-ink/50">
               <span className="pl-3 text-muted-foreground">@</span>
               <input id="handle" value={draft} onChange={e => setDraft(e.target.value.toLowerCase())} maxLength={24}
                 className="flex-1 min-w-0 h-11 bg-transparent px-1 text-base focus:outline-none" />
             </div>
-            <button disabled={busy || draft === handle} className="h-11 px-4 rounded-md bg-accent text-accent-foreground text-sm font-semibold disabled:opacity-40">Save</button>
+            <button disabled={busy || draft === handle} className="h-11 px-4 rounded-md btn-gold disabled:opacity-40">Save</button>
           </div>
           <p className="mt-1 text-[11px] text-muted-foreground">Shown next to your takes and on your shared list.</p>
         </form>
-        {msg && <p className={`mt-2 text-sm ${msg.ok ? 'text-emerald-400' : 'text-destructive'}`}>{msg.text}</p>}
+        {msg && <p className={`mt-2 text-sm ${msg.ok ? 'text-emerald-700' : 'text-destructive'}`}>{msg.text}</p>}
       </section>
 
-      <MyFilms handle={handle} />
+      <MyFilms handle={handle} isAdmin={isAdmin} />
 
-      <section className="rounded-lg border border-border bg-card p-4 space-y-3">
+      <section className="stock rounded-[14px] p-5 space-y-3" aria-labelledby="tools-heading">
+        <h2 id="tools-heading" className="font-display text-2xl font-black uppercase leading-none flex items-center gap-2.5 pb-1">
+          <HexIcon icon={Wrench} size="sm" /> Tools
+        </h2>
         {isAdmin && <Link href="/admin/add-review" className="block text-sm text-accent hover:underline">Admin tools</Link>}
-        <Link href="/account/import" className="flex items-center gap-2 text-sm hover:text-accent"><Upload className="w-4 h-4" /> Import from Letterboxd, IMDb or a CSV</Link>
+        <Link href="/account/import" className="flex items-center gap-2 text-sm hover:text-accent"><Upload className="w-4 h-4" /> Import from Letterboxd, IMDb, or a CSV</Link>
         <button onClick={exportData} className="flex items-center gap-2 text-sm hover:text-accent"><Download className="w-4 h-4" /> Download my data</button>
         <button onClick={signOut} className="flex items-center gap-2 text-sm hover:text-accent"><LogOut className="w-4 h-4" /> Log out</button>
       </section>
 
 
       {!isAdmin && (
-        <section className="rounded-lg border border-destructive/40 p-4">
+        <section className="rounded-[14px] border-2 border-dashed border-destructive/50 p-5">
           <p className="text-sm font-medium flex items-center gap-2"><Trash2 className="w-4 h-4 text-destructive" /> Delete account</p>
-          <p className="mt-1 text-xs text-muted-foreground">Permanently removes your account, list, grades, picks and takes. This can’t be undone.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Permanently removes your account, list, grades, picks, and takes. This can’t be undone.</p>
           <label className="mt-3 block text-xs text-muted-foreground" htmlFor="confirm-delete">Type <span className="text-foreground">delete</span> to confirm</label>
           <div className="mt-1 flex gap-2">
             <input id="confirm-delete" value={confirmDelete} onChange={e => setConfirmDelete(e.target.value)}
-              className="flex-1 h-11 rounded-md border border-border bg-background px-3 text-base focus:outline-none" />
+              className="flex-1 h-11 rounded-md border border-border bg-card px-3 text-base focus:outline-none" />
             <button onClick={deleteAccount} disabled={busy || confirmDelete !== 'delete'}
               className="h-11 px-4 rounded-md bg-destructive text-white text-sm font-semibold disabled:opacity-40 inline-flex items-center gap-2">
               {busy && <Loader2 className="w-4 h-4 animate-spin" />} Delete

@@ -1,6 +1,7 @@
 import { query } from './db';
 import { findFilmPage, extractInfoboxField, parseNames, parseCast } from './wikipedia-crew';
 import { filmTitleVariants } from './wiki-film-match';
+import { findOrCreatePersonId } from './person-lookup';
 
 const CREW_FIELDS: [string[], string][] = [
   [['director'], 'Director'], [['screenplay', 'writer', 'written_by'], 'Writer'], [['producer', 'producers'], 'Producer'],
@@ -36,12 +37,6 @@ async function findArticle(filmId: number, title: string, years: number[]): Prom
     if (hit) return hit;
   }
   return null;
-}
-
-async function personId(name: string): Promise<number> {
-  const f = await query(`SELECT person_id FROM people WHERE LOWER(name) = LOWER($1) ORDER BY person_id LIMIT 1`, [name]);
-  if (f.rows[0]) return f.rows[0].person_id;
-  return (await query(`INSERT INTO people (name) VALUES ($1) RETURNING person_id`, [name])).rows[0].person_id;
 }
 
 function usRelease(wt: string): { date: string | null; venue: string | null; streamingDate: string | null } {
@@ -102,7 +97,7 @@ export async function enrichAnticipatedFilm(filmId: number): Promise<EnrichResul
       const raw = fields.map(f => extractInfoboxField(hit.wt, f)).find(Boolean) ?? '';
       for (const name of parseNames(raw).map(n => n.replace(/\s*\(.*\)$/, '')).filter(n => !/^jr\.?$/i.test(n))) {
         await query(`INSERT INTO film_crew (film_id, person_id, crew_role) VALUES ($1,$2,$3) ON CONFLICT (film_id, person_id, crew_role) DO NOTHING`,
-          [filmId, await personId(name), role]);
+          [filmId, await findOrCreatePersonId(name), role]);
         result.crew++;
       }
     }
@@ -110,9 +105,11 @@ export async function enrichAnticipatedFilm(filmId: number): Promise<EnrichResul
     for (const c of parseCast(hit.wt)) {
       order++;
       await query(`INSERT INTO film_cast (film_id, person_id, character, billing_order) VALUES ($1,$2,$3,$4) ON CONFLICT (film_id, person_id, character) DO NOTHING`,
-        [filmId, await personId(c.name), c.character, order]);
+        [filmId, await findOrCreatePersonId(c.name), c.character, order]);
       result.cast++;
     }
+
+    await recordBasedOn(filmId, hit.wt);
 
     const rel = usRelease(hit.wt);
     if (rel.date && !film.us_release_date) {
@@ -141,3 +138,22 @@ export async function enrichAnticipatedFilm(filmId: number): Promise<EnrichResul
   }
   return result;
 }
+
+/**
+ * A filled-in "Based on" field in the film's infobox means its screenplay is adapted (see
+ * lib/screenplay-source.ts). An empty or missing field proves nothing, so "original" is never stored
+ * from Wikipedia. Never overwrites a value already stored (Rich's manual choice included).
+ */
+export function basedOnValue(wikitext: string): string {
+  // Usually written {{Based on|''Title''|Author}}, so the template itself is the value: keep it
+  return cleanWiki(extractInfoboxField(wikitext, 'based[_ ]?on')).trim();
+}
+
+export async function recordBasedOn(filmId: number, wikitext: string): Promise<boolean> {
+  if (!basedOnValue(wikitext)) return false;
+  const res = await query(
+    `UPDATE films SET screenplay_source = 'adapted', screenplay_source_basis = 'wikipedia'
+     WHERE film_id = $1 AND screenplay_source IS NULL`, [filmId]);
+  return (res.rowCount ?? 0) > 0;
+}
+

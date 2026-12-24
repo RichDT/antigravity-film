@@ -1,4 +1,7 @@
 import React from "react";
+import { categoryLabel } from "@/lib/category-label";
+import { displayYears, foldSiblings } from "@/lib/award-merge";
+import { getUndividedScreenplayCanonicals, getScreenplaySources, screenplayBucket, NEUTRAL_SCREENPLAY } from "@/lib/screenplay-source";
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import {
@@ -8,7 +11,9 @@ import {
   Film, FileVideoCamera, UserStar, BookOpen, Theater, Shirt, MirrorRound,
   Piano, MicVocal, Headphones, SlidersHorizontal, Medal
 } from "lucide-react";
+import type { Metadata } from "next";
 import { queryCached as query } from "@/lib/db";
+import { getPersonHead, pageId } from "@/lib/page-heads";
 import {
   CATEGORY_ICON_MAPPING,
   CATEGORY_GROUPS_MAPPING,
@@ -28,13 +33,17 @@ import {
 import { PersonAwardsBrowser } from "@/components/person-awards-browser";
 import { OtherAwardsRow } from "@/components/award-icons";
 import { BackButton } from "@/components/back-button";
+import Link from "next/link";
+import { HexIcon } from "@/components/admit-one/hex-icon";
+import { PersonTickets, type PersonTicketItem } from "@/components/person/PersonTickets";
+import { isRankOnlyYear, getYearRanks } from "@/lib/year-rank";
+import { slugify } from "@/lib/awards";
 
-// ISR: Re-generate this page at most once per hour on production.
-export const revalidate = 86400;
+// Rebuilt at most weekly. Admin saves refresh the affected pages straight away (lib/refresh-site.ts), so
+// this only limits how often crawlers can make a page re-read the database; daily was ~150k rebuilds a month.
+export const revalidate = 604800;
 
-// NOTE: Pre-builds all person pages at deploy time for faster initial loads.
-// Remove generateStaticParams (or add `export const dynamicParams = true` only) to
-// switch to on-demand ISR if build time becomes too long.
+// Only Rich's recent nominees are pre-built at deploy time (see getFilmIdsForStaticBuild); the rest build on first visit.
 export async function generateStaticParams() {
   const ids = await getPersonIdsForStaticBuild();
   return ids.map(id => ({ id: String(id) }));
@@ -86,25 +95,46 @@ function formatBirthPlace(bp: BirthPlace | null): string | null {
   return [bp.city, bp.state, bp.country].filter(Boolean).join(', ') || null;
 }
 
-function StatCard({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
+/** Education / Honors: a stub of short lines, beside the stat cards (full width on phones). */
+function ListStub({ label, icon: Icon, items }: { label: string; icon: React.ElementType; items: { main: React.ReactNode; sub?: string }[] }) {
   return (
-    <div className="bg-card border border-border rounded-lg px-3 py-2.5">
-      <div className="text-[10px] text-muted-foreground uppercase tracking-wider mb-0.5">{label}</div>
-      <div className="font-serif text-xl font-bold text-accent">{value}</div>
-      {sub && <div className="text-xs text-muted-foreground mt-0.5">{sub}</div>}
+    <div className="stock rounded-[10px] px-3 py-2 col-span-3 sm:col-span-1 sm:max-w-[17rem] text-left">
+      <dt className="text-[9px] text-muted-foreground uppercase tracking-ticket flex items-center gap-1"><Icon className="w-3 h-3" />{label}</dt>
+      {items.map((it, i) => (
+        <dd key={i} className={`mt-1 ${i > 0 ? "pt-1 border-t-2 border-dotted border-perforation" : ""}`}>
+          <span className="block text-xs leading-snug">{it.main}</span>
+          {it.sub && <span className="block text-[10px] text-muted-foreground">{it.sub}</span>}
+        </dd>
+      ))}
     </div>
   );
 }
 
+function StatCard({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
+  return (
+    <div className="stock rounded-[10px] px-2.5 sm:px-3 py-2 min-w-0 sm:min-w-[8.5rem] text-left">
+      <dt className="text-[9px] text-muted-foreground uppercase tracking-[0.12em] sm:tracking-ticket leading-tight">{label}</dt>
+      <dd className="font-display text-2xl sm:text-3xl font-black leading-none mt-1">{value}</dd>
+      {sub && <dd className="text-[10px] text-muted-foreground mt-1">{sub}</dd>}
+    </div>
+  );
+}
+
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const person = await getPersonHead((await props.params).id);
+  if (!person) return {};
+  return { title: `${person.name} · Rich Picks`, description: `${person.name} at the major film awards and in Rich’s own picks: every nomination, win, and film.` };
+}
+
 export default async function PersonPage(props: Props) {
   const params = await props.params;
-  const personId = parseInt(params.id, 10);
-  if (isNaN(personId)) return notFound();
+  const personId = pageId(params.id);
+  if (!personId) return notFound();
 
   const ALL_RP_CATEGORIES = Object.keys(CATEGORY_GROUPS_MAPPING);
 
   // Run all independent queries in parallel.
-  const [personRes, rawNomRes, reverseMap, honors] = await Promise.all([
+  const [personRes, rawNomRes, reverseMap, honors, undividedScreenplay] = await Promise.all([
     query(`
       SELECT person_id as id, name, nickname, is_inverted_name,
              birth_date, death_date, gender,
@@ -157,15 +187,19 @@ export default async function PersonPage(props: Props) {
     getReverseCanonicalMap(),
     // Person-only honors (film_id NULL) — shown in their own sidebar section, never in Awards History
     getPersonHonors(personId),
+    getUndividedScreenplayCanonicals(),
   ]);
 
   if (personRes.rowCount === 0) return notFound();
   const person = personRes.rows[0];
 
   const rawNominations = rawNomRes.rows;
+  // Original/adapted status for films with an undivided screenplay nomination (Globes etc.)
+  const screenplaySources = await getScreenplaySources(
+    rawNominations.filter((r: any) => r.cat_canonical_id && undividedScreenplay.has(Number(r.cat_canonical_id))).map((r: any) => r.film_id));
 
   const nominationsMap = new Map();
-  for (const r of rawNominations) {
+  const canonicalNameOf = (r: any): string => {
     const org = (r.org_name || "").toUpperCase();
     // Resolve to an RP canonical name via the DB-driven reverse map.
     // For Rich Picks rows, the category name is already canonical.
@@ -173,6 +207,9 @@ export default async function PersonPage(props: Props) {
     let canonicalName: string;
     if (org === 'RICH PICKS') {
       canonicalName = r.category_name;
+    } else if (r.cat_canonical_id && undividedScreenplay.has(Number(r.cat_canonical_id))) {
+      // Undivided screenplay awards go under Original or Adapted only when the film's status is known
+      canonicalName = screenplayBucket(screenplaySources.get(r.film_id));
     } else if (r.cat_canonical_id && reverseMap.has(r.cat_canonical_id)) {
       canonicalName = reverseMap.get(r.cat_canonical_id)!;
     } else {
@@ -180,12 +217,20 @@ export default async function PersonPage(props: Props) {
       // (e.g. SAG ensemble award, BAFTA Rising Star — genuinely distinct)
       canonicalName = r.category_name;
     }
+    return canonicalName;
+  };
+  const shownYear = displayYears(rawNominations as any[], canonicalNameOf);
+  for (const r of rawNominations) {
+    const org = (r.org_name || "").toUpperCase();
+    const canonicalName = canonicalNameOf(r);
+    const year = shownYear.get(r)!;
 
-    const entryKey = `${canonicalName}-${r.film_id}-${r.year}-${r.song_title || ''}`;
+    const entryKey = `${canonicalName}-${r.film_id}-${year}-${r.song_title || ''}`;
 
     if (!nominationsMap.has(entryKey)) {
       nominationsMap.set(entryKey, {
         ...r,
+        year,
         category_name: canonicalName,
         hasRichPick: false,
         win: false,
@@ -195,6 +240,7 @@ export default async function PersonPage(props: Props) {
     }
 
     const entry = nominationsMap.get(entryKey);
+    if (year !== r.year) entry.lateGrammy = true;
     entry.allNominationIds.push(r.nomination_id);
     if (org) entry.contributingOrgs.push(org);
 
@@ -212,11 +258,12 @@ export default async function PersonPage(props: Props) {
     }
   }
 
+  foldSiblings(nominationsMap);
   const nominations = Array.from(nominationsMap.values());
   const totalNoms = nominations.filter(n => n.hasRichPick).length;
   const totalWins = nominations.filter(n => n.hasRichPick && n.win).length;
 
-  const yearsToFetch = Array.from(new Set(nominations.map(n => n.year)));
+  const yearsToFetch = Array.from(new Set<number>([...nominations.map(n => n.year), ...rawNominations.map((r: any) => r.year)]));
   const distinctCatNames = [...new Set(nominations.map(n => n.category_name as string).filter(n => ALL_RP_CATEGORIES.includes(n)))];
   const [externalBatchAll, catMappings] = await Promise.all([
     getExternalAwardsForYears(yearsToFetch),
@@ -239,10 +286,11 @@ export default async function PersonPage(props: Props) {
       }
     }
 
-    const rpMappings = catMappings.get(n.category_name) ?? new Map();
-    const yearBatch = yearBatchMap.get(n.year) ?? [];
-    const badges = computeBadgesFromBatch(yearBatch, [n.film_id], [personId], n.category_name, rpMappings, n.song_title, peopleNames);
-    const awardContexts = buildAwardContextsFromBatch(yearBatch, n.category_name, rpMappings);
+    const rpMappings = catMappings.get(n.category_name)
+      ?? (n.category_name === NEUTRAL_SCREENPLAY ? new Map([...undividedScreenplay].map(id => [id, 'exact' as const])) : new Map());
+    const yearBatch = [...(yearBatchMap.get(n.year) ?? []), ...(n.lateGrammy ? (yearBatchMap.get(n.year + 1) ?? []).filter(row => row.short_name === 'Grammy') : [])];
+    const badges = computeBadgesFromBatch(yearBatch, [n.film_id], [personId], n.category_name, rpMappings, n.song_title, peopleNames, n.year);
+    const awardContexts = buildAwardContextsFromBatch(yearBatch, n.category_name, rpMappings, n.year);
 
     for (const orgName of (n.contributingOrgs || [])) {
       // orgName is already uppercased (from o.short_name.toUpperCase() above)
@@ -365,7 +413,7 @@ export default async function PersonPage(props: Props) {
 
       rpContextMap.set(ctxKey, {
         orgDisplayName: 'Rich Picks',
-        sections: [{ categoryName: catName, nominees }],
+        sections: [{ categoryName: categoryLabel(catName, ctxKey.split('||')[1]), nominees }],
       });
     }
 
@@ -410,6 +458,41 @@ export default async function PersonPage(props: Props) {
     }))
     .filter(g => g.noms.length > 0);
 
+  // ── header ticket: the most recent Rich Picks win, else the most recent nomination (needs a graded film) ──
+  const rpAll = nominations.filter(n => n.hasRichPick).sort((a, b) => b.year - a.year);
+  const gradeRes = rpAll.length
+    ? await query(`SELECT film_id, grade FROM reviews WHERE film_id = ANY($1::int[]) AND grade IS NOT NULL AND grade <> ''`, [[...new Set(rpAll.map(n => n.film_id))]])
+    : { rows: [] as any[] };
+  const gradeOf = new Map<number, string>(gradeRes.rows.map((r: any) => [r.film_id, r.grade]));
+  const TICKET_LIMIT = 3;
+  const rpWins = rpAll.filter(n => n.win);
+  const ticketPool = rpWins.length ? rpWins : rpAll;   // already most recent first
+  const shown = ticketPool.slice(0, TICKET_LIMIT);
+  // 2012–2014 have no grades: those tickets show the film's rank in its year
+  const rankYears = [...new Set(shown.filter(n => !gradeOf.has(n.film_id) && isRankOnlyYear(n.year)).map(n => n.year as number))];
+  const ranksByYear = new Map(await Promise.all(rankYears.map(async y => [y, await getYearRanks(y)] as const)));
+  const groupOf = (cat: string) => CATEGORY_GROUPS_MAPPING[cat] ?? inferGroup(cat);
+  const tickets: PersonTicketItem[] = shown.map(n => ({
+    key: `${n.category_name}-${n.film_id}-${n.year}`,
+    year: n.year,
+    win: !!n.win,
+    filmId: n.film_id,
+    film: n.film_title,
+    category: categoryLabel(n.category_name, n.year),
+    categoryHref: `/categories/${slugify(n.category_name)}`,
+    role: n.character_role ?? null,
+    grade: gradeOf.get(n.film_id) ?? null,
+    rank: ranksByYear.get(n.year)?.get(n.film_id) ?? null,
+    group: groupOf(n.category_name),
+    groupLabel: CATEGORY_GROUPS.find(g => g.id === groupOf(n.category_name))?.label ?? "Film",
+  }));
+  const moreTickets = Math.max(0, ticketPool.length - TICKET_LIMIT);
+  const allYears = nominations.map(n => n.year as number);
+  const span = allYears.length ? [Math.min(...allYears), Math.max(...allYears)] : null;
+  const nameWords = personDisplayName(person).split(/\s+/).filter((w: string) => /^\p{L}/u.test(w));
+  const initials = (nameWords.length > 1 ? nameWords[0][0] + nameWords[nameWords.length - 1][0] : (nameWords[0]?.[0] ?? "")).toUpperCase();
+  const education = (person.education as Education[] | null) ?? [];
+
   // Compute total external wins
   let externalWins = 0;
   for (const n of nominations) {
@@ -420,154 +503,104 @@ export default async function PersonPage(props: Props) {
 
   return (
     <div className="min-h-screen bg-background text-foreground pb-20">
-      {/* Hero Section */}
-      <div className="relative pt-24 pb-16 px-4 border-b border-border/40 overflow-hidden bg-muted/10">
-        <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-background to-background pointer-events-none" />
-        <div className="absolute right-0 top-0 w-2/3 h-full opacity-[0.03] pointer-events-none mix-blend-overlay">
-          <User className="w-[120%] h-[120%] translate-x-1/4 -translate-y-1/4 -rotate-12" />
-        </div>
+      {/* Hero */}
+      <div className="pt-8 md:pt-10 pb-10 px-6 md:px-10 border-b border-dashed border-border">
+        <div className="max-w-6xl mx-auto">
+          <BackButton
+            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors mb-6"
+            iconClassName="w-4 h-4"
+            label="Back"
+          />
 
-        <div className="container relative z-10 max-w-5xl mx-auto">
-          <BackButton />
+          <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:gap-12">
+            <div className="min-w-0 lg:flex-1 flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-6">
+              {/* portrait: a gold-ringed hexagon with initials */}
+              <span aria-hidden className="w-24 h-28 md:w-28 md:h-32 clip-hexagon shrink-0 flex items-center justify-center" style={{ background: "var(--primary)" }}>
+                <span className="clip-hexagon flex items-center justify-center font-display font-black text-4xl md:text-5xl text-primary"
+                  style={{ width: "calc(100% - 4px)", height: "calc(100% - 4px)", background: "color-mix(in srgb, var(--primary) 14%, var(--background))" }}>
+                  {initials || <User className="w-10 h-10" />}
+                </span>
+              </span>
 
-          <div className="flex flex-col md:flex-row items-center md:items-start gap-8">
-            <div className="w-32 h-32 md:w-40 md:h-40 shrink-0 bg-secondary rounded-full border border-border shadow-xl flex items-center justify-center overflow-hidden">
-              <User className="w-16 h-16 md:w-20 md:h-20 text-muted-foreground/50" />
-            </div>
+              <div className="min-w-0 flex-1 text-center sm:text-left">
+                <h1 className={`font-display font-black uppercase leading-[0.85] text-balance [overflow-wrap:anywhere] sm:[overflow-wrap:normal] ${personDisplayName(person).length > 18 ? "text-5xl md:text-6xl" : "text-5xl md:text-7xl"}`}>
+                  {personDisplayName(person)}
+                </h1>
+                {person.original_script_name && (
+                  <p className="font-display text-2xl md:text-3xl text-muted-foreground mt-1">{person.original_script_name}</p>
+                )}
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1 mt-3 text-sm text-muted-foreground">
+                  {person.birth_name && person.birth_name !== person.name && (
+                    <span className="italic">born {person.birth_name}</span>
+                  )}
+                  {person.birth_date && (
+                    <span>
+                      {formatDate(person.birth_date)}
+                      {!person.death_date && <span className="opacity-70"> · age {calcAge(person.birth_date)}</span>}
+                    </span>
+                  )}
+                  {person.death_date && (
+                    <span>
+                      {person.birth_date ? `${new Date(person.birth_date).getUTCFullYear()}–` : ''}{new Date(person.death_date).getUTCFullYear()}
+                      <span className="opacity-70"> · age {calcAge(person.birth_date, person.death_date)}</span>
+                    </span>
+                  )}
+                  {formatBirthPlace(person.birth_place) && (
+                    <span className="flex items-center gap-1">
+                      <MapPin className="w-3.5 h-3.5 shrink-0" />
+                      {formatBirthPlace(person.birth_place)}
+                    </span>
+                  )}
+                  {person.wikipedia_url && (
+                    <a href={person.wikipedia_url} target="_blank" rel="noopener noreferrer"
+                      className="touch-target flex items-center gap-1 text-accent hover:text-primary transition-colors">
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                      Wikipedia
+                    </a>
+                  )}
+                </div>
 
-            <div className="flex-1 min-w-0 text-center md:text-left mt-2 md:mt-6">
-              <h1 className="font-serif text-4xl md:text-5xl font-bold tracking-tight text-foreground/90">
-                {personDisplayName(person)}
-              </h1>
-              {person.original_script_name && (
-                <p className="font-serif text-2xl text-muted-foreground/70 mt-1 tracking-wide">
-                  {person.original_script_name}
-                </p>
-              )}
-              <div className="flex flex-wrap items-center justify-center md:justify-start gap-x-4 gap-y-1 mt-3">
-                {person.birth_name && person.birth_name !== person.name && (
-                  <span className="text-sm text-muted-foreground italic">
-                    born {person.birth_name}
-                  </span>
-                )}
-                {person.birth_date && (
-                  <span className="text-sm text-muted-foreground">
-                    {formatDate(person.birth_date)}
-                    {!person.death_date && (
-                      <span className="text-muted-foreground/60"> · age {calcAge(person.birth_date)}</span>
-                    )}
-                  </span>
-                )}
-                {person.death_date && (
-                  <span className="text-sm text-muted-foreground">
-                    {person.birth_date ? `${new Date(person.birth_date).getUTCFullYear()}–` : ''}{new Date(person.death_date).getUTCFullYear()}
-                    <span className="text-muted-foreground/60"> · age {calcAge(person.birth_date, person.death_date)}</span>
-                  </span>
-                )}
-                {formatBirthPlace(person.birth_place) && (
-                  <span className="flex items-center gap-1 text-sm text-muted-foreground">
-                    <MapPin className="w-3.5 h-3.5 shrink-0" />
-                    {formatBirthPlace(person.birth_place)}
-                  </span>
-                )}
-                {person.wikipedia_url && (
-                  <a
-                    href={person.wikipedia_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="touch-target flex items-center gap-1 text-sm text-primary/60 hover:text-primary transition-colors"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                    Wikipedia
-                  </a>
-                )}
+                {/* at a glance */}
+                <dl className="mt-5 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:justify-start">
+                  <StatCard label="Rich Picks wins" value={totalWins} sub={totalNoms ? `of ${totalNoms} ${totalNoms === 1 ? "nomination" : "nominations"}` : "not yet nominated"} />
+                  <StatCard label="Other awards won" value={externalWins} sub="across all bodies" />
+                  {span && <StatCard label="Honored" value={span[0] === span[1] ? String(span[0]) : `${span[0]}–${span[1]}`} sub={`${nominations.length} ${nominations.length === 1 ? "nomination" : "nominations"} in all`} />}
+                  {education.length > 0 && (
+                    <ListStub label="Education" icon={GraduationCap}
+                      items={education.map(e => ({ main: e.institution, sub: e.degree ?? undefined }))} />
+                  )}
+                  {/* person-only awards with no film (Cecil B. DeMille, Rising Star, …) */}
+                  {honors.length > 0 && (
+                    <ListStub label="Honors" icon={Medal}
+                      items={honors.map(h => ({ main: <>{h.categoryName}{!h.win && <span className="text-muted-foreground"> (nominee)</span>}</>, sub: `${h.orgDisplayName} · ${h.year}` }))} />
+                  )}
+                </dl>
               </div>
             </div>
+
+            {tickets.length > 0 && (
+              <div className="min-w-0 w-full lg:w-[26rem] xl:w-[28rem] shrink-0">
+                <PersonTickets items={tickets} more={moreTickets} />
+              </div>
+            )}
           </div>
         </div>
       </div>
 
       {/* Main Content */}
-      <main className="container max-w-5xl mx-auto px-4 py-12">
+      <main className="max-w-6xl mx-auto px-6 md:px-10 py-12">
         <div className="flex flex-col md:flex-row gap-8 lg:gap-12">
           
-          {/* Left: Awards History Grid */}
-          <div className="flex-1 min-w-0">
-            <h2 className="font-serif text-2xl font-semibold mb-6 flex items-center gap-3">
-              <Trophy className="w-5 h-5 text-primary" />
-              Awards History
+          {/* Awards History */}
+          <div id="awards" className="flex-1 min-w-0 scroll-mt-28">
+            <h2 className="font-display text-3xl font-black uppercase leading-none mb-6 flex items-center gap-3">
+              <HexIcon icon={Trophy} tone="gold" size="sm" />
+              Award History
             </h2>
 
-            <PersonAwardsBrowser groupedNoms={groupedNoms} />
+            <PersonAwardsBrowser groupedNoms={groupedNoms} wide />
           </div>
 
-          {/* Right: Statistics Sidebar */}
-          <div className="w-full md:w-64 lg:w-72 shrink-0">
-            <div className="sticky top-24 space-y-6">
-
-              {/* Education */}
-              {(person.education as Education[] | null)?.length ? (
-                <div>
-                  <h2 className="font-serif text-sm font-bold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                    <GraduationCap className="w-3.5 h-3.5" />
-                    Education
-                  </h2>
-                  <div className="bg-card border border-border rounded-lg divide-y divide-border/50">
-                    {(person.education as Education[]).map((e, i) => (
-                      <div key={i} className="px-3 py-2.5">
-                        <div className="text-sm text-foreground leading-snug">{e.institution}</div>
-                        {e.degree && (
-                          <div className="text-xs text-muted-foreground mt-0.5">{e.degree}</div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-
-              {/* Honors — person-only awards with no film (Cecil B. DeMille, Rising Star, …) */}
-              {honors.length > 0 && (
-                <div>
-                  <h2 className="font-serif text-sm font-bold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                    <Medal className="w-3.5 h-3.5" />
-                    Honors
-                  </h2>
-                  <div className="bg-card border border-border rounded-lg divide-y divide-border/50">
-                    {honors.map(h => (
-                      <div key={h.nominationId} className="px-3 py-2.5">
-                        <div className="text-sm text-foreground leading-snug">
-                          {h.categoryName}
-                          {!h.win && <span className="text-muted-foreground"> (nominee)</span>}
-                        </div>
-                        <div className="text-xs text-muted-foreground mt-0.5">{h.orgDisplayName} · {h.year}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Awards stats */}
-              <div>
-                <h2 className="font-serif text-sm font-bold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                  <CalendarDays className="w-3.5 h-3.5" />
-                  At a Glance
-                </h2>
-                <div className="flex flex-col gap-3">
-                  <StatCard
-                    label="Rich Picks Wins"
-                    value={totalWins}
-                    sub={`of ${totalNoms} categories`}
-                  />
-                  <StatCard
-                    label="External Wins"
-                    value={externalWins}
-                    sub="Oscar / Globe / SAG / DGA / BAFTA"
-                  />
-                </div>
-              </div>
-
-            </div>
-          </div>
         </div>
       </main>
     </div>

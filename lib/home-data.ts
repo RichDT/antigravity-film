@@ -1,8 +1,10 @@
 // Data for the homepage year lens and the season page.
 import { query } from "@/lib/db";
 import { FESTIVAL_COLUMNS, type FestivalPremiere } from "@/lib/release";
+import type { TicketInfo } from "@/lib/home-rank";
+import { ticketQuote } from "@/lib/review-quote";
 import { filmsData } from "@/lib/films-data";
-import { getAllRichPicksStats, getFilmIdMap, getDBFilmsForDisplay, getTopFilmPerYear, getAnticipationBoardFilms, getConsiderationCounts } from "@/lib/awards";
+import { getAllRichPicksStats, getFilmIdMap, getDBFilmsForDisplay, getAnticipationBoardFilms, getConsiderationsByYear } from "@/lib/awards";
 
 export interface YearSummary {
   yr: number; noms: number; wins: number;
@@ -13,9 +15,9 @@ export interface YearSummary {
 
 export async function loadIntegrated() {
   const currentYear = new Date().getFullYear();
-  const [dbStats, filmIdMap, dbFilmsData, topFilmsPerYear, anticipationFilms, considerationCounts, sum] = await Promise.all([
-    getAllRichPicksStats(), getFilmIdMap(), getDBFilmsForDisplay(), getTopFilmPerYear(),
-    getAnticipationBoardFilms(currentYear), getConsiderationCounts(currentYear),
+  const [dbStats, filmIdMap, dbFilmsData, anticipationFilms, considerationsByYear, sum] = await Promise.all([
+    getAllRichPicksStats(), getFilmIdMap(), getDBFilmsForDisplay(),
+    getAnticipationBoardFilms(currentYear), getConsiderationsByYear(),
     query(`with y as (select generate_series((select min(year) from ceremonies), $1::int) yr),
       rp as (select c.year, count(distinct n.nomination_id) noms, count(distinct n.nomination_id) filter (where n.win) wins,
         (array_agg(f.title order by f.title) filter (where n.win and cat.name='Live-Action Feature'))[1] rp_bp,
@@ -28,13 +30,15 @@ export async function loadIntegrated() {
         where o.short_name='Oscars' and n.win and cat.name in ('Best Picture','Outstanding Picture','Unique and Artistic Picture') group by c.year),
       rv as (select f.release_year yr, count(*) n from reviews r join films f using(film_id) where coalesce(r.grade,'')<>'' group by 1),
       cs as (select year, count(distinct film_id) n from considerations group by 1),
-      un as (select year, count(*) n from unseen_films group by 1)
+      -- the season page's rule: still ungraded, and with a date (release or U.S. festival premiere) or a trailer to show
+      un as (select u.year, count(distinct u.film_id) n from unseen_films u join films f using(film_id) left join reviews r using(film_id)
+        where coalesce(r.grade,'')='' and (f.us_release_date is not null or f.us_festival_date is not null or coalesce(f.trailer_url,'')<>'') group by 1)
       select y.yr, coalesce(rp.noms,0)::int noms, coalesce(rp.wins,0)::int wins, rp.rp_bp, rp.rp_bp_id, osc.bp, osc.bp_id,
         coalesce(rv.n,0)::int reviewed, coalesce(cs.n,0)::int consid, coalesce(un.n,0)::int unseen
       from y left join rp on rp.year=y.yr left join osc on osc.year=y.yr left join rv on rv.yr=y.yr left join cs on cs.year=y.yr left join un on un.year=y.yr
       order by y.yr desc`, [currentYear]),
   ]);
-  return { rawFilmsData: filmsData as any[], dbStats, filmIdMap, dbFilmsData, topFilmsPerYear, anticipationFilms, anticipationYear: currentYear, considerationCounts, summaries: sum.rows as YearSummary[] };
+  return { rawFilmsData: filmsData as any[], dbStats, filmIdMap, dbFilmsData, anticipationFilms, anticipationYear: currentYear, considerationsByYear, considerationCounts: considerationsByYear[currentYear] ?? {}, summaries: sum.rows as YearSummary[] };
 }
 
 export interface PeerWin { yr: number; org: string; cat: string; title: string; film_id: number }
@@ -93,4 +97,39 @@ export async function loadSeason(year: number): Promise<SeasonFilm[]> {
     where (f.film_id in (select film_id from unseen_films where year=$1))
        or (f.release_year=$1 and coalesce(r.grade,'')<>'')`, [year]);
   return res.rows as SeasonFilm[];
+}
+
+/** Credits and a quote for each film to be drawn as a ticket (the homepage hero and Rich's Best Picture). */
+// Rich Picks categories in the usual order of prominence, for naming a film's leading considerations
+const CATEGORY_PROMINENCE = [
+  'Live-Action Feature', 'Animated Feature', 'International Feature', 'Documentary', 'Directing',
+  'Actor in a Leading Role', 'Actress in a Leading Role', 'Actor in a Supporting Role', 'Actress in a Supporting Role',
+  'Screenplay (Original)', 'Screenplay (Adapted)', 'Cinematography', 'Editing', 'Original Score', 'Original Song',
+  'Art Direction', 'Costuming', 'Make-Up & Hairstyling', 'Sound Mixing', 'Sound Editing', 'Effects',
+];
+
+/** Credits and a quote for each film to be drawn as a ticket (the homepage hero and Rich's Best Picture);
+ *  with `considerationYear`, also the categories Rich is considering each film in that year, most prominent first. */
+export async function loadTickets(ids: number[], considerationYear?: number): Promise<Record<number, TicketInfo>> {
+  const out: Record<number, TicketInfo> = {};
+  if (!ids.length) return out;
+  for (const id of ids) out[id] = { directors: [], writers: [], quote: null };
+  const [crew, reviews, considered] = await Promise.all([
+    query(`SELECT fc.film_id, fc.crew_role, p.name FROM film_crew fc JOIN people p USING (person_id)
+           WHERE fc.film_id = ANY($1::int[]) AND fc.crew_role IN ('Director', 'Writer') ORDER BY fc.film_id, fc.crew_role, p.person_id`, [ids]),
+    query(`SELECT film_id, r.review_text, r.pull_quote FROM reviews r
+           WHERE film_id = ANY($1::int[]) AND coalesce(trim(r.review_text), '') <> ''`, [ids]),
+    considerationYear
+      ? query(`SELECT DISTINCT c.film_id, cat.name FROM considerations c JOIN categories cat USING (category_id)
+               WHERE c.film_id = ANY($1::int[]) AND c.year = $2`, [ids, considerationYear])
+      : Promise.resolve({ rows: [] as any[] }),
+  ]);
+  for (const r of crew.rows) (r.crew_role === 'Director' ? out[r.film_id].directors : out[r.film_id].writers).push(r.name);
+  for (const r of reviews.rows) {
+    out[r.film_id].quote = ticketQuote(r.review_text, r.pull_quote);
+  }
+  const rank = (n: string) => { const i = CATEGORY_PROMINENCE.indexOf(n); return i < 0 ? 99 : i; };
+  for (const r of considered.rows) (out[r.film_id].consideredIn ??= []).push(r.name);
+  for (const t of Object.values(out)) t.consideredIn?.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+  return out;
 }

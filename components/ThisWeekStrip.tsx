@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Ticket, Play, Tv, CalendarDays, ArrowDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { AnticipationFilm } from '@/lib/awards';
@@ -61,8 +61,8 @@ function buildCards(films: AnticipationFilm[]): { cards: Card[]; filled: boolean
     if (f.streaming_date >= weekAgo && f.streaming_date <= weekEnd) {
       const live = f.streaming_date <= today;
       cards.push({ film: f, kind: 'streaming', date: f.streaming_date,
-        label: live ? `Now on ${f.streaming_service}` : `${f.streaming_service} · ${dayLabel(f.streaming_date, today)}`,
-        action: live && f.streaming_url ? { href: f.streaming_url, text: 'Watch', icon: Tv } : (f.trailer_url ? { href: f.trailer_url, text: 'Trailer', icon: Play } : undefined) });
+        label: live ? (f.streaming_url ? 'Now streaming' : `Now on ${f.streaming_service}`) : `${f.streaming_service} · ${dayLabel(f.streaming_date, today)}`,
+        action: live && f.streaming_url ? { href: f.streaming_url, text: f.streaming_service, icon: Tv } : (f.trailer_url ? { href: f.trailer_url, text: 'Trailer', icon: Play } : undefined) });
       used.add(f.film_id);
     }
   }
@@ -86,15 +86,31 @@ function buildCards(films: AnticipationFilm[]): { cards: Card[]; filled: boolean
 
 // Where and when, as a plain line (the same treatment as the Still to see list) — not a chip, since it isn't a control
 const KIND_STYLE: Record<Kind, { icon: React.ElementType; tone: string }> = {
-  preview:   { icon: Ticket,       tone: 'text-accent' },
+  preview:   { icon: Ticket,       tone: 'text-amber-800' },
   release:   { icon: CalendarDays, tone: 'text-foreground/80' },
-  streaming: { icon: Tv,           tone: 'text-sky-300' },
+  streaming: { icon: Tv,           tone: 'text-sky-700' },
   upcoming:  { icon: CalendarDays, tone: 'text-muted-foreground' },
 };
+
+/**
+ * One edge of a ticket in the string: its half of each punched hole, and the dashes of the perforation. Between
+ * tickets the dashes are printed; at the two ends of the string (`torn`) the same dashes are cut clean through, where it was torn off the roll.
+ */
+function Seam({ end, dashes, torn }: { end: 'left' | 'right'; dashes?: boolean; torn?: boolean }) {
+  const at = end === 'left' ? 'left-0 -translate-x-1/2' : 'right-0 translate-x-1/2';
+  return (
+    <>
+      {(dashes || torn) && <span aria-hidden className={`pointer-events-none absolute inset-y-2 ${end === 'left' ? 'left-0' : 'right-0'} border-l-2 border-dashed ${torn ? 'border-background' : 'border-[var(--perforation-strong)]'}`} />}
+      <span aria-hidden className={`pointer-events-none absolute -top-2 size-4 rounded-full bg-background ${at}`} />
+      <span aria-hidden className={`pointer-events-none absolute -bottom-2 size-4 rounded-full bg-background ${at}`} />
+    </>
+  );
+}
 
 export function ThisWeekStrip({ films, boardAnchor = '#anticipation-board', boardLabel = 'Full board' }: { films: AnticipationFilm[]; boardAnchor?: string; boardLabel?: string }) {
   const { cards, filled } = useMemo(() => buildCards(films), [films]);
   const range = useMemo(() => weekRange(), []);
+  const headingId = useId();
   const scroller = useRef<HTMLUListElement>(null);
   const [edges, setEdges] = useState({ atStart: true, atEnd: true });
 
@@ -122,8 +138,8 @@ export function ThisWeekStrip({ films, boardAnchor = '#anticipation-board', boar
       e.preventDefault();
       if (Date.now() < lock) return;
       lock = Date.now() + 280;
-      const card = (el.querySelector('li') as HTMLElement | null)?.offsetWidth ?? 220;
-      el.scrollBy({ left: dir * (card + 12), behavior: 'smooth' });     // one card per notch, so snapping can't pull it back
+      const card = (el.querySelector('li') as HTMLElement | null)?.offsetWidth ?? 232;
+      el.scrollBy({ left: dir * card, behavior: 'smooth' });     // one card per notch, so snapping can't pull it back
     };
     el.addEventListener('wheel', wheel, { passive: false });
     return () => el.removeEventListener('wheel', wheel);
@@ -137,10 +153,10 @@ export function ThisWeekStrip({ films, boardAnchor = '#anticipation-board', boar
   if (cards.length === 0) return null;
 
   return (
-    <section aria-labelledby="this-week-heading" className="w-full min-w-0">
+    <section aria-labelledby={headingId} className="w-full min-w-0">
       <div className="flex items-end gap-3 mb-3">
         <div className="min-w-0 flex-1">
-          <h2 id="this-week-heading" className="font-serif text-xl font-semibold leading-tight whitespace-nowrap">Opening this week</h2>
+          <h2 id={headingId} className="font-display text-3xl font-black uppercase leading-none whitespace-nowrap">Opening this week</h2>
           {/* on phones the season link shares the date line, so the title keeps the full width */}
           <div className="mt-0.5 flex items-baseline gap-3">
             <p className="text-xs text-muted-foreground min-w-0">
@@ -167,31 +183,28 @@ export function ThisWeekStrip({ films, boardAnchor = '#anticipation-board', boar
         </div>
       </div>
       <div className="relative">
-        <ul ref={scroller} className="flex gap-3 overflow-x-auto scrollbar-hide snap-x snap-mandatory scroll-px-6 lg:scroll-px-0 -mx-6 px-6 lg:mx-0 lg:px-0 pb-1">
-        {cards.map(({ film, kind, label, action }) => {
+        <ul ref={scroller} className="flex overflow-x-auto scrollbar-hide snap-x snap-mandatory scroll-px-6 lg:scroll-px-0 -mx-6 px-6 lg:mx-0 lg:px-0 pb-1">
+        {cards.map(({ film, kind, label, action }, n) => {
           const style = KIND_STYLE[kind];
           const KindIcon = style.icon;
           const rich = film.pedigree.length > 0;
           return (
-            <li key={`${kind}-${film.film_id}`} className="snap-start shrink-0 w-[220px] rounded-lg border border-border bg-card p-3 flex flex-col">
+            // one long string of tickets: a dashed perforation between neighbours, punched at both ends
+            <li key={`${kind}-${film.film_id}`} className={`stock relative overflow-hidden snap-start shrink-0 w-[232px] py-3 px-[18px] flex flex-col`}>
+              <Seam end="left" dashes={n > 0} torn={n === 0} />
+              <Seam end="right" torn={n === cards.length - 1} />
               <div className="flex items-start gap-2">
-                <Link href={`/film/${film.film_id}`} className="flex-1 min-w-0 font-serif text-base font-semibold leading-snug text-foreground hover:text-accent line-clamp-2">
+                <Link href={`/film/${film.film_id}`} className="flex-1 min-w-0 font-display text-xl font-black uppercase leading-[0.95] text-foreground hover:opacity-75 line-clamp-2">
                   {film.title}
                 </Link>
                 {rich && <span className="mt-0.5 shrink-0"><PedigreeBadge pedigree={film.pedigree} size="md" /></span>}
               </div>
-              {kind === 'streaming' && film.streaming_url ? (
-                <a href={film.streaming_url} target="_blank" rel="noopener noreferrer" className={`mt-1 flex items-center gap-1.5 text-[11px] hover:underline ${style.tone}`}>
-                  <KindIcon className="w-3 h-3 shrink-0" /><span className="truncate">{label}</span>
-                </a>
-              ) : (
-                <p className={`mt-1 flex items-center gap-1.5 text-[11px] ${style.tone}`}>
-                  <KindIcon className="w-3 h-3 shrink-0" /><span className="truncate">{label}</span>
-                </p>
-              )}
+              <p className={`mt-1 flex items-center gap-1.5 text-[11px] ${style.tone}`}>
+                <KindIcon className="w-3 h-3 shrink-0" /><span className="truncate">{label}</span>
+              </p>
               <div className="mt-auto pt-3 flex items-center gap-2">
                 {action && (
-                  <a href={action.href} target="_blank" rel="noopener noreferrer"
+                  <a href={action.href} target="_blank" rel="noopener noreferrer" aria-label={action.icon === Tv ? `Watch ${film.title} on ${action.text}` : undefined}
                     className="touch-target inline-flex items-center gap-1 h-8 px-3 rounded-full border border-border text-xs text-muted-foreground hover:text-foreground hover:border-accent/50">
                     <action.icon className="w-3 h-3" fill={action.icon === Play ? 'currentColor' : 'none'} /> {action.text}
                   </a>

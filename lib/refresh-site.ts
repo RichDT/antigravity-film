@@ -1,5 +1,6 @@
 import { revalidatePath } from 'next/cache'
 import { bumpDataVersion, query } from '@/lib/db'
+import { getYearRanks } from '@/lib/year-rank'
 
 export type RefreshScope = {
   /** Films whose pages changed. Their year pages are refreshed too. */
@@ -10,12 +11,15 @@ export type RefreshScope = {
   people?: number[]
   /** Nominations or winners changed: refresh the category pages too. */
   categories?: boolean
+  /** A grade, nomination, or consideration changed: refresh the films whose tickets show a rank in the same years,
+   *  since one film's change can move the others. */
+  ranks?: boolean
 }
 
 /**
  * Call after any admin write. Refreshes only the pages the write affects (and the homepage) instead of the
  * whole site, and bumps the data version so those pages are rebuilt from fresh data on their next visit.
- * Every other page keeps its cached copy until its normal daily refresh, so crawlers and visitors don't
+ * Every other page keeps its cached copy until its normal refresh, so crawlers and visitors don't
  * trigger thousands of rebuilds after each save.
  */
 export async function refreshSiteData(scope: RefreshScope = {}) {
@@ -25,6 +29,10 @@ export async function refreshSiteData(scope: RefreshScope = {}) {
   if (films.length) {
     const res = await query(`SELECT release_year FROM films WHERE film_id = ANY($1::int[]) AND release_year IS NOT NULL`, [films])
     for (const r of res.rows) years.add(r.release_year)
+  }
+  if (scope.ranks) {
+    // past 10 as well, so a film just pushed out of the Top 10 loses its number
+    for (const y of years) for (const [id, r] of await getYearRanks(y)) if (r.rank <= 12 && !films.includes(id)) films.push(id)
   }
   revalidatePath('/')
   for (const id of films) revalidatePath(`/film/${id}`)

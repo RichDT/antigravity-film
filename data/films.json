@@ -83220,20 +83220,6 @@
     "score": 50
   },
   {
-    "id": "inglorious-basterds",
-    "title": "Inglorious Basterds",
-    "year": "2009",
-    "grade": "A-",
-    "country": "",
-    "languages": "",
-    "awards": {
-      "nominations": 0,
-      "wins": 0,
-      "details": []
-    },
-    "score": 50
-  },
-  {
     "id": "the-chronicles-of-narnia-the-lion-the-witch-and-the-wardrobe",
     "title": "The Chronicles of Narnia: The Lion, the Witch and the Wardrobe",
     "year": "2005",
@@ -171933,7 +171919,7 @@
           "award": "BAFTA",
           "category": "Best Film Not in the English Language",
           "won": false,
-          "nominee": "Matsuzaki Kaoru"
+          "nominee": "Kaoru Matsuzaki"
         },
         {
           "award": "BAFTA",

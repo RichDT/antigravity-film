@@ -1,3 +1,4 @@
+import { CARD_TONE } from "@/components/admit-one/card-tone";
 import React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -38,9 +39,17 @@ import {
 import { LinkedNamesList, OtherAwardsRow } from "@/components/award-icons";
 import { UnseenFilmsTable } from "@/components/unseen-films-table";
 import { AnticipationBoard } from "@/components/AnticipationBoard";
+import { HexGrade } from "@/components/admit-one/ticket";
+import { ConsideringBanner } from "@/components/ConsideringBanner";
+import { HexIcon } from "@/components/admit-one/hex-icon";
+import { YearTicket, GradeSpread, type YearTicketFilm } from "@/components/year/YearHeaderExtras";
+import { loadTickets } from "@/lib/home-data";
+import { filmRoles, roleLabel } from "@/lib/category-label";
+import { considerationRows } from "@/lib/consideration-rows";
 import { getUnseenFilmsForYear } from "@/lib/unseen-films";
 import { queryCached as query } from "@/lib/db";
-import { filmsData as filmsRawData } from "@/lib/films-data";
+import { getPageYears } from "@/lib/page-heads";
+import { isRankOnlyYear, getRankedYear, getYearRanks } from "@/lib/year-rank";
 import {
   getCategoriesForYear,
   getPreRPCategoriesForYear,
@@ -50,15 +59,16 @@ import {
   OtherAwards,
   AwardStatus,
   formatNamesList,
-  getAllRichPicksStats,
   getFilmIdMap,
   getGradeValue,
   getYearsWithDBReviews,
   getConsiderationYears,
-  getUpcomingAnticipatedYears,
   getAnticipationBoardFilms,
   getConsiderationsGrouped,
+  getConsiderationAwards,
+  considerationBadgeKey,
   ConsiderationEntry,
+  ConsiderationAwards,
   CATEGORY_ICON_MAPPING,
   CATEGORY_GROUPS_MAPPING,
 } from "@/lib/awards";
@@ -108,15 +118,6 @@ function getCategoryIcon(iconName: string) {
   return icons[iconName] || Award;
 }
 
-function getGradeColor(grade: string): string {
-  const letter = grade.charAt(0);
-  const colors: Record<string, string> = {
-    A: "bg-emerald-600 text-white", B: "bg-sky-600 text-white",
-    C: "bg-amber-500 text-black", D: "bg-orange-600 text-white", F: "bg-red-600 text-white",
-  };
-  return colors[letter] || "bg-muted text-muted-foreground";
-}
-
 function formatSubtitle(wins?: number, noms?: number): string {
   if (wins && noms) {
     return `${wins} ${wins === 1 ? 'Win' : 'Wins'} · ${noms} ${noms === 1 ? 'Nomination' : 'Nominations'}`;
@@ -130,58 +131,17 @@ function formatConsiderationCount(n: number): string {
   return n === 0 ? "No considerations yet" : `${n} ${n === 1 ? 'Consideration' : 'Considerations'}`;
 }
 
-function GradeHex({ grade }: { grade: string }) {
-  if (!grade) return <div className="w-5 h-6 max-sm:w-7 max-sm:h-8 clip-hexagon flex items-center justify-center flex-shrink-0 text-[10px] font-bold bg-muted text-muted-foreground">-</div>;
-
-  if (grade.includes("//")) {
-    const parts = grade.split("//");
-    return (
-      <div className={`w-5 h-6 max-sm:w-7 max-sm:h-8 clip-hexagon flex flex-col items-center justify-center flex-shrink-0 font-bold leading-none ${getGradeColor(parts[0])}`}>
-        <span className="text-[6.5px] leading-none -translate-y-[0.5px]">{parts[0]}</span>
-        <div className="w-3.5 max-sm:w-4 h-[1px] bg-white/80 my-[0.5px]"></div>
-        <span className="text-[6.5px] leading-none translate-y-[0.5px]">{parts[1]}</span>
-      </div>
-    );
-  }
-
-  return (
-    <div className={`w-5 h-6 max-sm:w-7 max-sm:h-8 clip-hexagon flex items-center justify-center flex-shrink-0 text-[9px] font-bold ${getGradeColor(grade)}`}>
-      {grade}
-    </div>
-  );
-}
-
 function GroupHeader({ group, index }: { group: typeof CATEGORY_GROUPS[0]; index: number }) {
   const uniqueIcons = [...new Set(group.icons)];
-
   return (
-    <div className="col-span-full mt-8 first:mt-0 mb-4 animate-in slide-in-from-left-4 fade-in duration-500" style={{ animationDelay: `${index * 100}ms` }}>
-      {index > 0 && (
-        <div className="flex items-center gap-4 mb-4">
-          <div className="h-px flex-1 bg-gradient-to-r from-transparent via-border to-transparent" />
-        </div>
-      )}
-
-      <div className="flex items-center gap-2">
-        <div className="flex items-center gap-1">
-          {uniqueIcons.map((iconName, i) => {
-            const Icon = getCategoryIcon(iconName);
-            return (
-              <div key={i} className="w-6 h-7 clip-hexagon bg-border/50 flex items-center justify-center">
-                <div className="clip-hexagon bg-muted/60 flex items-center justify-center" style={{ width: "calc(100% - 3px)", height: "calc(100% - 3px)" }}>
-                  <Icon className="w-3 h-3 text-muted-foreground" />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <h2 className="font-serif text-lg font-semibold text-foreground tracking-wide">
-          {group.label}
-        </h2>
-
-        <div className="h-px flex-1 bg-gradient-to-r from-border/60 to-transparent" />
-      </div>
+    <div className="col-span-full mt-10 first:mt-0 mb-1 animate-in slide-in-from-left-4 fade-in duration-500" style={{ animationDelay: `${index * 100}ms` }}>
+      <h2 className="flex items-center gap-3 font-display text-3xl md:text-4xl font-black uppercase leading-none">
+        <span aria-hidden className="flex items-center gap-1">
+          {uniqueIcons.map((iconName, i) => <HexIcon key={i} icon={getCategoryIcon(iconName)} tone="page" size="sm" />)}
+        </span>
+        {group.label}
+        <span aria-hidden className="h-px flex-1 border-t border-dashed border-foreground/35" />
+      </h2>
     </div>
   );
 }
@@ -231,17 +191,10 @@ function NomineeRow({ nominee, isWinner, isActing, category }: { nominee: Nomine
   if (category.group === "film") {
     highlightText = nominee.film;
     if (nominee.contributors && nominee.contributors.length > 0) {
-      const rolesMap = new Map<string, { id?: number; name: string }[]>();
-      nominee.contributors.forEach(c => {
-        const r = c.role || "Producer";
-        if (!rolesMap.has(r)) rolesMap.set(r, []);
-        rolesMap.get(r)!.push({ id: c.id, name: c.name });
-      });
-      secondaryContent = Array.from(rolesMap.entries()).map(([role, names]) => {
-        const displayRole = (names.length > 1 && !role.includes('&') && !role.endsWith('s') && role !== 'Cast') ? `${role}s` : role;
+      secondaryContent = filmRoles(category.name, nominee.contributors).map(([role, names]) => {
         return (
           <div key={role} className="text-[11px] text-muted-foreground leading-snug mt-0.5 group-hover:text-foreground/70 transition-colors">
-            <span className="font-medium mr-1">{displayRole}:</span> <LinkedNamesList people={names} className="touch-target hover:text-accent hover:underline transition-colors" />
+            {role && <span className="font-medium mr-1">{roleLabel(role, names.length)}:</span>} <LinkedNamesList people={names} className="touch-target hover:text-accent hover:underline transition-colors" />
           </div>
         );
       });
@@ -277,23 +230,22 @@ function NomineeRow({ nominee, isWinner, isActing, category }: { nominee: Nomine
     const namesArray = nominee.contributors || [{ id: nominee.id, name: nominee.name, lastName: nominee.lastName, isInverted: nominee.isInverted }];
     highlightText = <LinkedNamesList people={namesArray} className="touch-target hover:text-accent hover:underline transition-colors" />;
 
+    // Split credits (Story by / Screenplay by) print as role lines, like Art Direction's
+    // Production design / Set decoration. Shown only when every writer has a recorded role and the roles differ.
     let writers: React.ReactNode = null;
-    if (category.name === "Screenplay (Original)" && nominee.contributors && nominee.contributors.length > 0) {
-      const originalRolesMap = new Map<string, { id?: number; name: string }[]>();
-      nominee.contributors.forEach(c => {
-        const r = c.role || "Story & screenplay";
-        if (!originalRolesMap.has(r)) originalRolesMap.set(r, []);
-        originalRolesMap.get(r)!.push({ id: c.id, name: c.name });
+    const writerList = nominee.contributors ?? [];
+    if (writerList.length > 1 && writerList.every(c => c.role)) {
+      const rolesMap = new Map<string, { id?: number; name: string }[]>();
+      writerList.forEach(c => {
+        if (!rolesMap.has(c.role!)) rolesMap.set(c.role!, []);
+        rolesMap.get(c.role!)!.push({ id: c.id, name: c.name });
       });
-
-      if (originalRolesMap.size > 1) {
-        writers = Array.from(originalRolesMap.entries()).map(([role, names]) => {
-          return (
-            <div key={role} className="text-[11px] text-muted-foreground leading-snug mt-0.5">
-              <span className="font-medium mr-1">{role}:</span> <LinkedNamesList people={names} className="touch-target hover:text-accent hover:underline transition-colors" />
-            </div>
-          );
-        });
+      if (rolesMap.size > 1) {
+        writers = Array.from(rolesMap.entries()).map(([role, names]) => (
+          <div key={role} className="text-[11px] text-muted-foreground leading-snug mt-0.5">
+            <span className="font-medium mr-1">{role}:</span> <LinkedNamesList people={names} className="touch-target hover:text-accent hover:underline transition-colors" />
+          </div>
+        ));
       }
     }
 
@@ -414,8 +366,9 @@ function NomineeRow({ nominee, isWinner, isActing, category }: { nominee: Nomine
     // For acting: performances are rendered separately below — no secondaryContent needed
   }
 
-  // ── Acting: unified film-first layout with per-film badges ──────────────────
-  const actingContent = isActing && nominee.performances && nominee.performances.length > 0 ? (
+  // ── Film-first layout with per-film badges: acting, and anyone up for several films in the category ──
+  const severalFilms = (nominee.performances?.length ?? 0) > 1;
+  const actingContent = nominee.performances && (isActing ? nominee.performances.length > 0 : severalFilms) ? (
     <div className={`space-y-2 ${nominee.performances.length > 1 ? 'mt-2' : 'mt-1.5'}`}>
       {nominee.performances.map((perf, idx) => {
         const hasBadges = perf.badges && Object.keys(perf.badges).length > 0;
@@ -437,6 +390,9 @@ function NomineeRow({ nominee, isWinner, isActing, category }: { nominee: Nomine
             >
               {perf.film}
             </Link>
+            {perf.source && (
+              <div className="text-[11px] text-muted-foreground/80 leading-snug mt-0.5">based on {formatAdaptedSource(perf.source)}</div>
+            )}
             {/* Badges scoped to this film — unambiguous */}
             {hasBadges && (
               <div className="mt-1">
@@ -450,16 +406,21 @@ function NomineeRow({ nominee, isWinner, isActing, category }: { nominee: Nomine
   ) : null;
 
   return (
-    <div className={`p-4 md:p-5 flex flex-col md:flex-row gap-4 md:gap-6 bg-card hover:bg-card/80 transition-all border border-transparent rounded-2xl group ${isWinner ? 'shadow-md border-accent/20 ring-1 ring-accent/10 relative overflow-hidden bg-gradient-to-br from-card to-accent/5' : 'hover:border-border/60 hover:shadow-sm'}`}>
-      <div className="flex-1 min-w-0 flex flex-col justify-center">
-        <div className={`font-serif text-[17px] md:text-lg mb-0.5 leading-tight ${isWinner ? 'text-accent font-bold' : 'text-foreground font-semibold group-hover:text-primary transition-colors'}`}>
+    <div className={`px-3 py-3 flex flex-col md:flex-row gap-4 md:gap-6 rounded-[10px] transition-colors group ${isWinner ? 'border-l-4 border-primary rounded-l-[3px] pl-3' : 'hover:bg-secondary'}`}>
+      <div className="flex-1 min-w-0 flow-root">
+        {isWinner && (
+          <span role="img" aria-label="Won" title="Won" className="float-right ml-2 mb-1 w-7 h-8 clip-hexagon flex items-center justify-center bg-primary">
+            <Trophy className="w-3.5 h-3.5 text-stock" strokeWidth={2.25} />
+          </span>
+        )}
+        <div className={`font-display text-xl md:text-[1.4rem] uppercase leading-[0.95] mb-1 text-balance ${isWinner ? 'font-black' : 'font-extrabold'}`}>
           {typeof highlightText === 'string' && !isActing && nominee.film ? (
             <Link href={nominee.film_id ? `/film/${nominee.film_id}` : `/search?q=${encodeURIComponent(nominee.film)}`} className="touch-target hover:text-accent hover:underline transition-colors">{highlightText}</Link>
           ) : highlightText}
         </div>
 
         {/* For non-acting, non-film-group: show the film title below the person's name */}
-        {nominee.film && !isActing && !isActingCategory(category.name) && category.group !== "film" && (
+        {nominee.film && !severalFilms && !isActing && !isActingCategory(category.name) && category.group !== "film" && (
           <div className="text-[13px] md:text-sm text-foreground/80 font-medium mb-1 group-hover:text-foreground transition-colors">
             <Link href={nominee.film_id ? `/film/${nominee.film_id}` : `/search?q=${encodeURIComponent(nominee.film)}`} className="touch-target hover:text-accent hover:underline transition-colors">{nominee.film}</Link>
           </div>
@@ -481,21 +442,22 @@ function NomineeRow({ nominee, isWinner, isActing, category }: { nominee: Nomine
 function CategoryCard({ category, index }: { category: Category; index: number }) {
   const Icon = getCategoryIcon(category.icon);
   const isActing = isActingCategory(category.name);
+  const tone = CARD_TONE[category.winner ? "decided" : "open"];
 
   return (
-    <div className="bg-card border border-border rounded-lg overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both hover:border-accent/40 transition-colors" style={{ animationDelay: `${index * 50}ms` }}>
-      <Link href={`/categories/${category.name.toLowerCase().replace(/[\s\W]+/g, "-").replace(/^-+|-+$/g, "")}`} className="p-3 border-b border-border/50 flex items-center gap-2.5 hover:bg-secondary/50 transition-colors block">
-        <div className="w-8 h-9 clip-hexagon bg-accent/20 flex items-center justify-center flex-shrink-0 shadow-[0_0_10px_rgba(212,175,55,0.1)]">
-          <Icon className="w-4 h-4 text-accent" />
-        </div>
-        <h3 className="font-serif text-sm font-semibold group-hover:text-accent transition-colors">{category.name}</h3>
+    <div className={`stock rounded-[14px] overflow-hidden ${tone.card} animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both`} style={{ animationDelay: `${index * 50}ms` }}>
+      <Link href={`/categories/${category.name.toLowerCase().replace(/[\s\W]+/g, "-").replace(/^-+|-+$/g, "")}`} className={`px-4 pt-4 pb-3 border-b-2 border-dashed ${tone.top} ${tone.hover} flex items-center gap-2.5 transition-colors`}>
+        <HexIcon icon={Icon} tone={tone.icon} />
+        <h3 className="font-display text-2xl font-black uppercase leading-none">{category.label ?? category.name}</h3>
       </Link>
 
-      <div className="p-3 space-y-0.5">
-        {category.winner && <NomineeRow nominee={category.winner} isWinner={true} isActing={isActing} category={category} />}
+      <div className="p-2 space-y-0.5">
+        {category.winner && [category.winner, ...(category.tiedWinners ?? [])].map((w, i) => (
+          <NomineeRow key={`win-${i}`} nominee={w} isWinner={true} isActing={isActing} category={category} />
+        ))}
 
         {category.nominees.length > 0 && category.winner && (
-          <div className="border-t border-border/30 my-1.5" />
+          <div className="border-t-2 border-dotted border-perforation mx-3 my-1" />
         )}
 
         {category.nominees.map((nominee, i) => (
@@ -515,71 +477,33 @@ function ConsiderationCard({
   catName,
   entries,
   index,
+  awards,
 }: {
   catName: string;
   entries: ConsiderationEntry[];
   index: number;
+  /** Other orgs' badges (e.g. the Oscar shortlists) for these considerations */
+  awards?: ConsiderationAwards;
 }) {
   const Icon = getCategoryIcon(CATEGORY_ICON_MAPPING[catName] || 'trophy');
   const catSlug = `/categories/${catName.toLowerCase().replace(/[\s\W]+/g, "-").replace(/^-+|-+$/g, "")}`;
   const group = CATEGORY_GROUPS_MAPPING[catName] || 'film';
-  const category: Category = { name: catName, icon: CATEGORY_ICON_MAPPING[catName] || 'trophy', group, winner: null, nominees: [] };
+  const category: Category = { name: catName, icon: CATEGORY_ICON_MAPPING[catName] || 'trophy', group, winner: null, nominees: [], awardContexts: awards?.awardContexts };
   const isActing = isActingCategory(catName);
-
-  // Shape considerations like nominations so NomineeRow renders them identically
-  const byFilm = new Map<number, { title: string; names: string[]; characters: Record<string, string>; producers: string[] }>();
-  for (const e of entries) {
-    if (!byFilm.has(e.film_id)) byFilm.set(e.film_id, { title: e.title, names: [], characters: {}, producers: e.producers ?? [] });
-    const f = byFilm.get(e.film_id)!;
-    if (e.detail) for (const n of e.detail.split(', ')) {
-      if (!f.names.includes(n)) f.names.push(n);
-      if (e.character) f.characters[n] = e.character;
-    }
-  }
-
-  const personIds = entries[0]?.personIds ?? {};
-  const person = (name: string) => ({ name, id: personIds[name.toLowerCase()] });
-  const rows: { key: string; nominee: Nominee; rowCategory: Category }[] = [];
-  for (const [filmId, { title, names, characters, producers }] of byFilm) {
-    if (isActing) {
-      for (const name of names) {
-        rows.push({
-          key: `${filmId}-${name}`,
-          rowCategory: category,
-          nominee: { name, id: personIds[name.toLowerCase()], film: title, film_id: filmId, performances: [{ film: title, character: characters[name], film_id: filmId, nomination_id: 0 }] },
-        });
-      }
-    } else if (group === 'film') {
-      rows.push({
-        key: String(filmId),
-        rowCategory: category,
-        nominee: { name: title, film: title, film_id: filmId, contributors: producers.length > 0 ? producers.map(name => ({ ...person(name), role: 'Producer' })) : undefined },
-      });
-    } else if (names.length === 0) {
-      // No confirmed names yet: render film-only, like a film-category row
-      rows.push({ key: String(filmId), rowCategory: { ...category, group: 'film' }, nominee: { name: title, film: title, film_id: filmId } });
-    } else {
-      rows.push({
-        key: String(filmId),
-        rowCategory: category,
-        nominee: { name: names.join(', '), film: title, film_id: filmId, contributors: names.map(person) },
-      });
-    }
-  }
+  // shaped like nominations so NomineeRow renders them identically (lib/consideration-rows.ts)
+  const rows = considerationRows(catName, entries, awards).map(r => ({ key: r.key, nominee: r.nominee, rowCategory: r.group === group ? category : { ...category, group: r.group } }));
 
   return (
     <div
-      className="bg-card border border-sky-500/25 rounded-lg overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both hover:border-sky-400/50 transition-colors"
+      className="stock rounded-[14px] overflow-hidden ring-2 ring-sky-400/70 animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both"
       style={{ animationDelay: `${index * 50}ms` }}
     >
-      <Link href={catSlug} className="p-3 border-b border-sky-500/20 bg-sky-500/5 flex items-center gap-2.5 hover:bg-sky-500/10 transition-colors block">
-        <div className="w-8 h-9 clip-hexagon bg-sky-500/20 flex items-center justify-center flex-shrink-0 shadow-[0_0_10px_rgba(56,189,248,0.12)]">
-          <Icon className="w-4 h-4 text-sky-400" />
-        </div>
-        <h3 className="font-serif text-sm font-semibold">{catName}</h3>
+      <Link href={catSlug} className="px-4 pt-4 pb-3 border-b-2 border-dashed border-sky-700/40 flex items-center gap-2.5 bg-sky-300/35 hover:bg-sky-300/50 transition-colors">
+        <HexIcon icon={Icon} tone="sky" />
+        <h3 className="font-display text-2xl font-black uppercase leading-none">{catName}</h3>
       </Link>
 
-      <div className="p-3 space-y-0.5">
+      <div className="p-2 space-y-0.5">
         {rows.map(r => (
           <NomineeRow key={r.key} nominee={r.nominee} isWinner={false} isActing={isActing} category={r.rowCategory} />
         ))}
@@ -592,14 +516,16 @@ function ConsiderationsGrid({
   grouped,
   year,
   filmIdMap,
+  awards,
 }: {
   grouped: Record<string, ConsiderationEntry[]>;
   year: number;
   filmIdMap: Record<string, number>;
+  awards: Record<string, ConsiderationAwards>;
 }) {
   if (Object.keys(grouped).length === 0) {
     return (
-      <div className="py-20 text-center text-muted-foreground italic border border-border/50 rounded-lg bg-card/20">
+      <div className="py-20 text-center text-muted-foreground italic border-2 border-dashed border-border rounded-[14px]">
         No considerations have been recorded for {year} yet.
       </div>
     );
@@ -627,6 +553,7 @@ function ConsiderationsGrid({
                 catName={catName}
                 entries={grouped[catName]}
                 index={idx}
+                awards={awards[catName]}
               />
             );
           })}
@@ -645,19 +572,13 @@ export default async function YearPage(props: Props) {
 
   const isPreRPYear = year < RP_START_YEAR;
 
-  // 1) Get all unique valid years — static filmsRawData merged with DB-reviewed years
-  const staticYears = Array.from(new Set(
-    (filmsRawData as any[]).map((f: any) => parseInt(f.year, 10)).filter((y: number) => !isNaN(y) && y > 1900)
-  ));
-
-  const [dbStats, filmIdMap, dbReviewsRes, dbYears, rpFilmNomRes, dbNomYearsRes, unseenFilms, considerationYears, upcomingYears] = await Promise.all([
-    getAllRichPicksStats(),
+  const [filmIdMap, dbReviewsRes, allYears, rpFilmNomRes, unseenFilms, considerationYears] = await Promise.all([
     getFilmIdMap(),
     query(
       `SELECT f.title, r.grade FROM reviews r JOIN films f ON f.film_id = r.film_id WHERE f.release_year = $1 AND r.grade IS NOT NULL AND r.grade != ''`,
       [year]
     ),
-    getYearsWithDBReviews(),
+    getPageYears(),
     query(
       `SELECT DISTINCT f.title, bool_or(n.win) AS is_winner
        FROM nominations n
@@ -672,18 +593,12 @@ export default async function YearPage(props: Props) {
        GROUP BY f.title`,
       [year]
     ),
-    query(`SELECT DISTINCT year FROM ceremonies ORDER BY year`),
     year >= 2021 ? getUnseenFilmsForYear(year) : Promise.resolve([]),
     getConsiderationYears(),
-    getUpcomingAnticipatedYears(),
   ]);
   // Until Rich Picks nominations are announced, a recent year shows the Anticipation Board in place of Films Not Screened
   const showAnticipationBoard = year >= CURRENT_YEAR - 1 && rpFilmNomRes.rows.length === 0;
   const anticipationFilms = showAnticipationBoard ? await getAnticipationBoardFilms(year) : [];
-
-  const dbNomYears = dbNomYearsRes.rows.map((r: any) => r.year as number);
-  const allYears = Array.from(new Set([...staticYears, ...dbYears, ...dbNomYears, ...considerationYears, ...upcomingYears]))
-    .sort((a: number, b: number) => b - a);
 
   if (!allYears.includes(year)) {
     notFound();
@@ -693,13 +608,12 @@ export default async function YearPage(props: Props) {
   const prevYear = currentIndex < allYears.length - 1 ? allYears[currentIndex + 1] : null;
   const nextYear = currentIndex > 0 ? allYears[currentIndex - 1] : null;
 
-  const isDBOnlyYear = !staticYears.includes(year);
-
   // Pre-season: year has considerations but no RP nominations yet
   const hasRPNominations = rpFilmNomRes.rows.length > 0;
   const isUpcomingYear = year > CURRENT_YEAR;
   const isPreSeason = (considerationYears.includes(year) || isUpcomingYear) && !hasRPNominations && !isPreRPYear;
   const considerationsGrouped = isPreSeason ? await getConsiderationsGrouped(year) : {};
+  const considerationAwards = isPreSeason ? await getConsiderationAwards(year, considerationsGrouped) : {};
   const considerationCounts = new Map<string, number>();
   for (const entries of Object.values(considerationsGrouped)) {
     for (const title of new Set(entries.map(e => e.title.toLowerCase()))) {
@@ -713,66 +627,11 @@ export default async function YearPage(props: Props) {
     dbGradeMap.set(row.title.toLowerCase(), row.grade);
   }
 
-  // Build RP film-category tier map: title.toLowerCase() → 2 (winner) | 1 (nominee)
-  const rpFilmTierMap = new Map<string, number>();
-  for (const row of rpFilmNomRes.rows) {
-    const key = (row.title as string).toLowerCase();
-    rpFilmTierMap.set(key, row.is_winner ? 2 : Math.max(rpFilmTierMap.get(key) ?? 0, 1));
-  }
-
-  function topTenSort(a: { film: string; grade: string; wins: number; noms: number }, b: typeof a, hasGrades: boolean) {
-    const valA = getGradeValue(a.grade);
-    const valB = getGradeValue(b.grade);
-    if (hasGrades && valB !== valA) return valB - valA;
-    if (!hasGrades) {
-      const tierA = rpFilmTierMap.get(a.film.toLowerCase()) ?? 0;
-      const tierB = rpFilmTierMap.get(b.film.toLowerCase()) ?? 0;
-      if (tierB !== tierA) return tierB - tierA;
-    }
-    if (b.wins !== a.wins) return b.wins - a.wins;
-    return b.noms - a.noms;
-  }
-
-  // 2) Parse Top 10 for the Sidebar
-  let currentTop10: Array<{ rank: number; film: string; filmId: number | null; grade: string; wins: number; noms: number }>;
-
-  if (isDBOnlyYear) {
-    const films = dbReviewsRes.rows.map((row: any) => {
-      const stats = dbStats[year]?.[row.title] || { wins: 0, noms: 0 };
-      return {
-        rank: 0,
-        film: row.title,
-        filmId: filmIdMap[`${year}|${row.title.toLowerCase()}`] ?? null,
-        grade: row.grade || "",
-        wins: stats.wins,
-        noms: stats.noms
-      };
-    });
-    const hasGrades = films.some((f: any) => getGradeValue(f.grade) > 0);
-    currentTop10 = films
-      .sort((a: any, b: any) => topTenSort(a, b, hasGrades))
-      .slice(0, 10)
-      .map((f: any, i: number) => ({ ...f, rank: i + 1 }));
-  } else {
-    const films = (filmsRawData as any[])
-      .filter((f: any) => parseInt(f.year, 10) === year)
-      .map((f: any) => {
-        const stats = dbStats[year]?.[f.title] || { wins: 0, noms: 0 };
-        const grade = dbGradeMap.get(f.title.toLowerCase()) || f.grade || "";
-        return {
-          film: f.title,
-          filmId: filmIdMap[`${year}|${f.title.toLowerCase()}`] ?? null,
-          grade,
-          wins: stats.wins,
-          noms: stats.noms
-        };
-      });
-    const hasGrades = films.some((f: any) => getGradeValue(f.grade) > 0);
-    currentTop10 = films
-      .sort((a: any, b: any) => topTenSort(a, b, hasGrades))
-      .slice(0, 10)
-      .map((f: any, i: number) => ({ ...f, rank: i + 1 }));
-  }
+  // 2) The Top 10 for the sidebar, in the one order every page uses; yearGrades is every grade given to the
+  // year's films, for the header's grade spread
+  const rankedFilms = (await getRankedYear(year)).map(f => ({ ...f, grade: f.grade === "-" ? "" : f.grade }));
+  const yearGrades = rankedFilms.map(f => f.grade).filter(Boolean);
+  const currentTop10 = rankedFilms.filter(f => f.rank <= 10);
 
   // 3) Load category data — for pre-RP years derive from external org nominations
   const [categories, yearHonors] = await Promise.all([
@@ -780,6 +639,30 @@ export default async function YearPage(props: Props) {
     // Person-only honors (film_id NULL): shown only as a quiet footnote, never in categories or the Top 10
     getHonorsForYear(year),
   ]);
+
+  const bpWinner = !isPreRPYear ? categories.find(c => c.name === "Live-Action Feature")?.winner : null;
+  const leader = currentTop10.find(f => f.filmId && getGradeValue(f.grade) > 0);
+  const ticketPick = bpWinner?.film_id
+    ? { filmId: bpWinner.film_id, title: bpWinner.film, label: "Rich Picks Best Picture" }
+    : !isPreRPYear && !hasRPNominations && leader
+      ? { filmId: leader.filmId!, title: leader.film, label: "Highest graded so far" }
+      : null;
+  const ticketInfo = ticketPick ? (await loadTickets([ticketPick.filmId], year))[ticketPick.filmId] : null;
+  const ticketTop = ticketPick ? currentTop10.find(f => f.filmId === ticketPick.filmId) : undefined;
+  const ticketGrade = ticketTop?.grade || dbGradeMap.get(ticketPick?.title.toLowerCase() ?? "") || "";
+  // 2012–2014 have no grades: the ticket shows the film's rank in the year instead
+  const ticketRank = ticketPick && !ticketGrade && isRankOnlyYear(year)
+    ? (await getYearRanks(year)).get(ticketPick.filmId) ?? null : null;
+  const ticketFilm: YearTicketFilm | null = ticketPick && (ticketGrade || ticketRank) ? {
+    filmId: ticketPick.filmId,
+    title: ticketPick.title,
+    grade: ticketGrade,
+    rank: ticketRank,
+    directors: ticketInfo?.directors ?? [],
+    stats: isPreSeason
+      ? { label: "Consid.", text: String(considerationCounts.get(ticketPick.title.toLowerCase()) ?? 0) }
+      : ticketTop && (ticketTop.wins || ticketTop.noms) ? { label: "Ballot", text: formatSubtitle(ticketTop.wins, ticketTop.noms) } : null,
+  } : null;
 
   const categoriesByGroup = CATEGORY_GROUPS.map(group => ({
     ...group,
@@ -789,7 +672,7 @@ export default async function YearPage(props: Props) {
   return (
     <div className="min-h-screen bg-background text-foreground">
       {/* Hero */}
-      <div className="pt-24 pb-6 px-6 md:px-10 border-b border-border bg-card/30">
+      <div className="pt-8 md:pt-10 pb-8 px-6 md:px-10 border-b border-dashed border-border">
         <div className="max-w-7xl mx-auto">
           <div className="flex items-center justify-between mb-3 text-muted-foreground hover:text-foreground">
             {prevYear ? (
@@ -803,52 +686,22 @@ export default async function YearPage(props: Props) {
               </Link>
             ) : <div />}
           </div>
+          <div className="mt-6 flex flex-col gap-8 lg:flex-row lg:items-end lg:gap-12">
+            <div className="min-w-0 shrink-0 lg:w-[24rem]">
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <h1 className="font-serif text-3xl md:text-4xl font-semibold text-foreground tracking-tight drop-shadow-sm">
-              Awards & Top Films
+            <h1 className="flex flex-col gap-2">
+              <span className="text-xs uppercase tracking-ticket text-muted-foreground">Awards &amp; Top Films</span>
+              <span className="font-display text-7xl md:text-9xl font-black leading-[0.82] text-primary">{year}</span>
             </h1>
-            <span className="font-serif text-3xl md:text-5xl font-bold text-accent drop-shadow-[0_0_15px_rgba(212,175,55,0.4)]">
-              {year}
-            </span>
           </div>
-          <p className="text-sm text-muted-foreground mt-1.5">
+          <p className="text-sm text-muted-foreground mt-3">
             {isPreRPYear ? "Historical Award Archive" : isUpcomingYear ? "Anticipated Films" : isPreSeason ? "Awards Season in Progress" : "Rich Picks for Film Excellence"}
           </p>
 
-          {isPreRPYear && (
-            <div className="mt-4 flex items-start gap-3 bg-amber-500/10 border border-amber-500/30 rounded-lg px-4 py-3 text-sm">
-              <Calendar className="w-4 h-4 mt-0.5 flex-shrink-0 text-amber-400" />
-              <span className="text-amber-200/90">
-                <span className="font-semibold text-amber-300">Before Rich Picks</span>
-                {" "}— Award selections for {year} were not recorded. The categories below show nominees and winners from other award organizations.
-              </span>
-            </div>
-          )}
-
-          {isPreSeason && (
-            <div className="mt-4 flex items-start gap-3 bg-sky-500/10 border border-sky-500/30 rounded-lg px-4 py-3 text-sm">
-              <Sparkles className="w-4 h-4 mt-0.5 flex-shrink-0 text-sky-400" />
-              <span className="text-sky-200/90">
-                {isUpcomingYear ? (
-                  <>
-                    <span className="font-semibold text-sky-300">Coming in {year}</span>
-                    {" "}— The {year} film year hasn&apos;t begun. The Anticipation Board tracks films already scheduled for {year}; considerations will appear here once Rich starts screening them.
-                  </>
-                ) : (
-                  <>
-                    <span className="font-semibold text-sky-300">Under Consideration</span>
-                    {" "}— Rich Picks nominations for {year} have not been announced yet. The categories below show films Rich is currently tracking as considerations.
-                    {" "}<Link href="/picks" className="font-semibold text-sky-300 underline underline-offset-2 hover:text-sky-200">Make your own community picks →</Link>
-                  </>
-                )}
-              </span>
-            </div>
-          )}
-
           {/* Legend */}
-          <div className="mt-6 flex flex-wrap items-center gap-3 text-xs text-muted-foreground bg-background/50 p-2 rounded-lg border border-border/50 inline-flex">
+          <div className="mt-4 inline-flex flex-wrap items-center gap-3 text-xs text-muted-foreground px-2 py-1.5 rounded-full border border-border">
             <span className="flex items-center gap-1.5 px-2">
-              <Trophy className="w-3 h-3 text-accent" />
+              <span aria-hidden className="w-3.5 h-4 clip-hexagon flex items-center justify-center bg-primary"><Trophy className="w-2 h-2 text-stock" strokeWidth={2.5} /></span>
               <span className="font-medium text-foreground">Won</span>
             </span>
             <span className="flex items-center gap-1.5 px-2 border-l border-border/50">
@@ -862,6 +715,41 @@ export default async function YearPage(props: Props) {
               </span>
             )}
           </div>
+
+
+
+            </div>
+            {(ticketFilm || yearGrades.length > 0) && (
+              // centred in the room beside the year, so it stays clear of the next-year link at any width
+              <div className="min-w-0 lg:flex-1 lg:flex lg:justify-center">
+                <div className="min-w-0 w-full lg:max-w-[32rem]">
+                  {ticketFilm && <YearTicket film={ticketFilm} label={ticketPick!.label} year={year} />}
+                  <GradeSpread grades={yearGrades} year={year} />
+                </div>
+              </div>
+            )}
+          </div>
+
+      {isPreRPYear && (
+        <div className="mt-8 flex items-start gap-3 border-2 border-amber-500/40 rounded-[14px] px-4 py-3 text-sm">
+          <Calendar className="w-4 h-4 mt-0.5 flex-shrink-0 text-amber-400" />
+          <span className="text-amber-200/90">
+            <span className="font-semibold text-amber-300">Before Rich Picks</span>
+            {" "}— Award selections for {year} were not recorded. The categories below show nominees and winners from other award organizations.
+          </span>
+        </div>
+      )}
+
+      {isPreSeason && (isUpcomingYear ? (
+        <ConsideringBanner title={`Coming in ${year}`} className="mt-8">
+          The {year} film year hasn&apos;t begun. The Anticipation Board tracks films already scheduled for {year}; considerations will appear here once Rich starts screening them.
+        </ConsideringBanner>
+      ) : (
+        <ConsideringBanner title="Under Consideration" className="mt-8">
+          Rich Picks nominations for {year} have not been announced yet. The categories below show films Rich is currently tracking as considerations.
+          {" "}<Link href="/picks">Make your own community picks →</Link>
+        </ConsideringBanner>
+      ))}
         </div>
       </div>
 
@@ -871,15 +759,15 @@ export default async function YearPage(props: Props) {
 
           {/* Left: Top 10 Sidebar */}
           <div>
-            <h2 className="font-serif text-lg font-semibold mb-4 flex items-center gap-2 text-muted-foreground drop-shadow-sm">
-              <Star className="w-4 h-4 text-accent" />
+            <h2 className="font-display text-3xl font-black uppercase leading-none mb-4 flex items-center gap-2">
+              <Star className="w-4 h-4 text-primary" />
               Top 10 Films of {year}
             </h2>
-            <div className="bg-card border border-border rounded-lg overflow-hidden shadow-sm">
+            <div className="stock rounded-[14px] overflow-hidden">
               {currentTop10.map((item, i) => (
-                <div key={item.rank} className={`flex items-center gap-2 py-2.5 px-3 hover:bg-secondary/30 transition-colors ${i > 0 ? "border-t border-border/50" : ""}`}>
-                  <span className="font-serif text-base font-bold text-accent w-5 text-center">{item.rank}</span>
-                  <GradeHex grade={item.grade} />
+                <div key={item.key} className={`flex items-center gap-2.5 py-2.5 px-3 hover:bg-secondary transition-colors ${i > 0 ? "border-t-2 border-dotted border-perforation" : ""}`}>
+                  <span className="font-display text-xl font-black w-6 text-center tabular-nums">{item.rank}</span>
+                  <HexGrade grade={item.grade} />
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-col">
                       {item.filmId ? (
@@ -910,11 +798,11 @@ export default async function YearPage(props: Props) {
           {/* Right: Categories Grid / Considerations */}
           <div>
             {isPreSeason ? (
-              <ConsiderationsGrid grouped={considerationsGrouped} year={year} filmIdMap={filmIdMap} />
+              <ConsiderationsGrid grouped={considerationsGrouped} year={year} filmIdMap={filmIdMap} awards={considerationAwards} />
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {categoriesByGroup.length === 0 ? (
-                  <div className="col-span-full py-20 text-center text-muted-foreground italic border border-border/50 rounded-lg bg-card/20">
+                  <div className="col-span-full py-20 text-center text-muted-foreground italic border-2 border-dashed border-border rounded-[14px]">
                     {isPreRPYear ? `No award data has been recorded for ${year} yet.` : "No specific award categories have been recorded for an entire year yet!"}
                   </div>
                 ) : (

@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Search, Film, Award, Calendar, LockOpen, LogOut, HelpCircle, MessageSquare, LogIn, UserRound, Info } from "lucide-react";
+import { Search, Award, Calendar, LockOpen, LogOut, MessageSquare, LogIn, UserRound, Info, HelpCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuthStatus } from "@/lib/use-auth-status";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { HexMark } from "@/components/admit-one/ticket";
 
 const navItems = [
   { href: "/about", label: "About", icon: Info },
-  { href: "/", label: "Years", icon: Calendar },
+  { href: "/years", label: "Years", icon: Calendar },
   { href: "/categories", label: "Categories", icon: Award },
   { href: "/search", label: "Search", icon: Search },
   { href: "/faq", label: "FAQ", icon: HelpCircle },
@@ -27,82 +27,84 @@ export function SiteHeader() {
     router.refresh();
   }
 
+  // Nav links: small capitals in Wix Madefor Text, underlined when current.
+  // Below 1024px they stay icons only (Rich's header rule), labelled for screen readers.
+  const linkCls = (active: boolean) => cn(
+    "touch-target inline-flex items-center gap-2 border-b pb-1 font-reading text-[12.5px] font-semibold uppercase tracking-[0.1em] transition-colors whitespace-nowrap",
+    "max-lg:h-10 max-lg:w-9 max-lg:justify-center max-lg:border-b-2 max-lg:pb-0",
+    active ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
+  );
+
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/80 backdrop-blur-xl">
-      <div className="container flex h-16 items-center justify-between px-4 max-sm:px-3">
-        {/* Logo */}
-        <Link 
-          href="/" 
-          className="flex items-center gap-2 shrink-0 transition-colors hover:opacity-80"
-        >
-          <Film className="h-6 w-6 text-primary max-sm:hidden" />
-          <span className="font-serif text-xl max-sm:text-lg font-bold tracking-tight whitespace-nowrap">
-            Rich Picks
+    <header className="sticky top-0 z-50 w-full border-b border-dashed border-foreground/25 bg-background/90 backdrop-blur-xl">
+      <div className="mx-auto flex h-16 lg:h-20 w-full max-w-6xl items-center justify-between gap-3 px-4 md:px-8 max-sm:px-3">
+        {/* Logo: the gold hexagon RP mark, the name in display caps, and the ticket line */}
+        <Link href="/" className="flex items-center gap-2.5 shrink-0 transition-opacity hover:opacity-85">
+          <HexMark className="h-9 w-auto lg:h-11" />
+          <span className="flex flex-col leading-none max-[399px]:sr-only">
+            <span className="font-display text-2xl font-black uppercase lg:text-3xl max-sm:text-xl whitespace-nowrap">Rich Picks</span>
+            <span className="hidden text-[10px] uppercase tracking-ticket text-muted-foreground sm:block">Admit one · since 2005</span>
           </span>
         </Link>
 
-        {/* Navigation */}
-        <nav className="flex items-center gap-1 max-sm:gap-0">
-          {navItems.map(({ href, label, icon: Icon }) => {
-            const isActive = href === "/" 
-              ? pathname === "/" 
-              : pathname.startsWith(href);
-            
-            return (
-              <Link key={href} href={href} title={label} aria-label={label}>
-                <Button
-                  variant={isActive ? "secondary" : "ghost"}
-                  size="sm"
-                  className={cn(
-                    "gap-2 transition-all max-sm:h-10 max-sm:w-9 max-sm:min-w-0 max-sm:px-0 touch-target",
-                    isActive && "text-primary"
-                  )}
-                >
-                  <Icon className="h-4 w-4" />
+        <div className="flex items-center gap-1 lg:gap-6">
+          <nav aria-label="Primary" className="flex items-center gap-1 lg:gap-5 max-sm:gap-0">
+            {navItems.map(({ href, label, icon: Icon }) => {
+              const isActive = pathname.startsWith(href) || (href === "/years" && pathname.startsWith("/year/"));
+              return (
+                <Link key={href} href={href} title={label} aria-label={label} aria-current={isActive ? "page" : undefined} className={linkCls(isActive)}>
+                  <Icon className="h-4 w-4 lg:hidden" />
                   <span className="hidden lg:inline">{label}</span>
-                </Button>
-              </Link>
-            );
-          })}
-        </nav>
+                </Link>
+              );
+            })}
+          </nav>
 
           {/* Account: "Sign in" for visitors; @handle (+ Admin for the admin) when signed in */}
-          <div className="ml-2 pl-2 max-sm:ml-1 max-sm:pl-1 border-l border-border/40 flex items-center gap-1 max-sm:gap-0">
+          <div className="ml-1 pl-2 max-sm:pl-1 border-l border-dashed border-foreground/25 flex items-center gap-1 lg:gap-4 max-sm:gap-0">
             {isAdmin && (
-              <Link href="/admin/add-review">
-                <Button variant={pathname.startsWith('/admin') ? 'secondary' : 'ghost'} size="sm"
-                  className="gap-2 transition-all max-sm:h-10 max-sm:w-9 max-sm:min-w-0 max-sm:px-0 touch-target text-accent hover:text-accent" title="Admin tools">
-                  <LockOpen className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline text-xs">Admin</span>
-                </Button>
+              <Link href="/admin/add-review" title="Admin tools" aria-label="Admin tools" className={cn(linkCls(pathname.startsWith('/admin')), "text-primary hover:text-primary")}>
+                <LockOpen className="h-3.5 w-3.5" />
+                <span className="hidden lg:inline">Admin</span>
               </Link>
             )}
             {signedIn ? (
-              <Link href="/account">
-                <Button variant={pathname === '/account' ? 'secondary' : 'ghost'} size="sm"
-                  className="gap-2 transition-all max-sm:h-10 max-sm:w-9 max-sm:min-w-0 max-sm:px-0 touch-target text-muted-foreground hover:text-foreground" title="Your account">
-                  <UserRound className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline text-xs max-w-[10rem] truncate">{handle ? `@${handle}` : 'Account'}</span>
-                </Button>
+              <Link href="/account" title="Your account" aria-label="Your account" className={linkCls(pathname === '/account')}>
+                <UserRound className="h-3.5 w-3.5" />
+                <span className="hidden lg:inline max-w-[10rem] truncate normal-case tracking-normal">{handle ? `@${handle}` : 'Account'}</span>
               </Link>
             ) : (
-              <Link href={`/signin?next=${encodeURIComponent(pathname)}`}>
-                <Button variant={pathname === '/signin' ? 'secondary' : 'ghost'} size="sm"
-                  className="gap-2 transition-all max-sm:h-10 max-sm:w-9 max-sm:min-w-0 max-sm:px-0 touch-target text-muted-foreground hover:text-foreground" title="Sign in">
-                  <LogIn className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline text-xs">Sign in</span>
-                </Button>
+              <Link href={`/signin?next=${encodeURIComponent(pathname)}`} title="Sign in" aria-label="Sign in" className={linkCls(pathname === '/signin')}>
+                <LogIn className="h-3.5 w-3.5" />
+                <span className="hidden lg:inline">Sign in</span>
               </Link>
             )}
             {signedIn && (
-              <Button variant="ghost" size="sm" onClick={handleSignOut}
-                className="hidden sm:inline-flex gap-1.5 text-muted-foreground/70 hover:text-foreground" title="Log out">
+              <button type="button" onClick={handleSignOut} title="Log out" aria-label="Log out"
+                className="hidden sm:inline-flex items-center gap-1.5 font-reading text-[12.5px] font-semibold uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground">
                 <LogOut className="h-3.5 w-3.5" />
-                <span className="text-xs">Log out</span>
-              </Button>
+                <span className="hidden lg:inline">Log out</span>
+              </button>
             )}
           </div>
+        </div>
       </div>
     </header>
+  );
+}
+
+/** Footer: the house line and the small pages, on a dashed rule. */
+export function SiteFooter() {
+  return (
+    <footer className="mx-auto mt-24 w-full max-w-6xl px-5 pb-10 md:px-8">
+      <div className="flex flex-col gap-4 border-t border-dashed border-foreground/25 pt-6 text-xs leading-relaxed text-muted-foreground md:flex-row md:items-start md:justify-between">
+        <p>Rich Picks for Film Excellence · grades on an A+ to F- scale · since 2005.</p>
+        <nav aria-label="Site information" className="flex flex-wrap gap-x-5 gap-y-2 uppercase tracking-[0.18em]">
+          {[["/about", "About"], ["/faq", "FAQ"], ["/feedback", "Feedback"], ["/privacy", "Privacy"], ["/terms", "Terms"]].map(([href, label]) => (
+            <Link key={href} href={href} className="touch-target hover:text-foreground">{label}</Link>
+          ))}
+        </nav>
+      </div>
+    </footer>
   );
 }

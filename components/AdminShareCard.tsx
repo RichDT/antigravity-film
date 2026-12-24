@@ -1,7 +1,12 @@
 'use client'
+import { GradeStampWide } from '@/components/admit-one/ticket'
+import { PenStroke, PEN, RIBBON, pen, setByHand, typewriter } from '@/components/admit-one/typed-note'
+import { trimQuote } from '@/lib/review-quote'
 
-import { useRef, useState, useEffect } from 'react'
+import { useRef, useState, useEffect, useLayoutEffect } from 'react'
 import Link from 'next/link'
+import { AdminHeader } from '@/components/admin/AdminHeader'
+import { ShareFilmSearch } from '@/components/AdminShareSearch'
 import { Download, Share2, Check, Loader2, Film } from 'lucide-react'
 import { toPng } from 'html-to-image'
 
@@ -10,13 +15,11 @@ interface FilmShareData {
   title: string
   year: number
   grade: string
-  reviewText: string
+  quote: string
   directors: string[]
   writers: string[]
   rank?: number
 }
-
-const HEX_PATH = 'polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)'
 
 // Split grades (e.g. "C-//D+") are shown whole: never rounded to one side.
 function gradeParts(grade: string): string[] {
@@ -27,18 +30,6 @@ function gradeDisplay(grade: string): string {
   return gradeParts(grade).join(' // ')
 }
 
-function gradeColors(grade: string): { bg: string; text: string; glow: string } {
-  const letter = (gradeParts(grade)[0] ?? '').charAt(0).toUpperCase()
-  switch (letter) {
-    case 'A': return { bg: '#059669', text: '#ffffff', glow: 'rgba(5,150,105,0.45)' }
-    case 'B': return { bg: '#0284c7', text: '#ffffff', glow: 'rgba(2,132,199,0.45)' }
-    case 'C': return { bg: '#d97706', text: '#ffffff', glow: 'rgba(217,119,6,0.45)' }
-    case 'D': return { bg: '#ea580c', text: '#ffffff', glow: 'rgba(234,88,12,0.45)' }
-    case 'F': return { bg: '#dc2626', text: '#ffffff', glow: 'rgba(220,38,38,0.45)' }
-    default:  return { bg: '#6b5858', text: '#b8a8a0', glow: 'none' }
-  }
-}
-
 // Joins the last two words with a non-breaking space so a single word can
 // never be stranded alone on the final wrapped line of a title.
 function preventOrphan(text: string): string {
@@ -47,177 +38,202 @@ function preventOrphan(text: string): string {
   return words.slice(0, -1).join(' ') + ' ' + words[words.length - 1]
 }
 
+// Keeps a short opening word ("A", "The") with the word after it.
+function preventLoneOpener(text: string): string {
+  return text.replace(/^(\S{1,3}) (?=\S+ )/, '$1\u00a0')
+}
+
 function joinNames(names: string[]): string {
   if (names.length === 0) return ''
   if (names.length === 1) return names[0]
-  if (names.length === 2) return `${names[0]} & ${names[1]}`
-  return `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`
+  if (names.length === 2) return `${names[0]} and ${names[1]}`
+  // the Oxford comma, as everywhere on the site (formatNamesList)
+  return `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`
 }
 
 // ─── Full-size download card (1080 × 1350 px, inline styles only) ─────────────
 // This is the single source of truth — used for both preview (scaled down) and download.
+// Admit One, as on the original share card: rose ticket stock on oxblood, the title in
+// Big Shoulders Display, Dir./Wri. on dotted rows, the quote, then the perforated stub
+// with the grade. A split grade sits on a diagonal, never shrunk onto one line.
 
-function DownloadCard({ film }: { film: FilmShareData }) {
-  const colors = gradeColors(film.grade)
-  const displayGrade = gradeDisplay(film.grade)
-  const excerpt = film.reviewText.length > 180
-    ? film.reviewText.slice(0, 180).replace(/\s\S+$/, '') + '…'
-    : film.reviewText
-  const directorLine = joinNames(film.directors)
-  const writerLine = joinNames(film.writers)
-  const titleFontSize = film.title.length > 28 ? 68 : film.title.length > 18 ? 80 : 90
+const INK = '#3a1418'
+const STOCK = '#f2dccf'
+const DISPLAY = "var(--font-big-shoulders), 'Big Shoulders Display', Impact, sans-serif"
+const MONO = "var(--font-plex-mono), 'IBM Plex Mono', monospace"
+const SITE = 'richpicks.app'
+
+function minus(g: string) { return g.replace(/-/g, '–') }
+
+/** The title's starting size: 200px, with long titles stepped down to stay within a few lines. */
+function titleSize(title: string, scale = 1): number {
+  const n = title.length
+  return Math.round((n <= 10 ? 200 : n <= 18 ? 170 : n <= 28 ? 140 : n <= 40 ? 116 : 96) * scale)
+}
+
+// A quote is never cut shorter than this to make room; the title gives way instead
+const QUOTE_MIN = 90
+
+/**
+ * The top of the card, fitted by measuring the rendered lines, so that no line of the title passes `titleWidth` and
+ * everything stays clear of the perforation. The quote's type never shrinks. With the whole quote in place the title may
+ * step down to four fifths of its starting size; if that isn't enough, the quote is trimmed to the words that fit. The
+ * title's last two words stay together unless that would cost too much of its size; then they may break.
+ */
+function CardBody({ film, format, rows }: { film: FilmShareData; format: CardFormat; rows: [string, string][] }) {
+  const F = FORMATS[format], { title, quote } = film
+  const start = titleSize(title, F.scale)
+  const titleRef = useRef<HTMLHeadingElement>(null), quoteRef = useRef<HTMLSpanElement>(null)
+  const [fit, setFit] = useState({ text: preventOrphan(title), size: start, quote })
+  useLayoutEffect(() => {
+    let live = true
+    const measure = () => {
+      const el = titleRef.current, q = quoteRef.current
+      if (!live || !el?.parentElement) return
+      const box = el.parentElement
+      const last = box.lastElementChild as HTMLElement
+      const setQuote = (t: string) => { if (q) q.textContent = `“${t}”` }
+      // offsets are whole pixels, so a note resting on the bottom margin can read 1px past it
+      const room = box.offsetTop + box.clientHeight - parseFloat(getComputedStyle(box).paddingBottom)
+      const clears = () => last.offsetTop + last.offsetHeight <= room + 2
+      const tryFit = (text: string, min: number) => {
+        el.textContent = text
+        for (let size = start; size >= min; size -= 2) {
+          el.style.fontSize = `${size}px`
+          if (el.scrollWidth <= el.clientWidth && clears()) return { text, size }
+        }
+        return null
+      }
+      const fitTitle = () => tryFit(preventOrphan(title), start * 0.8) ?? tryFit(preventLoneOpener(title), start * 0.7)
+      let shown = quote
+      setQuote(shown)
+      let next = fitTitle()
+      if (!next) {
+        setQuote(trimQuote(quote, QUOTE_MIN))
+        next = fitTitle() ?? tryFit(title, 40) ?? { text: title, size: 40 }
+        el.textContent = next.text
+        el.style.fontSize = `${next.size}px`
+        // the longest cut that still fits
+        let lo = Math.min(QUOTE_MIN, quote.length), hi = quote.length
+        while (lo < hi) {
+          const mid = Math.ceil((lo + hi) / 2)
+          setQuote(trimQuote(quote, mid))
+          if (clears()) lo = mid; else hi = mid - 1
+        }
+        shown = trimQuote(quote, lo)
+        setQuote(shown)
+      }
+      setFit({ ...next, quote: shown })
+    }
+    measure()
+    // the faces may still be loading on the first pass
+    document.fonts.ready.then(measure)
+    return () => { live = false }
+  }, [title, quote, start, format])
+  const k = F.quoteSize / 17 // against the homepage hero's 17px notes
+  return (
+    // with a note, spare height is shared out between the parts, as on the homepage hero
+    <div style={{ flex: 1, minHeight: 0, padding: '70px 72px 50px', display: 'flex', flexDirection: 'column', gap: 34, justifyContent: quote ? 'space-between' : undefined }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 22, letterSpacing: '.3em', textTransform: 'uppercase', fontWeight: 500 }}>
+        <span>Admit One</span><span>{film.year}</span>
+      </div>
+      <h2 ref={titleRef} style={{
+        fontFamily: DISPLAY, fontVariationSettings: '"opsz" 72', fontWeight: 900, textTransform: 'uppercase',
+        fontSize: fit.size, lineHeight: 0.86, letterSpacing: '-.005em', margin: '6px 0 0', width: F.titleWidth, maxWidth: '100%',
+      }}>
+        {fit.text}
+      </h2>
+      {rows.length > 0 && (
+        <dl style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 14, fontSize: 26 }}>
+          {rows.map(([label, v]) => (
+            <div key={label} style={{ display: 'flex', gap: 16, alignItems: 'baseline' }}>
+              <dt style={{ ...LABEL, width: label.length > 5 ? 190 : 120 }}>{label}</dt>
+              <dd style={{ margin: 0, flex: 1, borderBottom: '2px dotted rgba(58,20,24,.35)', paddingBottom: 8 }}>{v}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {quote && (
+        <dl style={{ margin: 0, display: 'flex', gap: 16, alignItems: 'baseline' }}>
+          <dt style={{ ...LABEL, width: 120 }}>Notes</dt>
+          <dd style={{ position: 'relative', margin: 0, flex: 1, minWidth: 0, transformOrigin: 'left', ...setByHand(film.id, 1, 3.5 * k, 3 * k, 0.65) }}>
+            <PenStroke filmId={film.id} scales style={{ left: -16 * k, width: 10 * k }} />
+            <p className={typewriter.className} style={{ margin: 0, fontSize: F.quoteSize, lineHeight: 1.5, color: RIBBON, WebkitTextStroke: `${0.2 * k}px` }}>
+              <span ref={quoteRef}>{`“${fit.quote}”`}</span>{' '}
+              <span className={pen.className} style={{
+                position: 'relative', top: 4 * k, margin: `${-8 * k}px 0 ${-8 * k}px ${8 * k}px`, display: 'inline-block', whiteSpace: 'nowrap', lineHeight: 1,
+                fontSize: 25 * k, color: PEN, WebkitTextStroke: `${0.5 * k}px`, ...setByHand(film.id, 21, 3 * k, 1.5 * k, 3),
+              }}>– Rich</span>
+            </p>
+          </dd>
+        </dl>
+      )}
+    </div>
+  )
+}
+const LABEL: React.CSSProperties = { textTransform: 'uppercase', letterSpacing: '.18em', fontSize: 20, opacity: 0.7, flex: 'none' }
+
+// Approximate advance widths in Big Shoulders Display Black, in em, for fitting the grade to the stub
+const GLYPH_EM: Record<string, number> = { '+': 0.56, '–': 0.5 }
+const SLASH_EM = 0.6 // the bar plus the space either side
+
+/** The grade as Rich's stamp, as on the site's tickets, sized to fill the stub. */
+function CardGrade({ grade, seed, maxWidth, maxSize }: { grade: string; seed: number; maxWidth: number; maxSize: number }) {
+  const parts = gradeParts(grade).map(minus)
+  if (!parts.length) parts.push('—')
+  const em = parts.reduce((w, p) => w + [...p].reduce((x, ch) => x + (GLYPH_EM[ch] ?? 0.53), 0), 0) + SLASH_EM * (parts.length - 1)
+  const size = Math.floor(Math.min(maxSize, maxWidth / em))
+  return <GradeStampWide grade={grade} seed={seed} scale={2.5} pad="" style={{ fontSize: size, padding: '30px 64px', fontFamily: DISPLAY, fontVariationSettings: '"opsz" 72' }} />
+}
+
+export type CardFormat = 'story' | 'post'
+// Instagram sizes. A story keeps its content clear of the top and bottom ~250px, where the app draws its controls.
+const FORMATS: Record<CardFormat, { w: number; h: number; pad: string; stub: number; label: string; scale: number; quoteSize: number; titleWidth: number }> = {
+  story: { w: 1080, h: 1920, pad: '230px 70px', stub: 330, label: 'Story', scale: 1.2, quoteSize: 31, titleWidth: 724 },
+  post: { w: 1080, h: 1350, pad: '70px', stub: 300, label: 'Post', scale: 1, quoteSize: 27, titleWidth: 796 },
+}
+
+function DownloadCard({ film, format = 'story' }: { film: FilmShareData; format?: CardFormat }) {
+  const F = FORMATS[format]
+  const rows: [string, string][] = []
+  const dir = joinNames(film.directors), wri = joinNames(film.writers)
+  if (dir && dir === wri) rows.push(['Dir. & Wri.', dir])
+  else {
+    if (dir) rows.push(['Dir.', dir])
+    if (wri) rows.push(['Wri.', wri])
+  }
+  if (film.rank) rows.push(['Rank', `No. ${film.rank} of ${film.year}`])
 
   return (
-    <div
-      style={{
-        width: 1080, height: 1350,
-        background: '#4a3b3b',
-        display: 'flex', flexDirection: 'column',
-        position: 'relative', overflow: 'hidden',
-        fontFamily: "'Inter', system-ui, sans-serif",
-      }}
-    >
-      {/* Brand header */}
-      <div style={{
-        paddingTop: 64, paddingLeft: 64, paddingRight: 64,
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        position: 'relative', zIndex: 1,
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <div style={{
-            width: 64, height: 74,
-            clipPath: HEX_PATH,
-            background: '#d4af37',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            <span style={{ color: '#2a2222', fontWeight: 'bold', fontSize: 28 }}>R</span>
-          </div>
-          <span style={{ color: '#f5f0eb', fontSize: 38, letterSpacing: '0.1em', fontWeight: 600 }}>RICH PICKS</span>
-        </div>
-        <span style={{ color: '#b8a8a0', fontSize: 38 }}>{film.year}</span>
-      </div>
+    <div style={{
+      width: F.w, height: F.h, background: INK, padding: F.pad,
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      fontFamily: MONO, boxSizing: 'border-box',
+    }}>
+      <div style={{ position: 'relative', width: '100%', height: '100%', background: `${STOCK} url(/textures/paper.png) 0 0 / 768px`, color: INK, borderRadius: 22, display: 'flex', flexDirection: 'column' }}>
+        <CardBody key={format} film={film} format={format} rows={rows} />
 
-      {/* Main content */}
-      <div style={{
-        flex: 1,
-        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-        paddingLeft: 72, paddingRight: 72,
-        position: 'relative', zIndex: 1,
-      }}>
-        {/* Grade hex: outer gold ring, inner grade color */}
-        {film.grade && (
-          // Outer: 248×286  (286 = 248 × 2/√3, regular hex proportions)
-          // Inner: 192×222  (222 = 192 × 2/√3)
-          // Gap each side: left=(248-192)/2=28, top=(286-222)/2=32
-          <div style={{ position: 'relative', width: 248, height: 286, marginBottom: 52 }}>
-            {/* Outer gold ring hex */}
-            <div style={{
-              position: 'absolute', top: 0, left: 0,
-              width: '100%', height: '100%',
-              clipPath: HEX_PATH,
-              background: 'rgba(212,175,55,0.32)',
-            }} />
-            {/* Grade hex */}
-            <div style={{
-              position: 'absolute',
-              top: 32, left: 28,
-              width: 192, height: 222,
-              clipPath: HEX_PATH,
-              background: colors.bg,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: `0 0 70px ${colors.glow}`,
-            }}>
-              {gradeParts(film.grade).length > 1 ? (
-                // Split grade: stacked like the site's grade hexes, upper grade over lower grade
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', color: colors.text, fontWeight: 'bold', lineHeight: 1 }}>
-                  <span style={{ fontSize: 58 }}>{gradeParts(film.grade)[0]}</span>
-                  <div style={{ width: 104, height: 4, background: 'rgba(255,255,255,0.85)', margin: '12px 0' }} />
-                  <span style={{ fontSize: 58 }}>{gradeParts(film.grade)[1]}</span>
-                </div>
-              ) : (
-                <span style={{ color: colors.text, fontSize: 88, fontWeight: 'bold', lineHeight: 1 }}>
-                  {displayGrade}
-                </span>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Film title */}
-        <h1 style={{
-          color: '#f5f0eb',
-          fontSize: titleFontSize,
-          fontWeight: 'bold',
-          textAlign: 'center',
-          marginBottom: 24,
-          lineHeight: 1.1,
-          letterSpacing: '-0.02em',
-          fontFamily: "'Playfair Display', Georgia, serif",
-        }}>
-          {preventOrphan(film.title)}
-        </h1>
-
-        {/* Credits */}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, marginBottom: 48 }}>
-          {directorLine && (
-            <p style={{ color: '#d4af37', fontSize: 30, letterSpacing: '0.03em', margin: 0 }}>
-              Directed by {directorLine}
-            </p>
-          )}
-          {writerLine && (
-            <p style={{ color: '#d4af37', fontSize: 30, letterSpacing: '0.03em', margin: 0 }}>
-              Written by {writerLine}
-            </p>
-          )}
+        {/* Perforation with punched notches */}
+        <div style={{ position: 'relative', height: 0, borderTop: '4px dashed rgba(58,20,24,.45)', margin: '0 40px' }}>
+          <span style={{ position: 'absolute', top: -38, left: -78, width: 72, height: 72, borderRadius: '50%', background: INK }} />
+          <span style={{ position: 'absolute', top: -38, right: -78, width: 72, height: 72, borderRadius: '50%', background: INK }} />
         </div>
 
-        {/* Decorative line */}
-        <div style={{
-          width: 160, height: 2,
-          background: 'linear-gradient(to right, transparent, #d4af37, transparent)',
-          marginBottom: 48,
-        }} />
-
-        {/* Review excerpt */}
-        {excerpt && (
-          <p style={{
-            color: 'rgba(245,240,235,0.88)',
-            fontSize: 46,
-            textAlign: 'center',
-            lineHeight: 1.6,
-            maxWidth: 900,
-            margin: 0,
-          }}>
-            &ldquo;{excerpt}&rdquo;
-          </p>
-        )}
-      </div>
-
-      {/* Footer */}
-      <div style={{
-        paddingBottom: 64, paddingLeft: 64, paddingRight: 64,
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        position: 'relative', zIndex: 1,
-      }}>
-        {film.rank ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <div style={{
-              width: 48, height: 56,
-              clipPath: HEX_PATH,
-              background: 'rgba(212,175,55,0.15)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              <span style={{ color: '#d4af37', fontWeight: 'bold', fontSize: 18 }}>#{film.rank}</span>
-            </div>
-            <span style={{ color: '#b8a8a0', fontSize: 28 }}>Top 10 of {film.year}</span>
+        <div style={{ height: F.stub, padding: '0 72px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderRadius: '0 0 22px 22px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 28 }}>
+            <small style={{ fontFamily: MONO, fontWeight: 500, fontSize: 20, letterSpacing: '.3em', writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>GRADE</small>
+            <CardGrade grade={film.grade} seed={film.id} maxWidth={335} maxSize={F.stub - 140} />
           </div>
-        ) : <div />}
-        <span style={{ color: '#b8a8a0', fontSize: 30, letterSpacing: '0.08em' }}>richpicks.film</span>
+          <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 12, fontSize: 24 }}>
+            <span style={{ fontSize: 20, letterSpacing: '.25em', opacity: 0.7 }}>FULL REVIEW</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/hex-mark-stepped.svg" alt="" width={30} height={34} style={{ display: 'block' }} />
+              {SITE}
+            </span>
+          </div>
+        </div>
       </div>
-
-      {/* Corner accents */}
-      <div style={{ position: 'absolute', top: 0, right: 0, width: 128, height: 128, borderTop: '2px solid rgba(212,175,55,0.2)', borderRight: '2px solid rgba(212,175,55,0.2)', borderTopRightRadius: 24 }} />
-      <div style={{ position: 'absolute', bottom: 0, left: 0, width: 128, height: 128, borderBottom: '2px solid rgba(212,175,55,0.2)', borderLeft: '2px solid rgba(212,175,55,0.2)', borderBottomLeftRadius: 24 }} />
     </div>
   )
 }
@@ -228,7 +244,7 @@ function DownloadCard({ film }: { film: FilmShareData }) {
 // that are relative to the CSS chunk URL — so the fetch fails and the PNG falls
 // back to a system font. This function correctly resolves and embeds the font.
 
-async function buildPlayfairEmbedCSS(): Promise<string> {
+async function buildCardFontEmbedCSS(): Promise<string> {
   const parts: string[] = []
 
   for (const sheet of Array.from(document.styleSheets)) {
@@ -238,7 +254,7 @@ async function buildPlayfairEmbedCSS(): Promise<string> {
     for (const rule of Array.from(rules)) {
       if (!(rule instanceof CSSFontFaceRule)) continue
       const family = rule.style.fontFamily.replace(/['"]/g, '').trim()
-      if (!family.includes('Playfair') && !family.includes('Inter')) continue
+      if (!/Big.Shoulders|IBM.Plex.Mono|Courier.Prime|Nothing.You.Could.Do/i.test(family)) continue
 
       const src = rule.style.getPropertyValue('src')
       const match = src.match(/url\(['"]?([^'")\s]+)['"]?\)/)
@@ -269,6 +285,8 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
   const previewContainerRef = useRef<HTMLDivElement>(null)
   const [downloading, setDownloading] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [format, setFormat] = useState<CardFormat>('story')
+  const F = FORMATS[format]
   // Scale the 1080px-wide card to fill the preview container
   const [previewScale, setPreviewScale] = useState(0.315)
 
@@ -288,10 +306,10 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
     if (!downloadRef.current) return
     setDownloading(true)
     try {
-      const fontEmbedCSS = await buildPlayfairEmbedCSS()
+      const fontEmbedCSS = await buildCardFontEmbedCSS()
       const dataUrl = await toPng(downloadRef.current, { cacheBust: true, pixelRatio: 1, fontEmbedCSS })
       const a = document.createElement('a')
-      a.download = `${film.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${film.year}.png`
+      a.download = `${film.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${film.year}-${format}.png`
       a.href = dataUrl
       a.click()
     } catch (err) {
@@ -307,52 +325,31 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
   }
 
   const displayGrade = gradeDisplay(film.grade)
-  const colors = gradeColors(film.grade)
 
   return (
     <div className="container max-w-3xl mx-auto px-4 py-12">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-10">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-12 clip-hexagon bg-primary/30 flex items-center justify-center">
-            <div className="clip-hexagon bg-primary/20 flex items-center justify-center" style={{ width: 'calc(100% - 3px)', height: 'calc(100% - 3px)' }}>
-              <Film className="w-5 h-5 text-primary" />
-            </div>
-          </div>
-          <div>
-            <h1 className="font-serif text-2xl font-semibold text-foreground">Share Asset</h1>
-            <p className="text-sm text-muted-foreground">
-              Instagram-ready card for <span className="text-foreground font-medium">{film.title}</span>
-            </p>
-          </div>
-        </div>
-      </div>
+      <AdminHeader icon={Film} title="Share Asset" active="share"
+        sub={<>Instagram story and post cards for <span className="text-foreground font-medium">{film.title}</span></>}
+        navEnd={<Link href={`/film/${film.id}`} className="ml-auto px-1 py-1.5 text-xs text-accent hover:underline">View Film Page →</Link>} />
 
-      {/* Admin nav */}
-      <div className="flex gap-2 mb-8 text-sm flex-wrap">
-        <Link href="/admin/add-review" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">
-          Add Review
-        </Link>
-        <Link href="/admin/nominations" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">
-          Nominations
-        </Link>
-        <Link href="/admin/winners" className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all">
-          Winners
-        </Link>
-        <Link href="/admin/share" className="px-3 py-1.5 rounded-lg bg-primary/10 text-primary font-medium">
-          Share
-        </Link>
-        <Link href={`/film/${film.id}`} className="px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all ml-auto">
-          View Film Page →
-        </Link>
-      </div>
+      <div className="mb-8"><ShareFilmSearch overlay /></div>
 
       <div className="grid md:grid-cols-2 gap-8 items-start">
         {/* Preview — the actual DownloadCard scaled to fit */}
         <div>
-          <p className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-wider">Preview</p>
+          <div className="flex items-center justify-between mb-3">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Preview</p>
+            <div role="radiogroup" aria-label="Card format" className="flex rounded-full border border-border p-0.5 text-[11px] uppercase tracking-[0.14em]">
+              {(['story', 'post'] as CardFormat[]).map(k => (
+                <button key={k} role="radio" aria-checked={format === k} onClick={() => setFormat(k)}
+                  className={`rounded-full px-3 py-1 transition-colors ${format === k ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'}`}>
+                  {FORMATS[k].label}
+                </button>
+              ))}
+            </div>
+          </div>
           {/*
-            Container holds the exact aspect ratio (4:5 = 1080:1350).
+            Container holds the card's exact aspect ratio (story 1080:1920, post 1080:1350).
             The DownloadCard is scaled down so its 1080px width matches the container width.
             overflow:hidden clips the untransformed layout space.
           */}
@@ -360,7 +357,7 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
             ref={previewContainerRef}
             style={{
               width: '100%',
-              aspectRatio: '4 / 5',
+              aspectRatio: `${F.w} / ${F.h}`,
               position: 'relative',
               overflow: 'hidden',
               borderRadius: 12,
@@ -374,7 +371,7 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
               transformOrigin: 'top left',
             }}>
               <div ref={downloadRef}>
-                <DownloadCard film={film} />
+                <DownloadCard film={film} format={format} />
               </div>
             </div>
           </div>
@@ -388,18 +385,18 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
               <button
                 onClick={handleDownload}
                 disabled={downloading}
-                className="w-full flex items-center gap-3 px-4 py-3 bg-primary hover:bg-primary/90 disabled:opacity-60 disabled:cursor-not-allowed text-primary-foreground font-medium rounded-xl transition-all"
+                className="w-full flex items-center gap-3 px-4 py-3 btn-gold disabled:opacity-60 disabled:cursor-not-allowed rounded-md transition-all"
               >
                 {downloading
                   ? <Loader2 className="w-4 h-4 animate-spin" />
                   : <Download className="w-4 h-4" />}
-                {downloading ? 'Generating…' : 'Download as PNG (1080 × 1350)'}
+                {downloading ? 'Generating…' : `Download PNG · ${F.w} × ${F.h}`}
               </button>
               <button
                 onClick={handleCopyLink}
-                className="w-full flex items-center gap-3 px-4 py-3 bg-secondary/60 hover:bg-secondary text-foreground rounded-xl transition-all text-sm"
+                className="w-full flex items-center gap-3 px-4 py-3 bg-secondary/60 hover:bg-secondary text-foreground rounded-md transition-all text-sm"
               >
-                {copied ? <Check className="w-4 h-4 text-green-400" /> : <Share2 className="w-4 h-4" />}
+                {copied ? <Check className="w-4 h-4 text-primary" /> : <Share2 className="w-4 h-4" />}
                 {copied ? 'Link copied!' : 'Copy share link'}
               </button>
             </div>
@@ -408,36 +405,34 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
           <div className="border-t border-border pt-6">
             <p className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-wider">Card Details</p>
             <div className="space-y-2 text-sm">
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-4">
                 <span className="text-muted-foreground">Film</span>
                 <span className="font-medium text-foreground">{film.title}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-4">
                 <span className="text-muted-foreground">Year</span>
                 <span className="font-medium">{film.year}</span>
               </div>
               {film.grade && (
-                <div className="flex justify-between items-center">
+                <div className="flex justify-between items-center gap-4">
                   <span className="text-muted-foreground">Grade</span>
-                  <span className="font-bold text-sm px-2.5 py-0.5 rounded" style={{ background: colors.bg, color: colors.text }}>
-                    {displayGrade}
-                  </span>
+                  <span className="font-medium text-sm">{displayGrade}</span>
                 </div>
               )}
               {film.directors.length > 0 && (
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-4">
                   <span className="text-muted-foreground">Director</span>
                   <span className="font-medium text-right max-w-[60%]">{joinNames(film.directors)}</span>
                 </div>
               )}
               {film.writers.length > 0 && (
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-4">
                   <span className="text-muted-foreground">Writer</span>
                   <span className="font-medium text-right max-w-[60%]">{joinNames(film.writers)}</span>
                 </div>
               )}
               {film.rank && (
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-4">
                   <span className="text-muted-foreground">Rank</span>
                   <span className="font-medium text-primary">#{film.rank} of {film.year}</span>
                 </div>
@@ -447,7 +442,9 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
 
           <div className="border-t border-border pt-5">
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Optimized for Instagram at <span className="text-foreground font-medium">1080 × 1350 px</span> (4:5 ratio). Works for feed posts; crop to 9:16 for Stories.
+              {format === 'story'
+                ? <>Sized for an Instagram story: <span className="text-foreground font-medium">1080 × 1920 px</span> (9:16). The top and bottom are left clear for Instagram’s own controls.</>
+                : <>Sized for an Instagram post: <span className="text-foreground font-medium">1080 × 1350 px</span> (4:5).</>}
             </p>
           </div>
         </div>

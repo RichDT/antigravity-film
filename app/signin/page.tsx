@@ -20,20 +20,29 @@ export default async function SignInPage(props: { searchParams: Promise<{ next?:
   return (
     <div className="min-h-[70vh] flex items-start justify-center px-4 pt-16 pb-16">
       <div className="w-full max-w-sm">
-        <h1 className="font-serif text-3xl font-bold tracking-tight">{why ? 'Sign in or join' : 'Sign in'}</h1>
+        <h1 className="font-display text-6xl font-black uppercase leading-[0.85]">{why ? 'Sign in or join' : 'Sign in'}</h1>
         {why && (
-          <p className="mt-3 rounded-md border border-accent/40 bg-accent/10 px-3 py-2.5 text-sm text-foreground/90 leading-relaxed">{why}</p>
+          <p className="mt-4 rounded-[10px] border-2 border-dashed border-primary/60 bg-primary/10 px-3.5 py-3 text-sm text-foreground/90 leading-relaxed">{why}</p>
         )}
         <p className="mt-3 text-sm text-muted-foreground">
-          {why ? 'New here? There’s no separate sign-up: continue with Google or your email and your account is ready. ' : ''}Keep a list of films you want to see, grade what you’ve seen on Rich’s A+–F scale, and share your take.
+          {why ? 'New here? There’s no separate sign-up: continue with Google or your email and your account is ready. ' : ''}Keep a list of films you want to see, grade what you’ve seen on Rich’s A+ to F- scale, and share your take.
         </p>
         {error === 'link' && (
           <p className="mt-4 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
             That sign-in link didn’t work or has expired. Try again below.
           </p>
         )}
-        <div className="mt-6">
-          <SignInForm next={safeNext} />
+        {/* the form as a ticket: Admit One */}
+        <div className="mt-6 stock rounded-[14px] overflow-hidden">
+          <div className="relative flex items-center justify-between px-5 pt-4 pb-3 border-b-2 border-dashed border-perforation">
+            <span className="text-[10px] uppercase tracking-ticket text-muted-foreground">Admit one</span>
+            <span className="text-[10px] uppercase tracking-ticket text-muted-foreground">Member</span>
+            <span aria-hidden className="absolute -left-2 -bottom-2 w-4 h-4 rounded-full bg-background" />
+            <span aria-hidden className="absolute -right-2 -bottom-2 w-4 h-4 rounded-full bg-background" />
+          </div>
+          <div className="p-5">
+            <SignInForm next={safeNext} />
+          </div>
         </div>
         <p className="mt-6 text-[11px] text-muted-foreground leading-relaxed">
           By signing in you agree to the <a href="/terms" className="underline hover:text-foreground">Terms of Use</a> and{' '}

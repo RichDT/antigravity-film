@@ -16,7 +16,7 @@ export default async function AccountPage() {
   ]);
   return (
     <div className="max-w-2xl mx-auto px-4 pt-12 pb-16">
-      <h1 className="font-serif text-3xl font-bold tracking-tight">Your account</h1>
+      <h1 className="font-display text-6xl md:text-7xl font-black uppercase leading-[0.85]">Your account</h1>
       <AccountPanel email={user.email ?? ''} handle={profile?.handle ?? ''} isAdmin={role?.role === 'admin'} />
     </div>
   );

@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
       `SELECT nomination_id FROM nominations WHERE ceremony_id = $1
        AND category_id IN (SELECT category_id FROM nominations WHERE nomination_id = ANY($2::int[]))`,
       [ceremonyId, winners])
-    await refreshSiteData({ ...(await scopeForNominations(touched.rows.map((r: any) => r.nomination_id))), years: [yearInt], categories: true })
+    await refreshSiteData({ ...(await scopeForNominations(touched.rows.map((r: any) => r.nomination_id))), years: [yearInt], categories: true, ranks: true })
     return NextResponse.json({ success: true, winnersSet: winners.length })
   } catch (err: any) {
     console.error('POST winners error:', err)

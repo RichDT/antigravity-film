@@ -2,6 +2,7 @@ import { Metadata } from 'next';
 import Link from 'next/link';
 import { Trophy, Film, Clapperboard, Camera, PenTool, Music, Scissors, User, FileText, Sparkles, Globe, Wand2, Brush, FileVideoCamera, UserStar, BookOpen, Theater, Shirt, MirrorRound, Piano, MicVocal, Headphones, SlidersHorizontal } from "lucide-react";
 import { getAllCategories } from "@/lib/awards";
+import { HexIcon } from "@/components/admit-one/hex-icon";
 
 export const metadata: Metadata = {
   title: 'Categories | Rich Picks',
@@ -52,14 +53,13 @@ export default async function CategoriesPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-background text-foreground pt-24 pb-20 px-6 md:px-12">
+    <div className="min-h-screen bg-background text-foreground pt-10 md:pt-14 pb-20 px-6 md:px-12">
       <div className="max-w-6xl mx-auto">
         <div className="mb-12">
-          <h1 className="font-serif text-4xl md:text-5xl font-bold tracking-tight mb-4 flex items-center gap-3">
-            <Trophy className="w-8 h-8 md:w-10 md:h-10 text-accent" />
+          <h1 className="font-display text-7xl md:text-9xl font-black uppercase leading-[0.82]">
             Categories
           </h1>
-          <p className="text-muted-foreground text-lg max-w-2xl">
+          <p className="mt-4 font-reading text-[17px] leading-relaxed text-muted-foreground">
             Browse through {allCategories.length} distinct award categories honoring excellence in cinema across history.
           </p>
         </div>
@@ -73,12 +73,10 @@ export default async function CategoriesPage() {
 
             return (
               <section key={group.id} className="scroll-mt-24" id={group.id}>
-                <div className="flex items-center gap-3 mb-6 pb-2 border-b border-border/50">
-                  <div className="w-10 h-10 rounded-full bg-secondary flex items-center justify-center">
-                    <GroupIcon className="w-5 h-5 text-accent" />
-                  </div>
+                <div className="flex items-center gap-3 mb-6 pb-3 border-b border-dashed border-border">
+                  <HexIcon icon={GroupIcon} tone="gold" />
                   <div>
-                    <h2 className="font-serif text-2xl font-bold">{group.title}</h2>
+                    <h2 className="font-display text-4xl font-black uppercase leading-none">{group.title}</h2>
                     <p className="text-sm text-muted-foreground">{group.description}</p>
                   </div>
                 </div>
@@ -91,13 +89,11 @@ export default async function CategoriesPage() {
                       <Link
                         key={category.slug}
                         href={`/categories/${category.slug}`}
-                        className="group flex items-start gap-4 p-5 rounded-lg border border-border bg-card/50 hover:bg-secondary/50 hover:border-accent/40 transition-all duration-300"
+                        className="stock group flex items-start gap-4 p-5 rounded-[14px] hover:-translate-y-0.5 transition-transform duration-200"
                       >
-                        <div className="w-12 h-12 flex-shrink-0 clip-hexagon bg-secondary group-hover:bg-accent/20 flex items-center justify-center transition-colors">
-                          <CatIcon className="w-5 h-5 text-muted-foreground group-hover:text-accent transition-colors" />
-                        </div>
-                        <div>
-                          <h3 className="font-medium text-foreground group-hover:text-accent transition-colors mb-1 line-clamp-2">
+                        <HexIcon icon={CatIcon} />
+                        <div className="min-w-0">
+                          <h3 className="font-display text-2xl font-black uppercase leading-[0.9] mb-1.5 line-clamp-2 group-hover:opacity-75 transition-opacity">
                             {category.name}
                           </h3>
                           <p className="text-xs text-muted-foreground line-clamp-2">

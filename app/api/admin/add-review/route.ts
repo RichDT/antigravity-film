@@ -1,8 +1,10 @@
 import { refreshSiteData } from '@/lib/refresh-site'
 import { formatReview } from '@/lib/review-format'
+import { quoteProblem } from '@/lib/review-quote'
 import { NextRequest, NextResponse } from 'next/server'
 import { query } from '@/lib/db'
 import { fetchWikipediaCrew } from '@/lib/wikipedia-crew'
+import { findOrCreatePersonId } from '@/lib/person-lookup'
 
 // Maps Rich Picks category names to film_crew.crew_role values for auto-population
 const CREW_ROLE_MAP: Record<string, string> = {
@@ -17,11 +19,14 @@ const CREW_ROLE_MAP: Record<string, string> = {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
-    const { filmTitle, year, grade, reviewText, considerations } = body
+    const { filmTitle, year, grade, reviewText, pullQuote, considerations } = body
 
     if (!filmTitle || !year) {
       return NextResponse.json({ error: 'Film title and year are required' }, { status: 400 })
     }
+
+    const quoteIssue = quoteProblem(reviewText ?? '', pullQuote ?? '')
+    if (quoteIssue) return NextResponse.json({ error: quoteIssue }, { status: 400 })
 
     const yearInt = parseInt(year)
     if (isNaN(yearInt)) {
@@ -48,15 +53,17 @@ export async function POST(request: NextRequest) {
     // 2. Upsert the review (grade + review text); names, titles and cited years are corrected
     //    to the database's official spellings
     const cleanReview = reviewText?.trim() ? (await formatReview(reviewText.trim(), { filmTitle: filmTitle.trim() })).correctedRaw : reviewText
+    const cleanQuote = pullQuote?.trim() ? (await formatReview(pullQuote.trim(), { filmTitle: filmTitle.trim() })).correctedRaw : null
     if (grade || cleanReview) {
       await query(
-        `INSERT INTO reviews (film_id, grade, review_text)
-         VALUES ($1, $2, $3)
+        `INSERT INTO reviews (film_id, grade, review_text, pull_quote)
+         VALUES ($1, $2, $3, $4)
          ON CONFLICT (film_id) DO UPDATE SET
            grade = COALESCE(EXCLUDED.grade, reviews.grade),
            review_text = COALESCE(EXCLUDED.review_text, reviews.review_text),
+           pull_quote = COALESCE(EXCLUDED.pull_quote, reviews.pull_quote),
            updated_at = CURRENT_TIMESTAMP`,
-        [filmId, grade || null, cleanReview || null]
+        [filmId, grade || null, cleanReview || null, cleanQuote]
       )
     }
 
@@ -147,14 +154,7 @@ export async function POST(request: NextRequest) {
         const { directors, writers } = await fetchWikipediaCrew(filmTitle.trim(), yearInt, filmId)
 
         const insertCrewMember = async (name: string, role: string) => {
-          let pRes = await query('SELECT person_id FROM people WHERE LOWER(name) = LOWER($1)', [name])
-          let personId: number
-          if (pRes.rows.length > 0) {
-            personId = pRes.rows[0].person_id
-          } else {
-            pRes = await query('INSERT INTO people (name) VALUES ($1) RETURNING person_id', [name])
-            personId = pRes.rows[0].person_id
-          }
+          const personId = await findOrCreatePersonId(name)
           await query(
             'INSERT INTO film_crew (film_id, person_id, crew_role) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
             [filmId, personId, role]
@@ -170,7 +170,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    await refreshSiteData({ films: [filmId], years: [yearInt] })
+    await refreshSiteData({ films: [filmId], years: [yearInt], ranks: true })
     return NextResponse.json({ success: true, filmId })
   } catch (err: any) {
     console.error('Add review error:', err)

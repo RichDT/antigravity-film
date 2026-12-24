@@ -1,4 +1,8 @@
 'use client';
+import { categoryLabel } from "@/lib/category-label";
+import { CARD_TONE } from "@/components/admit-one/card-tone";
+import { HexIcon } from "@/components/admit-one/hex-icon";
+import { groupIcon } from "@/components/person/group-icons";
 
 import React, { useState } from 'react';
 import { Sparkles } from 'lucide-react';
@@ -39,42 +43,45 @@ export function FilmAwardsBrowser({ groupedNoms }: Props) {
       {/* Toggle Controls */}
       <div className="flex items-center justify-end mb-6">
         <label className="flex items-center gap-2 cursor-pointer group">
-          <span className={`text-sm font-medium transition-colors ${showOnlyRichPicks ? 'text-muted-foreground' : 'text-foreground'}`}>All Guilds</span>
-          <div className="relative inline-flex items-center h-6 rounded-full w-11 bg-secondary border border-border shadow-inner transition-colors focus-within:ring-2 focus-within:ring-accent/50">
+          <span className={`text-xs uppercase tracking-[0.18em] transition-colors ${showOnlyRichPicks ? 'text-muted-foreground' : 'text-foreground'}`}>All guilds</span>
+          <div className="relative inline-flex items-center h-6 rounded-full w-11 border border-foreground/50 transition-colors focus-within:ring-2 focus-within:ring-accent/50">
             <input 
               type="checkbox" 
               className="sr-only peer"
               checked={showOnlyRichPicks}
               onChange={(e) => setShowOnlyRichPicks(e.target.checked)}
             />
-            <span className={`inline-block w-4 h-4 transform bg-accent rounded-full transition-transform duration-200 ease-in-out ${showOnlyRichPicks ? 'translate-x-6' : 'translate-x-1'}`} />
+            <span className={`inline-block w-4 h-4 transform bg-primary rounded-full transition-transform duration-200 ease-in-out ${showOnlyRichPicks ? 'translate-x-6' : 'translate-x-1'}`} />
           </div>
-          <span className={`text-sm font-medium transition-colors ${showOnlyRichPicks ? 'text-foreground' : 'text-muted-foreground'}`}>Rich Picks Only</span>
+          <span className={`text-xs uppercase tracking-[0.18em] transition-colors ${showOnlyRichPicks ? 'text-foreground' : 'text-muted-foreground'}`}>Rich Picks only</span>
         </label>
       </div>
 
       {displayedGroups.length === 0 ? (
-        <div className="text-center py-20 bg-card/20 rounded-2xl border border-dashed border-border">
-          <p className="text-muted-foreground italic font-serif">
+        <div className="text-center py-20 rounded-2xl border-2 border-dashed border-foreground/25">
+          <p className="text-muted-foreground italic">
             {showOnlyRichPicks ? "No Rich Picks award data recorded for this film." : "No award data recorded for this film."}
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
           {displayedGroups.map((group, groupIdx) => {
             // Considerations (not yet official nominations) take the year page's consideration blue
             const hasConsideration = group.noms.some((n: any) => n.considered && !n.hasRichPick);
+            const tone = CARD_TONE[hasConsideration ? "considering" : group.noms.some((n: any) => n.hasRichPick && n.win) ? "decided" : "open"];
             return (
             <div 
               key={group.id} 
-              className={`bg-card border rounded-2xl overflow-hidden flex flex-col transition-colors animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both ${hasConsideration ? 'border-sky-500/25 hover:border-sky-400/50' : 'border-border hover:border-accent/40'}`}
+              className={`stock rounded-[14px] overflow-hidden flex flex-col motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-500 fill-mode-both ${tone.card}`}
               style={{ animationDelay: `${groupIdx * 100}ms` }}
             >
-              <div className={`p-5 border-b flex items-center gap-3 ${hasConsideration ? 'border-sky-500/20 bg-sky-500/5' : 'border-border/50 bg-secondary/30'}`}>
-                <h3 className="font-serif font-bold text-lg text-foreground/90">{group.label}</h3>
+              {/* blue under consideration, gold where Rich named it a winner */}
+              <div className={`px-4 pt-4 pb-3 border-b-2 border-dashed flex items-center gap-2.5 ${tone.top}`}>
+                <HexIcon icon={groupIcon(group.id)} tone={tone.icon} size="sm" />
+                <h3 className="font-display font-black uppercase text-2xl leading-none">{group.label}</h3>
               </div>
 
-              <div className="divide-y divide-border/30">
+              <div className="divide-y-2 divide-dotted divide-perforation">
                 {group.noms.map((nom: any) => {
                   const badges = nom.badges || {};
                   const isWon = nom.hasRichPick && nom.win;
@@ -84,24 +91,26 @@ export function FilmAwardsBrowser({ groupedNoms }: Props) {
                   return (
                     <div 
                       key={nom.nomination_id || `${nom.category_name}-${nom.year}`} 
-                      className={`p-5 group/item transition-all duration-300 ${isWon ? 'bg-accent/10' : 'hover:bg-secondary/20'} ${isFaint ? 'opacity-60 hover:opacity-100 saturate-[0.6] hover:saturate-100' : ''}`}
+                      className={`pl-5 pr-4 py-4 group/item transition-all duration-300 ${isWon ? 'shadow-[inset_4px_0_0_var(--primary)]' : 'hover:bg-secondary'} ${isFaint ? 'dimmed-entry' : ''}`}
                     >
                       <div className="flex items-start justify-between gap-4 mb-3">
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-1">
-                            <Link href={`/year/${nom.year}`} className={`touch-target text-[10px] font-bold tracking-widest uppercase hover:underline ${isConsidering ? 'text-sky-400' : 'text-accent/80'}`}>
+                            <Link href={`/year/${nom.year}`} className={`touch-target text-[10px] font-medium tracking-[0.25em] uppercase hover:underline ${isConsidering ? 'text-sky-700' : 'text-muted-foreground'}`}>
                               {nom.year}
                             </Link>
                           </div>
-                          <h4 className={`font-serif text-lg leading-tight transition-colors ${isWon ? 'text-accent font-bold' : 'text-foreground font-medium'}`}>
-                            <Link href={`/categories/${slugify(nom.category_name)}`} className="touch-target hover:underline">
-                              {nom.category_name}
-                            </Link>
+                          <h4 className="font-display text-xl font-extrabold uppercase leading-[0.95]">
+                            {nom.unlinkedCategory ? nom.category_name : (
+                              <Link href={`/categories/${slugify(nom.category_name)}`} className="touch-target hover:underline">
+                                {categoryLabel(nom.category_name, nom.year)}
+                              </Link>
+                            )}
                           </h4>
                         </div>
                         {isConsidering && (
-                          <div className="flex-shrink-0 w-8 h-9 clip-hexagon bg-sky-500/20 flex items-center justify-center shadow-[0_0_10px_rgba(56,189,248,0.12)]" title="Rich Picks consideration">
-                            <Sparkles className="w-4 h-4 text-sky-400" />
+                          <div className="flex-shrink-0 w-8 h-9 clip-hexagon bg-sky-600/20 flex items-center justify-center" title="Rich Picks consideration">
+                            <Sparkles className="w-4 h-4 text-sky-700" />
                           </div>
                         )}
                         {nom.hasRichPick && (
@@ -119,7 +128,7 @@ export function FilmAwardsBrowser({ groupedNoms }: Props) {
 
                       <div className="space-y-4">
                         {nom.song_title && (
-                          <p className="text-base text-foreground font-serif italic mb-2">
+                          <p className="text-sm text-foreground italic mb-2">
                             "{nom.song_title}"
                           </p>
                         )}
@@ -234,7 +243,7 @@ export function FilmAwardsBrowser({ groupedNoms }: Props) {
                           );
                         })()}
 
-                        <div className="flex items-center justify-end pt-3 mt-1 border-t border-border/20">
+                        <div className="flex items-center justify-end pt-3 mt-1 border-t border-dashed border-perforation">
                           <OtherAwardsRow
                             awards={badges}
                             categoryName={nom.category_name}

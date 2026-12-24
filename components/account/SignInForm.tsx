@@ -51,8 +51,8 @@ export function SignInForm({ next }: { next: string }) {
 
   if (state === 'sent') {
     return (
-      <div className="rounded-lg border border-border bg-card p-4 text-sm">
-        <p className="font-medium flex items-center gap-2"><Mail className="w-4 h-4 text-accent" /> Check your email</p>
+      <div className="text-sm">
+        <p className="font-medium flex items-center gap-2"><Mail className="w-4 h-4" /> Check your email</p>
         <p className="mt-1 text-muted-foreground">We sent a sign-in link to <span className="text-foreground">{email}</span>. Open it on this device to finish signing in.</p>
         <button onClick={() => setState('idle')} className="mt-3 text-xs text-accent hover:underline">Use a different email</button>
       </div>
@@ -63,19 +63,19 @@ export function SignInForm({ next }: { next: string }) {
     <div className="space-y-4">
       {GOOGLE_CLIENT_ID ? <GoogleButton next={next} onError={googleError} /> : (
         <button onClick={google}
-          className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-md border border-border bg-background hover:bg-secondary/60 text-sm font-medium transition-colors">
+          className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-md border border-border bg-white/60 hover:bg-white/80 text-sm font-medium transition-colors">
           <GoogleMark /> Continue with Google
         </button>
       )}
       <div className="flex items-center gap-3 text-[11px] text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
       <form onSubmit={emailLink} className="space-y-2">
-        <label htmlFor="signin-email" className="block text-xs text-muted-foreground">Email me a sign-in link</label>
+        <label htmlFor="signin-email" className="block text-[10px] uppercase tracking-ticket text-muted-foreground">Email me a sign-in link</label>
         <input id="signin-email" type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)}
           placeholder="you@example.com"
-          className="w-full h-11 rounded-md border border-border bg-background px-3 text-base focus:outline-none focus:border-accent/60" />
+          className="w-full h-11 rounded-md border border-border bg-white/50 px-3 text-base focus:outline-none focus:border-ink/50" />
         <Turnstile onToken={setCaptcha} resetKey={captchaReset} />
         <button type="submit" disabled={state === 'sending' || (!!TURNSTILE_SITE_KEY && !captcha)}
-          className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-md bg-accent text-accent-foreground text-sm font-semibold disabled:opacity-60">
+          className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-md btn-gold disabled:opacity-60">
           {state === 'sending' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />} Send link
         </button>
       </form>

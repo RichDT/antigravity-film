@@ -30,7 +30,7 @@ const LOANWORDS = [
   'deus ex machina', 'in medias res', 'non sequitur', 'non sequiturs', 'persona non grata', 'per se',
   'vis-à-vis', 'zeitgeist', 'schadenfreude', 'gesamtkunstwerk', 'doppelgänger', 'doppelgängers',
   'wunderkind', 'leitmotif', 'leitmotifs', 'mélange', 'ingénue', 'ingénues', 'soupçon', 'tableau vivant',
-  'tableaux vivants', 'trompe l’oeil', "trompe l'oeil", 'trompe-l’oeil', "trompe-l'oeil", 'et al.',
+  'tableaux vivants', 'trompe l’oeil', "trompe l'oeil", 'trompe-l’oeil', "trompe-l'oeil", 'et al.', 'et aliorum',
   'a priori', 'a posteriori', 'carte blanche', 'en masse', 'faux pas', 'nom de plume', 'tête-à-tête',
   'cri de coeur', 'cri de cœur', 'roman à clef', 'roman à clé', 'bildungsroman', 'bildungsromans',
   'telenovela', 'telenovelas', 'film à clef', 'grand guignol', 'grand-guignol', 'giallo', 'gialli',
@@ -46,6 +46,9 @@ const NOT_ITALIC = new Set(['opus', 'corpus', 'pastiche'])
 
 const MINOR = new Set(['a', 'an', 'the', 'of', 'and', 'in', 'on', 'to', 'for', 'at', 'by', 'or', 'with', 'from',
   'de', 'la', 'le', 'les', 'el', 'los', 'las', 'del', 'des', 'du', 'di', 'da', 'y', 'e', 'et', 'und', 'der', 'die', 'das'])
+const POSSESSIVE_PRONOUNS = new Set(['his', 'her', 'their', 'its', 'our', 'my', 'your'])
+// How many lowercase words may sit between a possessive and its (year): "Oe’s truly excellent (2021) Drive My Car"
+const MAX_CITATION_MODIFIERS = 4
 const NAME_PARTICLES = new Set(['de', 'da', 'das', 'do', 'dos', 'del', 'della', 'di', 'du', 'van', 'von', 'der', 'den', 'le', 'la', 'y', 'bin', 'al', 'ter'])
 
 const WORD = /[\p{L}\p{N}][\p{L}\p{M}\p{N}'’\-·]*/gu // · as in WALL·E
@@ -119,13 +122,36 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
     marks.push({ open: m.index!, close: m.index! + m[0].length, year: parseInt(m[2], 10), yearStart: m.index! + 1 + m[1].length, backOnly: false })
   for (const m of text.matchAll(new RegExp(`,[ \\t]*${YEAR}(?:[–-](?:\\d{4}|present))?[ \\t]*\\)`, 'g')))
     marks.push({ open: m.index!, close: m.index! + m[0].length, year: parseInt(m[1], 10), yearStart: m.index! + m[0].indexOf(m[1]), backOnly: true })
+  // Director's (Year) Title, also with a possessive pronoun or a few lowercase words before the year:
+  // "his (2021) Drive My Car", "his and Oe’s truly excellent (2021) Drive My Car"
+  const isOwner = (w: string) => hasPossessive(w) || POSSESSIVE_PRONOUNS.has(lower(w))
+  // Three or more creators: Rich writes the full Latin genitive, "Gillespie et aliorum (2021)
+  // Cruella". APA's abbreviation also counts: "Gillespie et al.’s (2021) Cruella" or "Gillespie
+  // et al. (2021) Cruella"; the tokenizer splits that into "et", "al" and a lone "s".
+  const isEtAl = (j: number) => {
+    const before = text.slice(0, toks[j].s)
+    if (lower(toks[j].w) === 'aliorum') return /\bet[ \t]+$/u.test(before)
+    if (toks[j].w === 's') return /\bet al\.['’]$/u.test(before)
+    return toks[j].w === 'al' && /\bet[ \t]+$/u.test(before) && text[toks[j].e] === '.'
+  }
+  const citesForward = (prev: number) => {
+    for (let j = prev, words = 0; j >= 0; j--) {
+      if (isOwner(toks[j].w) || isEtAl(j)) return true
+      // only lowercase modifiers ("truly excellent", "strange, lovely") may sit between owner and year
+      if (isCap(toks[j].w) || ++words > MAX_CITATION_MODIFIERS) return false
+      if (j === 0 || !/^[ \t]*,?[ \t]+$/.test(text.slice(toks[j - 1].e, toks[j].s))) return false
+    }
+    return false
+  }
   for (const { open, close, year, yearStart, backOnly } of marks) {
     const prev = tokIndexBefore(open)
     const prevTok = prev >= 0 ? toks[prev] : null
     // A title may end in an ellipsis that belongs to it: Say Anything... (1989)
     const ellipsis = prevTok ? (text.slice(prevTok.e, open).match(/^(?:\.\.\.|…)(?=[ \t]*$)/)?.[0] ?? '') : ''
-    const touchesPrev = prevTok && /^[ \t]*$/.test(text.slice(prevTok.e + ellipsis.length, open))
-    if (prevTok && touchesPrev && !backOnly && hasPossessive(prevTok.w)) {
+    // "et al. (2021)": the abbreviation's full stop sits between "al" and the year
+    const etAlDot = prevTok && !ellipsis && prevTok.w === 'al' && isEtAl(prev) ? 1 : 0
+    const touchesPrev = prevTok && /^[ \t]*$/.test(text.slice(prevTok.e + ellipsis.length + etAlDot, open))
+    if (prevTok && touchesPrev && !backOnly && !ellipsis && citesForward(prev)) {
       // Director's (Year) Title — title follows
       const first = tokIndexAtOrAfter(close)
       if (first < 0 || !/^[ \t]*$/.test(text.slice(close, toks[first].s))) continue
@@ -166,6 +192,12 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
       anchors.push({ year, yearStart, close, backOnly, dir: 'back', startTok: last, candidates, fallback: start >= 0 ? { s: toks[start].s, e: toks[last].e + ellipsis.length } : null })
     }
   }
+
+  // Names in reviews that match the wrong record in the people table: places, categories, and namesakes
+  // (the novelist Thomas Mann, the actor Chris Evans, the tennis coach Richard Williams)
+  const NOT_THIS_PERSON = new Set(['new york', 'art direction', 'breakthrough performance', 'best screenplay', 'thomas mann', 'chris evans', 'richard williams'])
+  // Series and books that share a title with one film in the database; cited with a year, they match by it
+  const NOT_THIS_FILM = new Set(['the bear', 'sex and the city', 'pride and prejudice'])
 
   // ── 2. Person-name candidates (2–5 word capitalized runs) ─────────────────
   const nameCands: { s: number; e: number; key: string }[] = []
@@ -211,11 +243,20 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
   const personByName = new Map<string, { id: number; name: string }>()
   for (const p of peopleRes.rows as any[]) personByName.set(p.lname, { id: p.person_id, name: p.name })
 
+  const own = opts.filmTitle ? fold(opts.filmTitle) : null
   const findFilm = (title: string, year?: number) => {
-    const list = filmsByTitle.get(fold(title)) ?? []
+    const key = fold(title)
+    const list = filmsByTitle.get(key) ?? []
+    // A lowercase phrase (lingua franca) is a film only if the film is spelled that way
+    if (/^\p{Ll}/u.test(title) && !list.some(f => f.title === title)) return undefined
+    // Without a year, a series, a book, or a short form of the reviewed film's title is not a film
+    if (year == null && (NOT_THIS_FILM.has(key) || (own && own !== key && (own.startsWith(key + ' ') || own.endsWith(' ' + key))))) return undefined
     if (year == null) return list.length === 1 ? list[0] : undefined
     return list.filter(f => f.year != null && Math.abs(f.year - year) <= 1).sort((a, b) => Math.abs(a.year - year) - Math.abs(b.year - year))[0]
   }
+
+  // The database's spelling of a title, unless only its capitals differ: those stay as Rich wrote them
+  const spelled = (written: string, official: string) => written.toLowerCase() === official.toLowerCase() ? undefined : official
 
   // ── 4. Build ranges ───────────────────────────────────────────────────────
   // exact title text as written → link and the database's official spelling
@@ -225,20 +266,28 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
   const citedCloses = new Set<number>()
   for (const a of anchors) {
     let best: { s: number; e: number; href: string; official: string; year: number } | null = null
+    // (Judkins [dev.], 2021-2022) is a series, not a film
+    const span = /^\s*[-–—]\s*(?:\d{4}|present)/i.test(text.slice(a.yearStart + 4, a.yearStart + 16))
     for (const c of a.candidates) {
-      const f = findFilm(text.slice(c.s, c.e), a.year)
+      if (span) break
+      const m = findFilm(text.slice(c.s, c.e), a.year)
+      // another film of the reviewed film's name, from the year before or after, is not the reviewed film
+      const f = m && own && fold(m.title) === own && m.year !== a.year ? undefined : m
       if (f && (!best || c.e - c.s > best.e - best.s)) best = { ...c, href: `/film/${f.id}`, official: f.title, year: f.year }
     }
     if (a.backOnly && citedCloses.has(a.close)) continue
+    // After a quoted work, “Rhapsody in Blue” (Gershwin, 1924), the name is a credit too
+    if (a.backOnly && /”\s*$/.test(text.slice(0, text.lastIndexOf('(', a.yearStart)))) continue
     // A capitalized title right before the "(" claims the parenthetical, even when that
     // title isn't in the database
     if (!a.backOnly && a.dir === 'back' && (best || a.fallback)) citedCloses.add(a.close)
     if (best) {
-      ranges.push({ start: best.s, end: best.e, italic: true, href: best.href, priority: 3, replace: best.official })
+      ranges.push({ start: best.s, end: best.e, italic: true, href: best.href, priority: 3, replace: spelled(text.slice(best.s, best.e), best.official) })
       knownTitles.set(text.slice(best.s, best.e), { href: best.href, official: best.official })
       // The cited year must match the film's year in the database
       if (best.year !== a.year) ranges.push({ start: a.yearStart, end: a.yearStart + 4, italic: false, priority: 5, replace: String(best.year) })
-    } else if (a.fallback) {
+    } else if (a.fallback && !(a.dir === 'back' && !a.backOnly && em.some(r => r.start > a.fallback!.e && r.end <= a.close))) {
+      // (in "Kidman’s Satine (*Moulin Rouge!*, 2001)" the title is the one inside)
       ranges.push({ start: a.fallback.s, end: a.fallback.e, italic: true, priority: 3 })
       knownTitles.set(text.slice(a.fallback.s, a.fallback.e), {})
     }
@@ -249,7 +298,7 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
     const near = text.slice(Math.max(0, r.start - 12), r.start) + text.slice(r.end, r.end + 40)
     const y = near.match(/\((?:[^()]*?)\b(1[89]\d\d|20\d\d)\b/)?.[1]
     const f = findFilm(t, y ? parseInt(y, 10) : undefined)
-    ranges.push({ start: r.start, end: r.end, italic: true, href: f ? `/film/${f.id}` : undefined, priority: 4, replace: f?.title })
+    ranges.push({ start: r.start, end: r.end, italic: true, href: f ? `/film/${f.id}` : undefined, priority: 4, replace: f && spelled(t, f.title) })
     if (f) knownTitles.set(t, { href: `/film/${f.id}`, official: f.title })
   }
   // Repeat mentions of titles already identified, plus the reviewed film's own title
@@ -260,11 +309,11 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
     const re = new RegExp(`(?<![\\p{L}\\p{N}])${escape(t)}(?![\\p{L}\\p{N}])`, 'gu')
     for (const m of text.matchAll(re)) {
       const isOwn = t === opts.filmTitle
-      ranges.push({ start: m.index!, end: m.index! + t.length, italic: true, href: isOwn ? undefined : href, priority: 2, replace: official })
+      ranges.push({ start: m.index!, end: m.index! + t.length, italic: true, href: isOwn ? undefined : href, priority: 2, replace: official && spelled(t, official) })
     }
   }
   // People
-  const sortedNames = nameCands.filter(c => personByName.has(c.key)).sort((a, b) => (b.e - b.s) - (a.e - a.s))
+  const sortedNames = nameCands.filter(c => personByName.has(c.key) && !NOT_THIS_PERSON.has(c.key)).sort((a, b) => (b.e - b.s) - (a.e - a.s))
   for (const c of sortedNames) { const p = personByName.get(c.key)!; ranges.push({ start: c.s, end: c.e, italic: false, href: `/person/${p.id}`, priority: 1, replace: p.name }) }
   // Loanwords
   for (const w of LOANWORDS) {

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Users, Bookmark, BookmarkCheck, CheckCircle2, Circle, Flag, Trash2, EyeOff, Loader2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import { getGradeColor } from '@/components/grade-hex';
+import { HexGrade } from '@/components/admit-one/ticket';
 import { takeMax, IMPORT_SOURCES, useMember, saveRichGrade, type CommunityStats } from '@/lib/community';
 import { useAuthStatus } from '@/lib/use-auth-status';
 import { GradePicker } from '@/components/community/GradePicker';
@@ -27,20 +27,8 @@ function TakeBody({ body }: { body: string }) {
 function Hex({ grade, label }: { grade: string | null; label: string }) {
   return (
     <div className="flex flex-col items-center gap-1 min-w-[4.5rem]">
-      {grade?.includes('//') ? (() => {
-        const [hi, lo] = grade.split('//').map(s => s.trim());
-        return (
-          <div className={`w-11 h-12 clip-hexagon flex flex-col items-center justify-center font-bold font-serif leading-none ${getGradeColor(hi)}`}>
-            <span className="text-[11px] leading-none">{hi}</span>
-            <div className="w-6 h-[1px] bg-white/80 my-[2px]" />
-            <span className="text-[11px] leading-none">{lo}</span>
-          </div>
-        );
-      })() : (
-        <div className={`w-11 h-12 clip-hexagon flex items-center justify-center text-sm font-bold font-serif ${grade ? getGradeColor(grade) : 'bg-muted text-muted-foreground'}`}>
-          {grade ?? '–'}
-        </div>
-      )}
+      {grade ? <HexGrade grade={grade} className="h-[51px] w-11" />
+        : <div className="w-11 h-[51px] clip-hexagon flex items-center justify-center font-display text-xl font-black bg-muted text-muted-foreground">–</div>}
       <span className="text-[11px] text-muted-foreground text-center leading-tight">{label}</span>
     </div>
   );
@@ -207,7 +195,7 @@ export function FilmCommunity({ filmId, richGrade, filmTitle }: { filmId: number
         <p className="-mt-2 text-[11px] text-muted-foreground">The members’ median is the middle grade of everyone who has graded this film on the site. Rich’s grade isn’t included.</p>
 
         <div ref={gradeRef} className={`rounded-lg transition-shadow duration-[1400ms] ${invite ? 'ring-2 ring-primary/80 shadow-[0_0_18px_rgba(212,175,55,0.35)]' : 'ring-0 ring-transparent'}`}>
-          <p className="text-xs text-muted-foreground mb-2">{isAdmin ? 'Your grade, saved as Rich’s grade' : member.userId ? 'Your grade, on Rich’s scale' : 'Sign in to grade this film on Rich’s A+–F scale'}</p>
+          <p className="text-xs text-muted-foreground mb-2">{isAdmin ? 'Your grade, saved as Rich’s grade' : member.userId ? 'Your grade, on Rich’s scale' : 'Sign in to grade this film on Rich’s A+ to F- scale'}</p>
           <GradePicker value={isAdmin ? richLocal : myGrade} onChange={rate} onClear={isAdmin ? undefined : () => rate(null)} />
         </div>
 
@@ -219,7 +207,7 @@ export function FilmCommunity({ filmId, richGrade, filmTitle }: { filmId: number
                 <textarea value={draft} onChange={e => setDraft(e.target.value.slice(0, maxLen))} rows={myTake?.imported_from ? 6 : 2} maxLength={maxLen}
                   placeholder={`Your take as @${member.handle ?? 'you'} (280 characters)…`} aria-label={myTake ? 'Edit your take' : 'Your take'}
                   className="flex-1 min-w-0 rounded-md bg-background border border-border px-2.5 py-2 text-base sm:text-sm focus:outline-none focus:border-accent/60 placeholder:text-muted-foreground/60" />
-                <button disabled={posting || !draft.trim()} className="h-10 px-4 rounded-md bg-accent text-accent-foreground text-xs font-semibold disabled:opacity-40 inline-flex items-center gap-1.5">
+                <button disabled={posting || !draft.trim()} className="h-10 px-4 rounded-md btn-gold disabled:opacity-40 inline-flex items-center gap-1.5">
                   {posting && <Loader2 className="w-3.5 h-3.5 animate-spin" />} {myTake ? 'Update' : 'Post'}
                 </button>
               </div>

@@ -10,4 +10,4 @@ export const PAUSE_END = Date.UTC(2026, 11, 9, 12, 0);    // a day's margin afte
 export const inServicePause = (now = Date.now()) => now >= PAUSE_START && now < PAUSE_END;
 
 export const PAUSE_MESSAGE =
-  "Search, sign-in and member features are paused until about December 8. Rich's picks, reviews and the awards pages are still here.";
+  "Search, sign-in, and member features are paused until about December 8. Rich's picks, reviews, and the awards pages are still here.";

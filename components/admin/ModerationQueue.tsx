@@ -3,14 +3,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Flag, Eye, EyeOff, Trash2, X, Plus } from 'lucide-react';
+import { AdminHeader } from '@/components/admin/AdminHeader';
 import { createClient } from '@/lib/supabase/client';
 
 interface QueueItem {
   comment_id: number; film_id: number; film_title: string; handle: string; body: string;
   created_at: string; hidden: boolean; reports: number; reasons: string[] | null;
 }
-
-const navLink = 'px-3 py-1.5 rounded-lg bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary transition-all';
 
 /** Admin: reported and recent takes, hide/unhide/delete, and the blocked-terms list. */
 export function ModerationQueue() {
@@ -66,24 +65,15 @@ export function ModerationQueue() {
   const counts = { reported: items.filter(i => i.reports > 0 && !i.hidden).length, hidden: items.filter(i => i.hidden).length, all: items.length };
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8">
-      <h1 className="font-serif text-2xl font-bold mb-4">Moderation</h1>
-
-      <div className="flex gap-2 mb-8 text-sm flex-wrap">
-        <Link href="/admin/add-review" className={navLink}>Add Review</Link>
-        <Link href="/admin/nominations" className={navLink}>Nominations</Link>
-        <Link href="/admin/winners" className={navLink}>Winners</Link>
-        <Link href="/admin/share" className={navLink}>Share</Link>
-        <Link href="/admin/feedback" className={navLink}>Feedback</Link>
-        <span className="px-3 py-1.5 rounded-lg bg-primary/10 text-primary font-medium">Moderation</span>
-      </div>
+    <div className="container max-w-3xl mx-auto px-4 py-12">
+      <AdminHeader icon={Flag} title="Moderation" active="moderation" />
 
       {error && <p className="mb-4 text-sm text-destructive">{error}</p>}
 
       <div className="flex gap-2 mb-4 text-xs">
         {(['reported', 'hidden', 'all'] as const).map(f => (
           <button key={f} onClick={() => setFilter(f)}
-            className={`h-9 px-3 rounded-full border capitalize ${filter === f ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:text-foreground'}`}>
+            className={`h-9 px-3 rounded-[6px] border-2 border-dashed capitalize ${filter === f ? 'bg-stock text-ink border-transparent font-semibold' : 'border-border text-muted-foreground hover:text-foreground'}`}>
             {f} · {counts[f]}
           </button>
         ))}
@@ -93,13 +83,13 @@ export function ModerationQueue() {
         {loading && <li className="text-sm text-muted-foreground">Loading…</li>}
         {!loading && shown.length === 0 && <li className="text-sm text-muted-foreground italic">Nothing here.</li>}
         {shown.map(i => (
-          <li key={i.comment_id} className={`rounded-lg border bg-card p-3 text-sm ${i.hidden ? 'border-border opacity-60' : i.reports ? 'border-orange-500/50' : 'border-border'}`}>
+          <li key={i.comment_id} className={`stock rounded-[10px] px-4 py-3 text-sm ${i.hidden ? 'opacity-60' : i.reports ? 'ring-2 ring-orange-500/70' : ''}`}>
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
               <span className="font-medium">@{i.handle}</span>
               <span className="text-muted-foreground">on</span>
               <Link href={`/film/${i.film_id}`} className="text-accent hover:underline">{i.film_title}</Link>
               <span className="text-[11px] text-muted-foreground">{new Date(i.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
-              {i.reports > 0 && <span className="inline-flex items-center gap-1 text-[11px] text-orange-400"><Flag className="w-3 h-3" />{i.reports} report{i.reports > 1 ? 's' : ''}</span>}
+              {i.reports > 0 && <span className="inline-flex items-center gap-1 text-[11px] text-orange-800 font-medium"><Flag className="w-3 h-3" />{i.reports} report{i.reports > 1 ? 's' : ''}</span>}
               {i.hidden && <span className="text-[11px] text-muted-foreground">Hidden</span>}
             </div>
             <p className="mt-1 text-foreground/85 whitespace-pre-line break-words">{i.body}</p>
@@ -112,7 +102,7 @@ export function ModerationQueue() {
               <button onClick={() => setHidden(i.comment_id, !i.hidden)} className="h-9 px-3 rounded-md border border-border text-xs inline-flex items-center gap-1.5 hover:border-foreground/40">
                 {i.hidden ? <><Eye className="w-3.5 h-3.5" />Unhide</> : <><EyeOff className="w-3.5 h-3.5" />Hide</>}
               </button>
-              <button onClick={() => remove(i.comment_id)} className="h-9 px-3 rounded-md border border-border text-xs inline-flex items-center gap-1.5 text-destructive hover:border-destructive/60">
+              <button onClick={() => remove(i.comment_id)} className="h-9 px-3 rounded-md border border-border text-xs inline-flex items-center gap-1.5 text-red-800 hover:border-red-800/60">
                 <Trash2 className="w-3.5 h-3.5" />Delete
               </button>
             </div>
@@ -120,12 +110,12 @@ export function ModerationQueue() {
         ))}
       </ul>
 
-      <h2 className="font-serif text-lg font-semibold mb-1">Blocked terms</h2>
+      <h2 className="font-display text-2xl font-black uppercase leading-none mb-2">Blocked terms</h2>
       <p className="text-xs text-muted-foreground mb-3">Takes containing any of these as a whole word are rejected when posted. Keep this to unambiguous slurs; words with innocent uses cause false positives.</p>
       <form onSubmit={addTerm} className="flex gap-2 mb-3">
         <input value={newTerm} onChange={e => setNewTerm(e.target.value)} placeholder="Add a term…" aria-label="New blocked term"
-          className="flex-1 min-w-0 h-10 rounded-md bg-background border border-border px-2.5 text-base sm:text-sm focus:outline-none focus:border-accent/60" />
-        <button className="h-10 px-3 rounded-md bg-accent text-accent-foreground text-xs font-semibold inline-flex items-center gap-1"><Plus className="w-3.5 h-3.5" />Add</button>
+          className="flex-1 min-w-0 h-10 px-3 text-base sm:text-sm stock border border-border rounded-[10px] placeholder:text-ink-muted/60 focus:outline-none focus:ring-2 focus:ring-primary" />
+        <button className="h-10 px-3 rounded-md btn-gold inline-flex items-center gap-1"><Plus className="w-3.5 h-3.5" />Add</button>
       </form>
       <details className="text-sm">
         <summary className="cursor-pointer text-muted-foreground">{terms.length} terms (click to show)</summary>

@@ -4,31 +4,32 @@
 "use client";
 
 import { festivalPremiereLabel, type FestivalPremiere } from "@/lib/release";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ChevronRight, ChevronLeft, Trophy, Eye, Star, Ticket, CalendarDays, Clapperboard, Tv, CircleHelp, Play } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { ThisWeekStrip } from "@/components/ThisWeekStrip";
+import { HexGrade } from "@/components/admit-one/ticket";
 import { MemberActionsProvider, FilmStatusIcons } from "@/components/community/FilmStatusControls";
 import { HomeSearch } from "@/components/HomeSearch";
 import { FestivalBadge, groupBySource, ReleaseLine } from "@/components/AnticipationBoard";
 import type { AnticipationFilm } from "@/lib/awards";
 import type { YearSummary, PeerWin, PreTop, RpNominee } from "@/lib/home-data";
+import { type TopItem, type TicketInfo, type YearMeasures } from "@/lib/home-rank";
+import { HeroCarousel, MiniTicket, type TicketFilm } from "@/components/home/HeroTicket";
+
+/** Joins names as "A, B, and C". */
+const AND = new Intl.ListFormat("en-US", { type: "conjunction" });
 
 // ── shared helpers ───────────────────────────────────────────────────────
-const GV: Record<string, number> = { "A+": 15, A: 14, "A-": 13, "B+": 12, B: 11, "B-": 10, "C+": 9, C: 8, "C-": 7, "D+": 6, D: 5, "D-": 4, "F+": 3, F: 2, "F-": 1 };
-const gv = (g: string) => !g || g === "-" ? 0 : g.includes("//") ? g.split("//").reduce((s, p) => s + (GV[p.trim()] || 0), 0) / 2 : GV[g.trim()] || 0;
-const gradeColor = (g: string) => ({ A: "bg-emerald-600 text-white", B: "bg-sky-600 text-white", C: "bg-amber-500 text-black", D: "bg-orange-600 text-white", F: "bg-red-600 text-white" } as Record<string, string>)[g?.[0]] ?? "bg-muted text-muted-foreground";
 
-export function GradeHex({ grade, size = "sm" }: { grade: string; size?: "sm" | "lg" }) {
-  const cls = size === "lg" ? "w-11 h-12 text-[15px]" : "w-7 h-8 text-[10px]";
-  const split = grade?.includes("//");
-  return (
-    <div className={`${cls} clip-hexagon flex items-center justify-center shrink-0 font-bold font-serif ${gradeColor(grade)}`}>
-      {split ? <span className={`flex flex-col items-center leading-none ${size === "lg" ? "text-[11px]" : "text-[8px]"}`}>{grade.split("//")[0]}<span className="w-4 h-px bg-current opacity-80 my-[1px]" />{grade.split("//")[1]}</span> : grade || "–"}
-    </div>
-  );
+/** "11, including Live-Action Feature, Directing, and Editing": the count, then the most prominent categories (Oxford comma). */
+function considerationLine(n: number, cats?: string[]) {
+  if (!cats?.length) return String(n);
+  const top = cats.slice(0, 3);
+  const list = top.length === 1 ? top[0] : top.length === 2 ? `${top[0]} and ${top[1]}` : `${top.slice(0, -1).join(", ")}, and ${top[top.length - 1]}`;
+  return n <= top.length ? (n === 1 ? list : `${n}: ${list}`) : `${n}, including ${list}`;
 }
 
 /** Section header matching "This week": serif title, muted one-line description, optional right-side link. */
@@ -36,8 +37,8 @@ function SectionHead({ title, sub, right, icon }: { title: string; sub?: React.R
   return (
     <div className="flex items-end gap-3 mb-3">
       <div className="min-w-0">
-        <h2 className="font-serif text-xl font-semibold leading-tight flex items-center gap-2">{icon}{title}</h2>
-        {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
+        <h2 className="font-display text-3xl font-black uppercase leading-none flex items-center gap-2">{icon}{title}</h2>
+        {sub && <p className="text-xs text-muted-foreground mt-1.5">{sub}</p>}
       </div>
       {right && <div className="ml-auto shrink-0 text-xs">{right}</div>}
     </div>
@@ -93,7 +94,7 @@ const GROUPS: { key: GroupKey; label: string; hint: string; icon: LucideIcon }[]
   { key: "coming", label: "Coming soon", hint: "Opening in the weeks ahead", icon: CalendarDays },
   { key: "out", label: "Out now", hint: "In theaters, not yet streaming", icon: Clapperboard },
   { key: "streaming", label: "Streaming now", hint: "Watch at home", icon: Tv },
-  { key: "tba", label: "Date TBA", hint: "Trailer out, no date yet", icon: CircleHelp },
+  { key: "tba", label: "No U.S. release yet", hint: "U.S. festival premiere or trailer, no release date", icon: CircleHelp },
 ];
 const todaySF = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
 function groupOf(f: AnticipationFilm, today: string): GroupKey | null {
@@ -102,7 +103,7 @@ function groupOf(f: AnticipationFilm, today: string): GroupKey | null {
   if (f.streaming_service && f.streaming_date && f.streaming_date <= today) return "streaming";
   if (f.us_release_date && f.us_release_date > today) return "coming";
   if (f.us_release_date) return "out";
-  return f.trailer_url ? "tba" : null;
+  return f.us_festival_date || f.trailer_url ? "tba" : null;
 }
 /** Most accolades first, then soonest release. */
 const byPriority = (a: AnticipationFilm, b: AnticipationFilm) => b.accolades.length - a.accolades.length || (a.us_release_date ?? "9").localeCompare(b.us_release_date ?? "9") || a.title.localeCompare(b.title);
@@ -130,11 +131,11 @@ export function MetaLinks({ f, season }: { f: Pick<AnticipationFilm, "us_release
     ? (f.streaming_date ? `Streaming on ${f.streaming_service} ${shortDate(f.streaming_date, season)}` : `Coming to ${f.streaming_service} · date TBA`)
     : null;
   return (
-    <p className="mt-0.5 text-[11px] text-muted-foreground flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+    <p className="sky-meta mt-0.5 text-[11px] text-muted-foreground flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
       <span>{when}</span>
       {preview && <a href={preview.ticket_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline"><Ticket className="w-3 h-3" />Preview {shortDate(preview.screening_date)}</a>}
       {streamingLive && (f.streaming_url
-        ? <a href={f.streaming_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sky-300 hover:underline"><Tv className="w-3 h-3" />Stream on {f.streaming_service}</a>
+        ? <a href={f.streaming_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sky-300 [.stock_&]:text-sky-700 hover:underline"><Tv className="w-3 h-3" />Stream on {f.streaming_service}</a>
         : <span className="inline-flex items-center gap-1"><Tv className="w-3 h-3" />Streaming on {f.streaming_service}</span>)}
       {upcomingLabel && (f.streaming_url
         ? <a href={f.streaming_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-foreground hover:underline"><Tv className="w-3 h-3" />{upcomingLabel}</a>
@@ -144,30 +145,33 @@ export function MetaLinks({ f, season }: { f: Pick<AnticipationFilm, "us_release
   );
 }
 
+// The year's sections under the timeline sit on quiet tinted cards; Still to see is on pale blue ticket stock
+const PANEL = "min-w-0 rounded-[14px] bg-card p-4 lg:p-5";
+const SKY_PANEL = "stock stock-sky min-w-0 rounded-[14px] p-5 lg:p-6";
+
 function StillRow({ f, dense = false, links = false }: { f: AnticipationFilm; dense?: boolean; links?: boolean }) {
   const groups = groupBySource(f.accolades);
   return (
     <li className={`group flex items-start gap-2.5 min-w-0 ${dense ? "py-1.5" : "py-2.5"}`}>
-      <Eye className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
+      <Eye className="w-4 h-4 text-sky-400 [.stock_&]:text-sky-700 shrink-0 mt-0.5" />
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2 flex-wrap">
-          <Link href={`/film/${f.film_id}`} className="text-sm font-medium hover:text-accent">{f.title}</Link>
-          {Object.entries(groups).map(([src, acc]) => <FestivalBadge key={src} source={src} accolades={acc} />)}
+        {/* a festival badge always follows the title's last word, on whichever line that falls: the no-break space keeps them together */}
+        <div className="text-sm leading-snug">
+          <Link href={`/film/${f.film_id}`} className="font-medium hover:text-accent">{f.title}</Link>
+          <span className="sky-badges [&_button]:align-[1px]">{Object.entries(groups).map(([src, acc], i) => <Fragment key={src}>{i ? " " : "\u00a0"}<FestivalBadge source={src} accolades={acc} /></Fragment>)}</span>
         </div>
         {links ? <MetaLinks f={f} /> : !dense && <ReleaseLine film={f} />}
       </div>
-      {links && <FilmStatusIcons filmId={f.film_id} title={f.title} quiet className="-mr-1" />}
+      {links && <FilmStatusIcons filmId={f.film_id} title={f.title} quiet className="sky-status -mr-1" />}
     </li>
   );
 }
 
 // ── the homepage variations ───────────────────────────────────────────────
 type Props = {
-  rawFilmsData: any[];
-  dbStats: Record<number, Record<string, { wins: number; noms: number }>>;
-  filmIdMap: Record<string, number>;
-  dbFilmsData: Array<{ release_year: number; title: string; grade: string; film_id: number }>;
-  topFilmsPerYear: Array<{ year: number; title: string }>;
+  /** Each year's Top 10 and timeline measures, worked out on the server. */
+  topTens: Record<number, TopItem[]>;
+  measures: Record<number, YearMeasures>;
   anticipationFilms: AnticipationFilm[];
   prevAnticipation: AnticipationFilm[];
   anticipationYear: number;
@@ -176,12 +180,13 @@ type Props = {
   peers: PeerWin[];
   preTop: PreTop[];
   rpNoms: RpNominee[];
+  /** Credits and quotes for the films drawn as tickets (built on the server). */
+  tickets: Record<number, TicketInfo>;
 };
-type TopItem = { key: string | number; film: string; filmId: number | null; grade: string; wins: number; noms: number; rank: number };
 type Metric = "graded" | "aCount" | "nominated" | "awarded" | "dominance";
 
 export default function YearLens(p: Props) {
-  const { rawFilmsData, dbStats, filmIdMap, dbFilmsData, anticipationFilms, prevAnticipation, anticipationYear, considerationCounts, summaries, peers, preTop, rpNoms } = p;
+  const { topTens, measures, anticipationFilms, prevAnticipation, anticipationYear, considerationCounts, summaries, peers, preTop, rpNoms } = p;
   const asc = useMemo(() => [...summaries].sort((a, b) => a.yr - b.yr), [summaries]);
   const byYear = useMemo(() => new Map(summaries.map(s => [s.yr, s])), [summaries]);
   const [selected, setSelected] = useState(anticipationYear);
@@ -198,42 +203,29 @@ export default function YearLens(p: Props) {
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, [asc, anticipationYear]);
 
-  const topTen = useMemo(() => {
-    const cache = new Map<number, TopItem[]>();
-    return (year: number): TopItem[] => {
-      if (cache.has(year)) return cache.get(year)!;
-      const stat = (t: string) => dbStats[year]?.[t] || { wins: 0, noms: 0 };
-      const st = rawFilmsData.filter(f => String(f.year).trim() === String(year));
-      const src = st.length
-        ? st.map(f => ({ key: f.id, film: f.title, filmId: filmIdMap[`${year}|${f.title.toLowerCase()}`] ?? null, grade: f.grade || "-", ...stat(f.title) }))
-        : dbFilmsData.filter(f => f.release_year === year).map(f => ({ key: f.film_id, film: f.title, filmId: f.film_id, grade: f.grade || "-", ...stat(f.title) }));
-      const out = src.sort((a, b) => gv(b.grade) - gv(a.grade) || b.wins - a.wins || b.noms - a.noms).slice(0, 10).map((x, i) => ({ ...x, rank: i + 1 }));
-      cache.set(year, out); return out;
-    };
-  }, [rawFilmsData, dbStats, filmIdMap, dbFilmsData]);
+  const topTen = (year: number): TopItem[] => topTens[year] ?? [];
+
+  const asTicket = (filmId: number, title: string, year: number, grade: string, extra: Partial<TicketFilm> = {}): TicketFilm =>
+    ({ filmId, title, year, grade, ...(p.tickets[filmId] ?? { directors: [], writers: [], quote: null }), ...extra });
+  // The hero cycles through this year's Top 10 so far
+  const heroFilms = useMemo(() => {
+    const y = anticipationYear;
+    return topTen(y).filter(it => it.filmId).map(it => {
+      const n = considerationCounts[it.film.toLowerCase()] ?? 0;
+      // nominations and wins are the ballot; considerations are their own record, never called nominations
+      const stats = it.wins ? { label: "Ballot", text: `${it.wins} ${it.wins === 1 ? "win" : "wins"} · ${it.noms} ${it.noms === 1 ? "nomination" : "nominations"}` }
+        : it.noms ? { label: "Ballot", text: `${it.noms} ${it.noms === 1 ? "nomination" : "nominations"}` }
+        : n ? { label: "Consid.", text: considerationLine(n, p.tickets[it.filmId!]?.consideredIn) } : null;
+      return asTicket(it.filmId!, it.film, y, it.grade, { rank: it.rank, stats });
+    });
+  }, [topTens, anticipationYear, considerationCounts, p.tickets]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hero = heroFilms.length ? <HeroCarousel films={heroFilms} year={anticipationYear} /> : null;
 
   const peersBy = useMemo(() => {
     const m = new Map<number, PeerWin[]>();
     for (const w of peers) { if (!m.has(w.yr)) m.set(w.yr, []); const arr = m.get(w.yr)!; if (!arr.some(x => x.org === w.org && x.cat === w.cat && x.title === w.title)) arr.push(w); }
     return m;
   }, [peers]);
-  // Per-year measures for the timeline: grades (quality across years) and Rich Picks spread (concentration within a year)
-  const yearStats = useMemo(() => {
-    const m = new Map<number, { graded: number; aLevel: number; nominated: number; awarded: number; wins: number; topWins: number; topWinner: string }>();
-    for (const s of asc) {
-      const st = rawFilmsData.filter(f => String(f.year).trim() === String(s.yr)).map(f => gv(f.grade)).filter(Boolean);
-      const vals = st.length ? st : dbFilmsData.filter(f => f.release_year === s.yr).map(f => gv(f.grade)).filter(Boolean);
-      const films = Object.entries(dbStats[s.yr] ?? {});
-      const top = films.reduce<[string, { wins: number; noms: number }] | null>((b, f) => !b || f[1].wins > b[1].wins ? f : b, null);
-      m.set(s.yr, {
-        graded: s.reviewed, aLevel: vals.filter(v => v >= 12.5).length, // A- // B+ and above
-        nominated: films.filter(([, x]) => x.noms > 0).length, awarded: films.filter(([, x]) => x.wins > 0).length,
-        wins: films.reduce((a, [, x]) => a + x.wins, 0), topWins: top?.[1].wins ?? 0, topWinner: top?.[0] ?? "",
-      });
-    }
-    return m;
-  }, [asc, rawFilmsData, dbFilmsData, dbStats]);
-
   const stillFor = (year: number) => year === anticipationYear ? anticipationFilms : year === anticipationYear - 1 ? prevAnticipation : [];
   const today = todaySF();
   const stillList = (year: number) => stillFor(year).filter(f => groupOf(f, today)).sort(byPriority);
@@ -246,7 +238,7 @@ export default function YearLens(p: Props) {
 
   // ── scrubber: bars, a label that always names the year under the pointer, and decade ticks ──
   const metricVal = (x: YearSummary): number => {
-    const y = yearStats.get(x.yr)!;
+    const y = measures[x.yr];
     if (metric === "graded") return y.graded;
     if (metric === "aCount") return y.aLevel;
     if (metric === "nominated") return y.nominated;
@@ -254,21 +246,30 @@ export default function YearLens(p: Props) {
     return y.wins ? y.topWins / y.wins : 0;
   };
   const maxV = Math.max(1, ...asc.map(metricVal));
+  // desktop histogram: bar area height, and how far above it the label's pointer reaches to meet the label
+  const DESK_H = 96, POINTER_REACH = 4;
+  // Every bar stands on the same base, the height that means zero, so a year with none is level with the years before Rich Picks
+  const barOn = (x: YearSummary, base: number, max: number) => {
+    const v = metricVal(x) / maxV;
+    return Math.round(base + (max - base) * (metric === "graded" ? Math.sqrt(v) : v));
+  };
+  const deskBarH = (x: YearSummary) => barOn(x, 12, 88);
   const pos = (yr: number) => ((yr - asc[0].yr + 0.5) / asc.length) * 100;
   const tall = true;
-  const labelFor = (x: YearSummary) => {
-    if (x.yr < RP_START) return (peersBy.get(x.yr)?.find(w => w.org === "Oscars")?.title) ?? preTop.find(t => t.yr === x.yr)?.title ?? "";
-    if (x.rp_bp) return x.rp_bp;
-    const t = topTen(x.yr)[0]; return t ? `${t.film} · so far` : "";
+  const labelParts = (x: YearSummary): { title: string; note?: string } => {
+    if (x.yr < RP_START) return { title: (peersBy.get(x.yr)?.find(w => w.org === "Oscars")?.title) ?? preTop.find(t => t.yr === x.yr)?.title ?? "" };
+    if (x.rp_bp) return { title: x.rp_bp };
+    const t = topTen(x.yr)[0]; return t ? { title: t.film, note: "so far" } : { title: "" };
   };
+  const labelFor = (x: YearSummary) => { const l = labelParts(x); return l.note ? `${l.title} · ${l.note}` : l.title; };
   const metricText = (x: YearSummary) => {
-    const y = yearStats.get(x.yr)!;
+    const y = measures[x.yr];
     if (x.yr < RP_START && metric !== "graded") return "before Rich Picks";
     if (metric === "graded") return `${y.graded} films graded`;
     if (metric === "aCount") return `${y.aLevel} ${y.aLevel === 1 ? "film" : "films"} graded A- // B+ or higher`;
     if (metric === "nominated") return y.nominated ? `${y.nominated} distinct films nominated` : "no nominations yet";
     if (metric === "awarded") return y.awarded ? `${y.awarded} distinct films awarded` : "no winners yet";
-    return y.wins ? `${y.topWinner} took ${y.topWins} of ${y.wins} wins (${Math.round(100 * y.topWins / y.wins)}%)` : "no winners yet";
+    return y.wins ? `${AND.format(y.topWinners.map(t => t.title))} ${y.topWinners.length > 1 ? "each " : ""}took ${y.topWins} of ${y.wins} wins (${Math.round(100 * y.topWins / y.wins)}%)` : "no winners yet";
   };
   const METRICS: [Metric, string, string][] = [
     ["graded", "Films graded", "How many films Rich graded"],
@@ -280,12 +281,12 @@ export default function YearLens(p: Props) {
 
   const yearSearch = { onYear: (y: number) => { setSelected(y); setHover(null); }, minYear: asc[0].yr, maxYear: anticipationYear };
   const scrubber = (
-    <div className="sticky top-14 z-30 -mx-4 px-4 pt-3 pb-2 bg-background/95 backdrop-blur border-b border-border/60">
+    <div className="sticky top-14 z-30 -mx-4 px-4 pt-3 pb-2 bg-background/95 backdrop-blur border-b border-dashed border-border">
       {tall && (
         <div className="flex items-center gap-1 text-[11px] mb-9">
           <span className="text-muted-foreground mr-1">Bars show</span>
           {METRICS.map(([k, l, t]) => (
-            <button key={k} title={t} onClick={() => setMetric(k)} className={`px-2.5 py-0.5 rounded-full border ${metric === k ? "border-accent text-accent bg-accent/10" : "border-border text-muted-foreground hover:text-foreground"}`}>{l}</button>
+            <button key={k} title={t} onClick={() => setMetric(k)} className={`px-2.5 py-0.5 rounded-full border uppercase tracking-[0.12em] text-[10px] ${metric === k ? "border-accent text-accent bg-accent/10" : "border-border text-muted-foreground hover:text-foreground"}`}>{l}</button>
           ))}
         </div>
       )}
@@ -299,19 +300,24 @@ export default function YearLens(p: Props) {
             return (
               <div className="absolute -top-9 z-10 pointer-events-none transition-[left] duration-75" style={{ left: `${l}%`, transform: `translateX(${l > 85 ? "-92%" : l < 12 ? "-8%" : "-50%"})` }}>
                 <div className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] shadow-lg border ${hover !== null && hover !== selected ? "bg-secondary border-foreground/25" : "bg-card border-accent/60"}`}>
-                  <span className={`font-serif font-bold text-[13px] mr-1.5 ${hover !== null && hover !== selected ? "text-foreground" : "text-accent"}`}>{x.yr}</span>
-                  <span className="text-muted-foreground">{labelFor(x)}{tall ? ` · ${metricText(x)}` : ""}</span>
+                  <span className={`font-display font-black text-[15px] mr-1.5 ${hover !== null && hover !== selected ? "text-foreground" : "text-accent"}`}>{x.yr}</span>
+                  {(() => { const l = labelParts(x); return <>
+                    {l.title && <span className="font-display font-black text-[15px] text-muted-foreground mr-1.5">{l.title}</span>}
+                    <span className="text-muted-foreground">{[l.note, tall ? metricText(x) : null].filter(Boolean).join(" · ")}</span>
+                  </>; })()}
                 </div>
               </div>
             );
           })()}
-          <div className={`relative flex items-end gap-[2px] ${tall ? "h-24" : "h-14"}`} onMouseLeave={() => setHover(null)}>
-            <span className="absolute bottom-0 top-0 border-l border-dashed border-primary/50 pointer-events-none" style={{ left: `${((RP_START - asc[0].yr) / asc.length) * 100}%` }} />
+          <div className="relative flex items-end gap-[2px]" style={{ height: DESK_H }} onMouseLeave={() => setHover(null)}>
+            {/* 2005, when Rich Picks begins: kept short of the top so it never meets the label */}
+            <span className="absolute bottom-0 top-6 border-l border-dashed border-primary/40 pointer-events-none" style={{ left: `${((RP_START - asc[0].yr) / asc.length) * 100}%` }} />
+            {/* the label's pointer: a solid line from the label down to the top of the bar it describes */}
+            <span aria-hidden className={`absolute w-px -translate-x-1/2 pointer-events-none z-10 ${hover !== null && hover !== selected ? "bg-foreground/60" : "bg-accent"}`}
+              style={{ left: `${pos(shown)}%`, top: -POINTER_REACH, height: Math.max(0, DESK_H - deskBarH(byYear.get(shown)!)) + POINTER_REACH }} />
             {asc.map(x => {
               const xs = stageOf(x), sel = x.yr === selected, hov = x.yr === hover;
-              const v = metricVal(x);
-              const max = tall ? 88 : 52;
-              const h = x.yr < RP_START ? 12 : Math.max(6, Math.round(max * (metric === "graded" ? Math.sqrt(v / maxV) : v / maxV)));
+              const h = deskBarH(x);
               const tone = sel ? "bg-accent" : hov ? "bg-accent/60" : isOpen(xs) ? "bg-sky-400/70" : x.yr < RP_START ? "bg-border/70" : "bg-primary/45";
               return (
                 <button key={x.yr} onMouseEnter={() => setHover(x.yr)} onFocus={() => setHover(x.yr)} onClick={() => { setSelected(x.yr); setHover(null); }}
@@ -343,7 +349,7 @@ export default function YearLens(p: Props) {
   // ── stage pieces ──
   const stageHead = (
     <div className="flex items-center gap-5 mb-6">
-      <h2 className="font-serif text-3xl font-bold leading-none">{shown}</h2>
+      <h2 className="font-display text-5xl font-black leading-none">{shown}</h2>
       <StageTrack stage={st} />
       <div className="ml-auto flex items-center gap-4 text-xs">
         {hover !== null && hover !== selected
@@ -361,12 +367,12 @@ export default function YearLens(p: Props) {
     return "";
   };
   const topTenBlock = (cols: 1 | 2 = 1) => shown < RP_START ? (
-    <div>
+    <div className={PANEL}>
       <SectionHead title="Most honored films" sub={`Before Rich Picks: the films the major awards honored most in ${shown}`} />
       <ol className={cols === 2 ? "grid grid-cols-2 grid-rows-5 grid-flow-col gap-x-8 gap-y-2.5" : "space-y-2.5"}>
         {preTop.filter(t => t.yr === shown).map((t, i) => (
           <li key={t.film_id} className="flex items-center gap-2.5">
-            <span className="w-5 h-5 shrink-0 flex items-center justify-center rounded text-[10px] font-bold bg-muted/60 text-muted-foreground">{i + 1}</span>
+            <span className="w-5 h-5 shrink-0 flex items-center justify-center rounded-sm text-[11px] font-medium tabular-nums border border-foreground/35 text-muted-foreground">{i + 1}</span>
             <Link href={`/film/${t.film_id}`} className="text-sm font-medium hover:text-accent">{t.title}</Link>
             <span className="text-[10px] text-muted-foreground">{t.wins ? `${t.wins} ${t.wins === 1 ? "win" : "wins"} · ` : ""}{t.noms} {t.noms === 1 ? "nomination" : "nominations"}</span>
           </li>
@@ -374,16 +380,16 @@ export default function YearLens(p: Props) {
       </ol>
     </div>
   ) : (
-    <div>
+    <div className={PANEL}>
       <SectionHead title={open ? "Top 10 so far" : "Top 10"} icon={<Star className={`w-4 h-4 ${open ? "text-sky-400" : "text-accent"}`} />}
         sub={open ? `Rich’s highest-graded ${shown} films to date` : `Rich’s ten best films of ${shown}`} />
       <ol className={cols === 2 ? "grid grid-cols-2 grid-rows-5 grid-flow-col gap-x-8 gap-y-2.5" : "space-y-2.5"}>
         {top.map(it => (
           <li key={it.key} className="group flex items-center gap-2.5 min-w-0">
-            <span className={`w-5 h-5 shrink-0 flex items-center justify-center rounded text-[10px] font-bold ${open ? "border border-dashed border-sky-500/50 text-sky-300" : "bg-muted/60 text-muted-foreground"}`}>{it.rank}</span>
-            <GradeHex grade={it.grade} />
+            <span className={`w-5 h-5 shrink-0 flex items-center justify-center rounded-sm text-[11px] font-medium tabular-nums ${open ? "border border-dashed border-sky-500/50 text-sky-300" : "border border-foreground/35 text-muted-foreground"}`}>{it.rank}</span>
+            <HexGrade grade={it.grade} />
             <div className="min-w-0 flex items-baseline gap-2 flex-wrap">
-              {it.filmId ? <Link href={`/film/${it.filmId}`} className="font-medium text-sm hover:text-accent">{it.film}</Link> : <span className="font-medium text-sm">{it.film}</span>}
+              {it.filmId ? <Link href={`/film/${it.filmId}`} className="font-medium text-sm hover:text-accent underline-offset-2 hover:underline">{it.film}</Link> : <span className="font-medium text-sm">{it.film}</span>}
               <span className="text-[10px] text-muted-foreground">{subtitle(it)}</span>
             </div>
             {it.filmId && <FilmStatusIcons filmId={it.filmId} title={it.film} quiet className="ml-auto" />}
@@ -396,26 +402,22 @@ export default function YearLens(p: Props) {
   const nominees = rpNoms.filter(n => n.yr === shown);
   const leader = top[0];
   const pickBlock = shown >= RP_START && (
-    <div className={`rounded-xl p-5 ${s.rp_bp ? "border border-primary/40 bg-card/90" : "border border-dashed border-sky-500/40 bg-sky-500/[0.04]"}`}>
-      <p className={`text-[11px] uppercase tracking-[0.1em] mb-2 flex items-center gap-1.5 ${s.rp_bp ? "text-primary" : "text-sky-300"}`}><Trophy className="w-3.5 h-3.5" />Rich’s Best Picture</p>
-      {s.rp_bp ? (() => {
-        const g = top.find(t => t.film === s.rp_bp)?.grade;
-        return (
-          <div className="flex items-center gap-3">
-            {g && <GradeHex grade={g} size="lg" />}
-            <Link href={`/film/${s.rp_bp_id}`} className="font-serif text-2xl font-semibold leading-tight hover:text-accent">{s.rp_bp}</Link>
-          </div>
-        );
-      })() : nominees.length ? (
+    <div className={`rounded-[14px] border-2 p-4 ${s.rp_bp ? "border-primary/45" : "border-dashed border-sky-500/40 bg-sky-500/[0.04]"}`}>
+      <p className={`text-[11px] uppercase tracking-ticket mb-3 flex items-center gap-1.5 ${s.rp_bp ? "text-primary" : "text-sky-300"}`}><Trophy className="w-3.5 h-3.5" />Rich’s Best Picture</p>
+      {s.rp_bp && s.rp_bp_id ? (
+        <MiniTicket f={asTicket(s.rp_bp_id, s.rp_bp, shown, top.find(t => t.filmId === s.rp_bp_id || t.film === s.rp_bp)?.grade ?? "")} />
+      ) : nominees.length ? (
         <div>
-          <p className="font-serif text-lg text-foreground/85">Winner still to come</p>
+          <p className="font-display text-2xl font-black uppercase text-foreground/85">Winner still to come</p>
           <p className="text-xs text-muted-foreground mt-1 mb-2">The nominees:</p>
           <ul className="space-y-1">{nominees.map(n => <li key={n.film_id}><Link href={`/film/${n.film_id}`} className="text-sm hover:text-accent">{n.title}</Link></li>)}</ul>
         </div>
       ) : (
         <div>
-          <p className="font-serif text-lg text-foreground/85">Not yet named</p>
-          {leader && <p className="text-xs text-muted-foreground mt-1">Highest graded so far: <Link href={`/film/${leader.filmId}`} className="text-foreground hover:text-accent">{leader.film}</Link></p>}
+          <p className="font-display text-2xl font-black uppercase text-foreground/85">Not yet named</p>
+          {leader?.filmId ? (
+            <div className="mt-3"><MiniTicket f={asTicket(leader.filmId, leader.film, shown, leader.grade)} label="Highest graded so far" /></div>
+          ) : null}
         </div>
       )}
     </div>
@@ -427,15 +429,15 @@ export default function YearLens(p: Props) {
     const agree = (w: PeerWin) => s.rp_bp && w.title === s.rp_bp;
     if (layout === "chips") return (
       <div className="flex items-baseline gap-x-4 gap-y-1.5 flex-wrap text-xs text-muted-foreground">
-        <span className="uppercase tracking-[0.1em] text-[10px]">{title}</span>
+        <span className="uppercase tracking-ticket text-[10px]">{title}</span>
         {empty ? <span>None announced yet</span> : peerList.map(w => (
           <span key={w.org + w.cat + w.film_id} className="whitespace-nowrap">{ORG_LABEL[w.org] ?? w.org}{peerCat(w.org, w.cat) ? ` (${peerCat(w.org, w.cat)})` : ""} · <Link href={`/film/${w.film_id}`} className={agree(w) ? "text-primary hover:underline" : "text-foreground/80 hover:text-accent"}>{w.title}</Link></span>
         ))}
       </div>
     );
     return (
-      <div className={shown < RP_START ? "rounded-xl border border-border bg-card/80 p-5" : "px-1"}>
-        <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground mb-2">{title}</p>
+      <div className={PANEL}>
+        <p className="text-[11px] uppercase tracking-ticket text-muted-foreground mb-2">{title}</p>
         {empty ? <p className="text-xs text-muted-foreground">None announced yet for {shown}.</p> : (
           <ul className="space-y-1">
             {peerList.map(w => (
@@ -454,17 +456,17 @@ export default function YearLens(p: Props) {
   // year (click one to chart it across every year), plus who dominated
   const numbers = shown >= RP_START && (() => {
     const stillN = stillList(shown).length;
-    const ys = yearStats.get(shown)!;
+    const ys = measures[shown];
     type Cell = { n: number; l: string; blue?: boolean; m?: Metric };
     const cells: Cell[] = st === "decided"
       ? [{ n: ys.graded, l: "films graded", m: "graded" }, { n: ys.aLevel, l: "A-level films", m: "aCount" }, { n: ys.nominated, l: "distinct films nominated", m: "nominated" }]
       : st === "nominated" ? [{ n: s.reviewed, l: "films graded so far", m: "graded" }, { n: ys.nominated, l: "distinct films nominated", m: "nominated" }, { n: stillN, l: "still to see", blue: true }]
       : [{ n: s.reviewed, l: "films graded so far", m: "graded" }, { n: s.consid, l: "in the running" }, { n: stillN, l: "still to see", blue: true }];
     return (
-      <div>
+      <div className="rounded-[14px] bg-card p-3">
         <div className="grid grid-cols-3 gap-2 text-center">
           {cells.map(x => {
-            const body = <><p className={`font-serif text-xl font-bold ${x.blue ? "text-sky-300" : ""}`}>{x.n}</p><p className="text-[10px] leading-tight text-muted-foreground">{x.l}</p></>;
+            const body = <><p className={`font-display text-3xl font-black ${x.blue ? "text-sky-300" : ""}`}>{x.n}</p><p className="text-[10px] uppercase tracking-[0.14em] leading-tight text-muted-foreground">{x.l}</p></>;
             return x.m && tall && st === "decided"
               ? <button key={x.l} onClick={() => setMetric(x.m!)} title="Chart this across every year" className="rounded-lg py-1.5 hover:bg-secondary/60 transition-colors">{body}</button>
               : <div key={x.l} className="py-1.5">{body}</div>;
@@ -472,7 +474,11 @@ export default function YearLens(p: Props) {
         </div>
         {st === "decided" && ys.topWins > 0 && (
           <p className="mt-2 text-center text-[11px] text-muted-foreground">
-            Biggest winner: <span className="text-foreground/85">{ys.topWinner}</span>, {ys.topWins} of {ys.wins} wins ({Math.round(100 * ys.topWins / ys.wins)}%)
+            {ys.topWinners.length > 1 ? "Biggest winners" : "Biggest winner"}: {AND.formatToParts(ys.topWinners.map(t => t.title)).map((part, i) => {
+              if (part.type === "literal") return part.value;
+              const id = ys.topWinners.find(t => t.title === part.value)?.id;
+              return id ? <Link key={i} href={`/film/${id}`} className="text-foreground/85 underline underline-offset-2 hover:text-accent">{part.value}</Link> : <span key={i} className="text-foreground/85">{part.value}</span>;
+            })}, {ys.topWins} of {ys.wins} wins{ys.topWinners.length > 1 && " each"} ({Math.round(100 * ys.topWins / ys.wins)}%)
           </p>
         )}
       </div>
@@ -486,10 +492,10 @@ export default function YearLens(p: Props) {
   const header = (
     <div className="mb-8 flex items-end gap-8">
       <div>
-        <h1 className="font-serif text-5xl font-bold tracking-tight leading-none">Rich<span className="text-accent"> Picks</span></h1>
+        <h1 className="font-display text-7xl font-black uppercase leading-[0.85]">Rich<span className="text-primary"> Picks</span></h1>
         <p className="mt-3 text-base text-muted-foreground max-w-2xl">Rich’s picks for the best in film every year since 2005, alongside the major awards back to {asc[0].yr}. <Link href="/about" className="ml-1 inline-flex items-center gap-0.5 whitespace-nowrap text-xs text-muted-foreground/80 hover:text-accent transition-colors">More about the site<ChevronRight className="w-3 h-3" /></Link></p>
       </div>
-      <HomeSearch className="ml-auto w-80 mb-1" {...yearSearch} placeholder="Search films, people or a year" />
+      <HomeSearch className="ml-auto w-80 mb-1" {...yearSearch} placeholder="Search films, people, or a year" />
     </div>
   );
 
@@ -513,15 +519,15 @@ export default function YearLens(p: Props) {
     </label>
   );
   const barTone = (x: YearSummary) => x.yr === selected ? "bg-accent" : x.yr === hover ? "bg-accent/60" : isOpen(stageOf(x)) ? "bg-sky-400/70" : x.yr < RP_START ? "bg-border/70" : "bg-primary/45";
-  const barH = (x: YearSummary, max: number) => {
-    const v = metricVal(x);
-    return x.yr < RP_START ? Math.round(max * 0.2) : Math.max(4, Math.round(max * (metric === "graded" ? Math.sqrt(v / maxV) : v / maxV)));
-  };
+  const barH = (x: YearSummary, max: number) => barOn(x, Math.round(max * 0.2), max);
   const scrubLabel = (
     <div className="absolute top-0.5 z-10 pointer-events-none" style={{ left: `${pos(shown)}%`, transform: `translateX(${pos(shown) > 80 ? "-90%" : pos(shown) < 20 ? "-10%" : "-50%"})` }}>
       <div className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] border shadow ${hover !== null && hover !== selected ? "bg-secondary border-foreground/25" : "bg-card border-accent/60"}`}>
-        <span className={`font-serif font-bold mr-1 ${hover !== null && hover !== selected ? "text-foreground" : "text-accent"}`}>{shown}</span>
-        <span className="text-muted-foreground">{labelFor(byYear.get(shown)!)}</span>
+        <span className={`font-display font-black mr-1 ${hover !== null && hover !== selected ? "text-foreground" : "text-accent"}`}>{shown}</span>
+        {(() => { const l = labelParts(byYear.get(shown)!); return <>
+          {l.title && <span className="font-display font-black text-muted-foreground">{l.title}</span>}
+          {l.note && <span className="text-muted-foreground"> · {l.note}</span>}
+        </>; })()}
       </div>
     </div>
   );
@@ -602,7 +608,7 @@ export default function YearLens(p: Props) {
   const swipeBars = (
     <div className="relative">
       <div className="text-center mb-1">
-        <span className="font-serif text-2xl font-bold">{selected}</span>
+        <span className="font-display text-3xl font-black">{selected}</span>
         <span className="ml-2 text-[11px] text-muted-foreground">{labelFor(byYear.get(selected)!)}</span>
       </div>
       <div className="relative">
@@ -642,24 +648,24 @@ export default function YearLens(p: Props) {
   const mobileStageHead = (
     <div className="flex items-center gap-3 mb-4">
       {/* on phones the timeline already names the year */}
-      <h2 className="hidden md:block font-serif text-2xl font-bold leading-none">{shown}</h2>
+      <h2 className="hidden md:block font-display text-4xl font-black leading-none">{shown}</h2>
       <div className="md:hidden">{compactStage}</div>
       <div className="hidden md:block flex-1 min-w-0"><StageTrack stage={st} wide /></div>
       <Link href={`/year/${shown}`} className="ml-auto text-xs text-accent inline-flex items-center gap-0.5">{shown} page <ChevronRight className="w-3 h-3" /></Link>
     </div>
   );
   const stillPanel = (full: boolean) => open && still.length > 0 && (
-    <div className={full ? "" : "rounded-xl border border-sky-500/25 bg-sky-500/[0.03] p-4"}>
-      {!full && <SectionHead title="Still to see" icon={<Eye className="w-4 h-4 text-sky-400" />} sub={`Pending ${shown} films · most festival honors first`} />}
+    <div className={SKY_PANEL}>
+      {!full && <SectionHead title="Still to see" icon={<Eye className="w-4 h-4 text-sky-700" />} sub={`Pending ${shown} films · most festival honors first`} />}
       <div className="flex flex-wrap gap-1.5 mb-2">
         {([{ key: "all", label: "All" }, ...GROUPS] as { key: GroupKey | "all"; label: string }[]).map(g => {
           const n = g.key === "all" ? still.length : still.filter(f => groupOf(f, today) === g.key).length;
           if (!n) return null;
-          return <button key={g.key} onClick={() => setFilter(g.key)} className={`touch-target px-2.5 py-1 rounded-full text-[11px] border ${filter === g.key ? "border-sky-400 bg-sky-500/15 text-sky-200" : "border-border text-muted-foreground"}`}>{g.label} {n}</button>;
+          return <button key={g.key} onClick={() => setFilter(g.key)} className={`touch-target px-2.5 py-1 rounded-full text-[11px] border ${filter === g.key ? "border-[#03192a] bg-[#03192a] font-medium text-[#f2f8fb]" : "border-transparent bg-secondary text-secondary-foreground"}`}>{g.label} {n}</button>;
         })}
       </div>
-      <ul className="divide-y divide-border/40">{still.filter(f => filter === "all" || groupOf(f, today) === filter).slice(0, 12).map(f => <StillRow key={f.film_id} f={f} links />)}</ul>
-      <Link href="/season" className="mt-3 pt-3 border-t border-sky-500/20 flex items-center justify-center gap-1 text-xs text-accent">The full {shown} season <ChevronRight className="w-3 h-3" /></Link>
+      <ul className="divide-y divide-border">{still.filter(f => filter === "all" || groupOf(f, today) === filter).slice(0, 12).map(f => <StillRow key={f.film_id} f={f} links />)}</ul>
+      <Link href="/season" className="mt-3 pt-3 border-t border-dashed border-sky-700/60 flex items-center justify-center gap-1 text-xs font-medium underline underline-offset-2">The full {shown} season <ChevronRight className="w-3 h-3" /></Link>
     </div>
   );
   const picksPanel = (
@@ -670,10 +676,10 @@ export default function YearLens(p: Props) {
   );
   const tabs = (
     <div>
-      <div className="flex rounded-lg border border-border bg-card/60 p-1 mb-4 text-[12px]" role="tablist">
+      <div className="flex rounded-full border border-border p-1 mb-4 text-[12px]" role="tablist">
         {([["top", shown < RP_START ? "Most honored" : open ? "Top 10 so far" : "Top 10"], ["picks", shown < RP_START ? "Best Picture" : "Picks & awards"], ["still", open ? `Still to see` : ""]] as ["top" | "picks" | "still", string][]).filter(([, l]) => l).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={`touch-target flex-1 rounded-md py-2 ${tab === k ? (k === "still" ? "bg-sky-500/15 text-sky-200" : "bg-secondary text-foreground") : "text-muted-foreground"}`}>
+            className={`touch-target flex-1 rounded-full py-2 ${tab === k ? (k === "still" ? "bg-sky-500/15 text-sky-200" : "bg-secondary text-foreground") : "text-muted-foreground"}`}>
             {k === "still" && <Eye className="inline w-3.5 h-3.5 mr-1 -translate-y-px text-sky-400" />}{l}
           </button>
         ))}
@@ -688,8 +694,8 @@ export default function YearLens(p: Props) {
   // Section heading for the timeline and the year below it, styled like "Opening this week"
   const lensHeading = (hint: string) => (
     <div className="mb-3">
-      <h2 className="font-serif text-xl font-semibold leading-tight">Year by year</h2>
-      <p className="text-xs text-muted-foreground mt-0.5">Every year since {asc[0].yr} · {hint}</p>
+      <h2 className="font-display text-3xl font-black uppercase leading-none">Year by year</h2>
+      <p className="text-xs text-muted-foreground mt-1.5">Every year since {asc[0].yr} · {hint}</p>
     </div>
   );
 
@@ -699,18 +705,19 @@ export default function YearLens(p: Props) {
       <div className="px-4 md:px-8 pt-10 md:pt-14">
         <div className="md:flex md:items-end md:gap-6">
           <div className="min-w-0">
-            <h1 className="font-serif text-4xl md:text-5xl font-bold tracking-tight leading-none">Rich<span className="text-accent"> Picks</span></h1>
+            <h1 className="font-display text-6xl md:text-7xl font-black uppercase leading-[0.85]">Rich<span className="text-primary"> Picks</span></h1>
             <p className="mt-3 text-sm md:text-base text-muted-foreground">Rich’s picks for the best in film every year since 2005, alongside the major awards back to {asc[0].yr}. <Link href="/about" className="ml-1 inline-flex items-center gap-0.5 whitespace-nowrap text-xs text-muted-foreground/80 hover:text-accent transition-colors">More about the site<ChevronRight className="w-3 h-3" /></Link></p>
           </div>
-          <HomeSearch className="mt-4 md:mt-0 md:ml-auto md:w-72 md:shrink-0" {...yearSearch} placeholder="Search films, people or a year" />
+          <HomeSearch className="mt-4 md:mt-0 md:ml-auto md:w-72 md:shrink-0" {...yearSearch} placeholder="Search films, people, or a year" />
         </div>
       </div>
+      {hero && <div className="px-4 md:px-8 mt-7">{hero}</div>}
       <div className="px-6 md:px-8 mt-7"><ThisWeekStrip films={anticipationFilms} boardAnchor="/season" boardLabel={`Full ${anticipationYear} season`} /></div>
 
       <div className="px-6 mt-8 md:hidden">{lensHeading("swipe to change years")}</div>
       <div className="px-8 mt-8 hidden md:block">{lensHeading("drag across the bars to change years")}</div>
       {/* timeline: sticky under the site header */}
-      <div className="sticky top-14 z-30 px-4 md:px-8 pt-2 pb-2 bg-background/95 backdrop-blur border-y border-border/60">
+      <div className="sticky top-14 z-30 px-4 md:px-8 pt-2 pb-2 bg-background/95 backdrop-blur border-y border-dashed border-border">
         {/* phones */}
         <div className="md:hidden">
           {swipeBars}
@@ -752,12 +759,13 @@ export default function YearLens(p: Props) {
       <div className="hidden lg:block">
         <div className="max-w-[1240px] mx-auto px-12 pt-20 pb-28">
           {header}
+          {hero && <div className="mb-14">{hero}</div>}
           <div className="mb-10"><ThisWeekStrip films={anticipationFilms} boardAnchor="/season" boardLabel={`Full ${anticipationYear} season`} /></div>
           {lensHeading("hover to preview a year, click to keep it")}
           {scrubber}
           <motion.div key={shown} {...fade} className="mt-8">
             {stageHead}
-            <div className={`grid gap-8 items-start ${open && still.length ? "grid-cols-[1.1fr_0.95fr_1fr]" : "grid-cols-[1.3fr_1fr]"}`}>
+            <div className={`grid gap-5 items-start ${open && still.length ? "grid-cols-[1.1fr_0.95fr_1fr]" : "grid-cols-[1.3fr_1fr]"}`}>
               {topTenBlock()}
               <div className="space-y-5 min-w-0">
                 {numbers}
@@ -765,19 +773,19 @@ export default function YearLens(p: Props) {
                 {peersBlock("stack")}
               </div>
               {open && still.length > 0 && (
-                <div className="rounded-xl border border-sky-500/25 bg-sky-500/[0.03] p-4 min-w-0">
-                  <SectionHead title="Still to see" icon={<Eye className="w-4 h-4 text-sky-400" />} sub={`Pending ${shown} films · most festival honors first`} />
+                <div className={SKY_PANEL}>
+                  <SectionHead title="Still to see" icon={<Eye className="w-4 h-4 text-sky-700" />} sub={`Pending ${shown} films · most festival honors first`} />
                   <div className="flex flex-wrap gap-1 mb-2">
                     {([{ key: "all", label: "All" }, ...GROUPS] as { key: GroupKey | "all"; label: string }[]).map(g => {
                       const n = g.key === "all" ? still.length : still.filter(f => groupOf(f, today) === g.key).length;
                       if (!n) return null;
-                      return <button key={g.key} onClick={() => setFilter(g.key)} className={`px-2 py-0.5 rounded-full text-[11px] border ${filter === g.key ? "border-sky-400 bg-sky-500/15 text-sky-200" : "border-border text-muted-foreground hover:text-foreground"}`}>{g.label} {n}</button>;
+                      return <button key={g.key} onClick={() => setFilter(g.key)} className={`px-2 py-0.5 rounded-full text-[11px] border ${filter === g.key ? "border-[#03192a] bg-[#03192a] font-medium text-[#f2f8fb]" : "border-transparent bg-secondary text-secondary-foreground hover:border-[#03192a]"}`}>{g.label} {n}</button>;
                     })}
                   </div>
-                  <ul className="divide-y divide-border/40 max-h-[520px] overflow-y-auto pr-1">
+                  <ul className="divide-y divide-border max-h-[520px] overflow-y-auto pr-1">
                     {still.filter(f => filter === "all" || groupOf(f, today) === filter).map(f => <StillRow key={f.film_id} f={f} links />)}
                   </ul>
-                  <Link href="/season" className="mt-3 pt-3 border-t border-sky-500/20 flex items-center justify-center gap-1 text-xs text-accent hover:underline">The full {shown} season: seen and still to see <ChevronRight className="w-3 h-3" /></Link>
+                  <Link href="/season" className="mt-3 pt-3 border-t border-dashed border-sky-700/60 flex items-center justify-center gap-1 text-xs font-medium underline underline-offset-2">The full {shown} season: seen and still to see <ChevronRight className="w-3 h-3" /></Link>
                 </div>
               )}
             </div>

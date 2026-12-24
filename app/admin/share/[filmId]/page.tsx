@@ -2,8 +2,10 @@ import { redirect } from 'next/navigation'
 import { getAdminUser } from '@/lib/auth'
 import { notFound } from 'next/navigation'
 import { query } from '@/lib/db'
-import { getGradeValue } from '@/lib/awards'
+import { getYearRanks } from '@/lib/year-rank'
 import { fetchWikipediaCrew } from '@/lib/wikipedia-crew'
+import { findOrCreatePersonId } from '@/lib/person-lookup'
+import { ticketQuote } from '@/lib/review-quote'
 import AdminShareCard from '@/components/AdminShareCard'
 
 type Props = { params: Promise<{ filmId: string }> }
@@ -18,7 +20,7 @@ export default async function AdminSharePage({ params }: Props) {
 
   const [filmRes, crewRes] = await Promise.all([
     query(
-      `SELECT f.film_id, f.title, f.release_year, r.grade, r.review_text
+      `SELECT f.film_id, f.title, f.release_year, r.grade, r.review_text, r.pull_quote
        FROM films f
        LEFT JOIN reviews r ON r.film_id = f.film_id
        WHERE f.film_id = $1`,
@@ -49,14 +51,7 @@ export default async function AdminSharePage({ params }: Props) {
     try {
       const { directors: wDirs, writers: wWriters } = await fetchWikipediaCrew(film.title, film.release_year, id)
       const insertCrewMember = async (name: string, role: string) => {
-        let pRes = await query('SELECT person_id FROM people WHERE LOWER(name) = LOWER($1)', [name])
-        let personId: number
-        if (pRes.rows.length > 0) {
-          personId = pRes.rows[0].person_id
-        } else {
-          pRes = await query('INSERT INTO people (name) VALUES ($1) RETURNING person_id', [name])
-          personId = pRes.rows[0].person_id
-        }
+        const personId = await findOrCreatePersonId(name)
         await query(
           'INSERT INTO film_crew (film_id, person_id, crew_role) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
           [id, personId, role]
@@ -93,18 +88,8 @@ export default async function AdminSharePage({ params }: Props) {
 
   let rank: number | undefined
   if (film.grade && film.release_year) {
-    const yearFilmsRes = await query(
-      `SELECT f.film_id, r.grade
-       FROM films f
-       JOIN reviews r ON r.film_id = f.film_id
-       WHERE f.release_year = $1 AND r.grade IS NOT NULL`,
-      [film.release_year]
-    )
-    const sorted = [...yearFilmsRes.rows].sort(
-      (a: any, b: any) => getGradeValue(b.grade) - getGradeValue(a.grade)
-    )
-    const rankIdx = sorted.findIndex((r: any) => r.film_id === film.film_id)
-    if (rankIdx >= 0 && rankIdx < 10) rank = rankIdx + 1
+    const r = (await getYearRanks(film.release_year)).get(film.film_id)?.rank
+    if (r && r <= 10) rank = r
   }
 
   return (
@@ -114,7 +99,8 @@ export default async function AdminSharePage({ params }: Props) {
         title: film.title,
         year: film.release_year,
         grade: film.grade || '',
-        reviewText: film.review_text || '',
+        // the homepage's quote if Rich chose one, otherwise the opening; the card trims it to fit
+        quote: ticketQuote(film.review_text, film.pull_quote, 300) ?? '',
         directors,
         writers,
         rank,

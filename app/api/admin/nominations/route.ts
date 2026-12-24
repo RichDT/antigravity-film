@@ -1,6 +1,7 @@
 import { refreshSiteData, scopeForNominations } from '@/lib/refresh-site'
 import { NextRequest, NextResponse } from 'next/server'
 import { query } from '@/lib/db'
+import { findPersonId } from '@/lib/person-lookup'
 
 // Which selections belong to the same nomination (Rich's rule): acting categories = one per performer,
 // song categories = one per song, every other category = one per film.
@@ -186,13 +187,10 @@ export async function POST(request: NextRequest) {
       // People: one nomination_people row per person (and per role they held on the replaced nomination)
       for (const [i, name] of g.people.entries()) {
         const prior = priorPeople.get(`${g.category_id}|${g.film_id}|${name.toLowerCase()}`)
-        const personRes = prior ? { rows: [{ person_id: prior.personId }] } : await query(
-          `SELECT person_id FROM people WHERE LOWER(name) = LOWER($1) ORDER BY person_id LIMIT 1`,
-          [name]
-        )
         let personId: number
-        if (personRes.rows.length > 0) {
-          personId = personRes.rows[0].person_id
+        const found = prior ? prior.personId : await findPersonId(name)
+        if (found !== null) {
+          personId = found
         } else {
           const parts = name.split(/\s+/)
           const insertP = await query(
@@ -258,6 +256,7 @@ export async function POST(request: NextRequest) {
       people: [...(priorScope.people ?? []), ...(newScope.people ?? [])],
       years: [yearInt],
       categories: true,
+      ranks: true,
     })
     return NextResponse.json({ success: true, created })
   } catch (err: any) {
