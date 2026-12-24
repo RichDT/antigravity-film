@@ -20,15 +20,3 @@ const letters = (grade: string | null | undefined) =>
 export function gradeStock(grade: string | null | undefined): string | undefined {
   return GRADE_TINTS ? GRADE_STOCK[letters(grade)[0]] : undefined;
 }
-
-/** The same inks laid on thick, for the lines engraved in a stamp: each a stronger, more saturated shade of its own colour. */
-const GRADE_DEEP: Record<string, string> = {
-  A: "#5fa651",
-  B: "#7d80d8",
-  C: "#cfa51f",
-  D: "#d97a2a",
-  F: "#d5503f",
-};
-export function gradeDeep(grade: string | null | undefined): string | undefined {
-  return GRADE_TINTS ? GRADE_DEEP[letters(grade)[0]] : undefined;
-}

@@ -2,9 +2,9 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { cn } from '@/lib/utils'
 import { useId } from 'react'
-import { gradeDeep, gradeStock } from '@/lib/grade-tints'
+import { gradeStock } from '@/lib/grade-tints'
 import { miss } from '@/lib/jitter'
-import { APERTURE, SMALL_EDGES, SMALL_LINES, apertureFile, type ApertureName } from '@/lib/aperture'
+import { APERTURE, SMALL_CUTS, apertureFile, type ApertureName } from '@/lib/aperture'
 
 // ── Admit One parts ──────────────────────────────────────────────────────────
 // Rose ticket stock on oxblood, from the original share card. A `stock` surface
@@ -158,9 +158,6 @@ const inks = (parts: string[]) => {
   return [a, b]
 }
 
-/** The same two inks where they print fullest, for the engraving. */
-const deepInks = (parts: string[]) => [gradeDeep(parts[0]) ?? 'var(--perforation)', gradeDeep(parts[1] ?? parts[0]) ?? 'var(--perforation)']
-
 /**
  * Where the letters of a grade sit in the hexagon. A split grade is halved corner to corner: both letters share one
  * size (at most `max`), each as far from the diagonal as from the hexagon's edge.
@@ -188,6 +185,18 @@ const UPPER_HALF = `0,${HEX_Q * 3} 0,${HEX_Q} 50,0 100,${HEX_Q}`, LOWER_HALF = `
 // aperture (one stamp for each half of a split grade), then the letters in dark ink. Each strike lands a little off the
 // printed lines, and off the others. The stamps have no border of their own, and each prints one flat ink: the engraving is where paper shows.
 
+/** What is cut from the face of a small stamp, drawn in `colour`. */
+function SmallCuts({ name, colour, edge, line }: { name: ApertureName; colour: string; edge: number; line: number }) {
+  const c = SMALL_CUTS[name]
+  return (
+    <g fill="none" stroke={colour}>
+      <path d={c.edges} strokeWidth={edge} />
+      <path d={c.lines} strokeWidth={line} />
+      <path d={c.opening} fill={colour} stroke="none" />
+    </g>
+  )
+}
+
 /** The two ruled lines printed on a ticket, where a stamp should land; `small` has room for only one. */
 function PrintedHexagon({ small }: { small?: boolean }) {
   const rule = (inset: number, width: number) => {
@@ -206,10 +215,7 @@ export function HexGrade({ grade, className = 'h-[46px] w-10' }: { grade: string
       <polygon points={HEX} fill={a} />
       {split && <polygon points={LOWER_HALF} fill={b} />}
       {/* the lines cut out of the stamp, where the paper shows */}
-      <g fill="none" stroke="var(--stock)">
-        <path d={SMALL_EDGES} strokeWidth="2.4" />
-        <path d={SMALL_LINES} strokeWidth="0.7" />
-      </g>
+      <SmallCuts name={APERTURE} colour="var(--stock)" edge={2.4} line={0.7} />
       {/* the ink at the size it has on the big stamp, so its flecks stay flecks */}
       <image href="/textures/stamp-ink.png" x="-60" y="-280" width="600" height="692" preserveAspectRatio="none" />
       <polygon points={HEX} fill="none" stroke="currentColor" strokeWidth="2.2" strokeOpacity="0.55" transform={`translate(4 ${(HEX_H / 2) * 0.08}) scale(0.92)`} />
@@ -228,8 +234,7 @@ const seedOf = (grade: string | null | undefined) => [...(grade ?? '')].reduce((
  */
 export function GradeStamp({ grade, seed = seedOf(grade), font = 96, aperture = APERTURE, className }: { grade: string | null | undefined; seed?: number; font?: number; aperture?: ApertureName; className?: string }) {
   const id = useId(), parts = gradeParts(grade), split = parts.length > 1, small = font > 100
-  // a face that is only lines needs the stronger ink to be seen
-  const colours = aperture === 'raised' ? deepInks(parts) : inks(parts)
+  const colours = inks(parts)
   const strike = (n: number, off: number, deg: number) =>
     `translate(${(miss(seed, n) * off).toFixed(2)} ${(miss(seed, n + 1) * off).toFixed(2)}) rotate(${(miss(seed, n + 2) * deg).toFixed(2)} 50 ${HEX_H / 2})`
   // where a strike's ink took, turned end for end on some; `least` is how much takes even in its flecks
@@ -248,8 +253,7 @@ export function GradeStamp({ grade, seed = seedOf(grade), font = 96, aperture = 
         {small ? <>
           {/* a small stamp is cut with fewer, bolder lines */}
           <rect width="100" height={HEX_H} fill="#fff" />
-          <path d={SMALL_EDGES} fill="none" stroke="#000" strokeWidth="1.9" />
-          <path d={SMALL_LINES} fill="none" stroke="#000" strokeWidth="1" />
+          <SmallCuts name={aperture} colour="#000" edge={1.9} line={1} />
         </> : <image href={apertureFile(aperture)} x="-75" width="250" height={HEX_H} />}
       </mask>
       <PrintedHexagon small={small} />
@@ -283,13 +287,13 @@ export function BlankStamp({ children, className }: { children?: React.ReactNode
 }
 
 /** The stamp on small tickets: one printed line, and letters as large as fit. */
-export function GradeStampSmall({ grade, seed, className }: { grade: string | null | undefined; seed?: number; className?: string }) {
-  return <GradeStamp grade={grade} seed={seed} font={118} className={className} />
+export function GradeStampSmall({ grade, seed, aperture, className }: { grade: string | null | undefined; seed?: number; aperture?: ApertureName; className?: string }) {
+  return <GradeStamp grade={grade} seed={seed} font={118} aperture={aperture} className={className} />
 }
 
 /** The same stamps cut low and wide, for a grade on one line. `className` gives the font size; `pad` the room around it; `scale` enlarges its edges and engraving, for the share cards; `small` leaves out the inner printed line. */
 export function GradeStampWide({ grade, seed = seedOf(grade), className, pad = 'px-8 py-3', scale: k = 1, small, aperture = APERTURE, style }: { grade: string | null | undefined; seed?: number; className?: string; pad?: string; scale?: number; small?: boolean; aperture?: ApertureName; style?: React.CSSProperties }) {
-  const parts = gradeParts(grade), split = parts.length > 1, [a, b] = aperture === 'raised' ? deepInks(parts) : inks(parts)
+  const parts = gradeParts(grade), split = parts.length > 1, [a, b] = inks(parts)
   // the low hexagon's corners, `d` px in from its edge all round
   const pts = (d: number) => {
     const tip = `${d * 1.12}px`, c = `calc(min(${22.4 * k}px, 0.36em) + ${d * 0.62}px)`
