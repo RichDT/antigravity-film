@@ -5,7 +5,7 @@
 // at its centre.
 export type ApertureName = "large" | "wide" | "medium" | "small";
 /** The size of opening in use. */
-export const APERTURE: ApertureName = "medium";
+export const APERTURE: ApertureName = "wide";
 export const apertureFile = (name: ApertureName) => `/textures/stamp-print-${name}.svg`;
 
 /** What is cut from a stamp a few dozen pixels wide, by size of opening: the same blades with fewer lines. */
