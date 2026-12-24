@@ -194,7 +194,7 @@ function DownloadCard({ film, format = 'story' }: { film: FilmShareData; format?
             <span style={{ fontSize: 20, letterSpacing: '.25em', opacity: 0.7 }}>FULL REVIEW</span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/brand/hex-mark.svg" alt="" width={30} height={34} style={{ display: 'block' }} />
+              <img src="/brand/hex-mark-stepped.svg" alt="" width={30} height={34} style={{ display: 'block' }} />
               {SITE}
             </span>
           </div>

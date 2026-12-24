@@ -50,7 +50,7 @@ export const metadata: Metadata = {
       { url: '/icon-stepped-32x32.png', type: 'image/png', sizes: '32x32' },
       { url: '/icon-stepped.svg', type: 'image/svg+xml' },
     ],
-    apple: '/apple-icon.png',
+    apple: '/apple-icon-stepped.png',
   },
 }
 
