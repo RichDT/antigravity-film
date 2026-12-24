@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 import { useId } from 'react'
 import { gradeDeep, gradeStock } from '@/lib/grade-tints'
 import { miss } from '@/lib/jitter'
+import { APERTURE, apertureArt, apertureMask, type ApertureName } from '@/lib/aperture'
 
 // ── Admit One parts ──────────────────────────────────────────────────────────
 // Rose ticket stock on oxblood, from the original share card. A `stock` surface
@@ -183,26 +184,41 @@ function hexLetters(parts: string[], max: number, clear = 11) {
 
 const UPPER_HALF = `0,${HEX_Q * 3} 0,${HEX_Q} 50,0 100,${HEX_Q}`, LOWER_HALF = `0,${HEX_Q * 3} 100,${HEX_Q} 100,${HEX_Q * 3} 50,${HEX_H}`
 
-// Grades are stamped by hand onto a hexagon printed on the ticket: first the colour, engraved with a camera iris (one
-// stamp for each half of a split grade), then the ruled border and the letters in dark ink. Each strike lands a little
-// off the printed line, and off the others. The engraving is only more or less of the one ink.
+// Grades are stamped by hand onto a ruled hexagon printed on the ticket: first the colour, engraved with a camera's
+// aperture (one stamp for each half of a split grade), then the letters in dark ink. Each strike lands a little off the
+// printed lines, and off the others. The stamps have no border of their own, and the engraving is only more or less of the one ink.
 
-// The stamp's iris drawn coarser, so its lines still read a few dozen pixels wide
-const SMALL_IRIS = "M50.0,115.5 0.0,86.6 0.0,28.9 50.0,0.0 100.0,28.9 100.0,86.6ZM36.6,107.7 0.0,71.1 13.4,21.1 63.4,7.7 100.0,44.3 86.6,94.3ZM26.8,97.9 3.6,57.7 26.8,17.5 73.2,17.5 96.4,57.7 73.2,97.9ZM20.6,87.2 9.8,47.0 39.2,17.5 79.4,28.3 90.2,68.5 60.8,97.9ZM17.7,76.4 17.7,39.1 50.0,20.4 82.3,39.1 82.3,76.4 50.0,95.0ZM17.7,66.4 26.3,34.1 58.7,25.4 82.3,49.1 73.7,81.4 41.3,90.0ZM20.0,57.7 35.0,31.8 65.0,31.8 80.0,57.7 65.0,83.7 35.0,83.7ZM24.0,50.8 43.0,31.8 69.0,38.7 76.0,64.7 57.0,83.7 31.0,76.7ZM29.1,45.7 50.0,33.6 70.9,45.7 70.9,69.8 50.0,81.8 29.1,69.8ZM34.7,42.5 55.6,36.9 70.9,52.1 65.3,73.0 44.4,78.6 29.1,63.3ZM40.3,41.0 59.7,41.0 69.4,57.7 59.7,74.5 40.3,74.5 30.6,57.7ZM45.5,41.0 62.3,45.4 66.8,62.2 54.5,74.5 37.7,70.0 33.2,53.2ZM50.0,42.2 63.5,49.9 63.5,65.5 50.0,73.3 36.5,65.5 36.5,49.9Z"
+/** The aperture in one ink, for an svg whose hexagon is 100 wide. */
+function Aperture({ ink, line, name }: { ink: string; line: number; name: ApertureName }) {
+  const { fills, edges } = apertureArt[name]
+  return <>
+    {fills.map((s, i) => <path key={i} d={s.d} fill={ink} fillOpacity={s.o} />)}
+    <path d={edges} fill="none" stroke={ink} strokeWidth={line} />
+  </>
+}
 
-/** A small stamped grade, for lists: the stamp's iris, ruled edge, and worn ink, simplified to hold at this size. */
+/** The two ruled lines printed on a ticket, where a stamp should land; `small` has room for only one. */
+function PrintedHexagon({ small }: { small?: boolean }) {
+  const rule = (inset: number, width: number) => {
+    const k = 1 - inset / 50
+    return <polygon points={HEX} fill="none" stroke="currentColor" strokeWidth={width / k} strokeOpacity="0.7" transform={`translate(${50 * (1 - k)} ${(HEX_H / 2) * (1 - k)}) scale(${k})`} />
+  }
+  return <>{rule(0, small ? 1.3 : 0.7)}{!small && rule(2.2, 0.35)}</>
+}
+
+/** A small stamped grade, for lists: the stamp's aperture, ruled edge, and worn ink, simplified to hold at this size. */
 export function HexGrade({ grade, className = 'h-[46px] w-10' }: { grade: string | null | undefined; className?: string }) {
   const parts = gradeParts(grade), split = parts.length > 1
   const [a, b] = inks(parts), [deepA, deepB] = deepInks(parts), id = useId()
   return (
     <svg role="img" aria-label={`Grade: ${parts.join(' / ') || 'none'}`} viewBox={`0 0 100 ${HEX_H}`} fill="currentColor" className={cn('clip-hexagon shrink-0 text-ink', className)}>
       <polygon points={HEX} fill={a} />
-      <path d={SMALL_IRIS} fill="none" stroke={deepA} strokeWidth="1.6" strokeOpacity="0.55" />
+      <Aperture ink={deepA} line={2} name={APERTURE} />
       {split && <>
         <clipPath id={id}><polygon points={LOWER_HALF} /></clipPath>
         <g clipPath={`url(#${id})`}>
           <polygon points={LOWER_HALF} fill={b} />
-          <path d={SMALL_IRIS} fill="none" stroke={deepB} strokeWidth="1.6" strokeOpacity="0.55" />
+          <Aperture ink={deepB} line={2} name={APERTURE} />
         </g>
       </>}
       {/* the ink at the size it has on the big stamp, so its flecks stay flecks */}
@@ -221,7 +237,7 @@ const seedOf = (grade: string | null | undefined) => [...(grade ?? '')].reduce((
  * A big grade, stamped on a ticket. The printed hexagon never moves; `seed` (the film's id) sets how each stamp misses
  * it, the same way every time. The letters are `font` px high in a hexagon 276px wide.
  */
-export function GradeStamp({ grade, seed = seedOf(grade), font = 96, className }: { grade: string | null | undefined; seed?: number; font?: number; className?: string }) {
+export function GradeStamp({ grade, seed = seedOf(grade), font = 96, aperture = APERTURE, className }: { grade: string | null | undefined; seed?: number; font?: number; aperture?: ApertureName; className?: string }) {
   const id = useId(), parts = gradeParts(grade), split = parts.length > 1, small = font > 100
   const colours = inks(parts), deep = deepInks(parts)
   const strike = (n: number, off: number, deg: number) =>
@@ -233,32 +249,24 @@ export function GradeStamp({ grade, seed = seedOf(grade), font = 96, className }
       {least > 0 && <rect width="100" height={HEX_H} fillOpacity={least} />}
     </mask>
   )
-  const rule = (inset: number, width: number) => {
-    const k = 1 - inset / 50
-    return <polygon points={HEX} fill="none" stroke="currentColor" strokeWidth={width / k} strokeOpacity="0.6" transform={`translate(${50 * (1 - k)} ${(HEX_H / 2) * (1 - k)}) scale(${k})`} />
-  }
   return (
     <svg role="img" aria-label={`Grade: ${parts.join(' / ') || 'none'}`} viewBox={`0 0 100 ${HEX_H}`} fill="currentColor"
       className={cn('isolate h-[318px] w-[276px] shrink-0 overflow-visible text-ink', className)}>
       {worn('ink', false)}
       {worn('type', true, 0.75)}
-      <mask id={`${id}iris`} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height={HEX_H} style={{ maskType: 'alpha' }}>
-        <image href="/textures/stamp-iris.svg" width="100" height={HEX_H} />
-      </mask>
-      <polygon points={HEX} fill="none" stroke="currentColor" strokeWidth={small ? 1.2 : 0.5} strokeOpacity="0.75" strokeLinejoin="round" />
+      <PrintedHexagon small={small} />
       {(split ? [UPPER_HALF, LOWER_HALF] : [HEX]).map((shape, i) => (
         <g key={i} transform={strike(61 + i * 5, 1.15, 1.5)} className="mix-blend-multiply">
           <g mask={`url(#${id}ink)`}>
-            <polygon points={shape} fill={colours[i]} />
-            <polygon points={shape} fill={deep[i]} mask={`url(#${id}iris)`} />
+            <clipPath id={`${id}half${i}`}><polygon points={shape} /></clipPath>
+            <g clipPath={`url(#${id}half${i})`}>
+              <polygon points={shape} fill={colours[i]} />
+              <Aperture ink={deep[i]} line={small ? 1.5 : 0.9} name={aperture} />
+            </g>
           </g>
         </g>
       ))}
       <g transform={strike(75, 1, 1.5)}>
-        <g mask={`url(#${id}ink)`}>
-          {rule(3, 0.7)}
-          {!small && rule(5, 0.35)}
-        </g>
         <g mask={`url(#${id}type)`}>
           {split && <line x1="0" y1={HEX_Q * 3} x2="100" y2={HEX_Q} stroke="currentColor" strokeWidth={small ? 2.4 : 1.1} />}
           {hexLetters(parts, font / 2.76).map((l, i) => <text key={i} x={l.x} y={l.y} fontSize={l.f} textAnchor={l.anchor} className="font-display font-black">{l.g}</text>)}
@@ -273,20 +281,20 @@ export function BlankStamp({ children, className }: { children?: React.ReactNode
   return (
     <div className={cn('relative flex h-[318px] w-[276px] items-center justify-center text-ink', className)}>
       <svg aria-hidden viewBox={`0 0 100 ${HEX_H}`} className="absolute inset-0 size-full overflow-visible">
-        <polygon points={HEX} fill="none" stroke="currentColor" strokeWidth="0.6" strokeOpacity="0.75" strokeLinejoin="round" />
+        <PrintedHexagon />
       </svg>
       {children}
     </div>
   )
 }
 
-/** The stamp on small tickets: one rule, and letters as large as fit. */
+/** The stamp on small tickets: one printed line, and letters as large as fit. */
 export function GradeStampSmall({ grade, seed, className }: { grade: string | null | undefined; seed?: number; className?: string }) {
   return <GradeStamp grade={grade} seed={seed} font={118} className={className} />
 }
 
-/** The same stamps cut low and wide, for a grade on one line. `className` gives the font size; `pad` the room around it; `scale` enlarges its edges and engraving, for the share cards; `small` leaves out the inner rule. */
-export function GradeStampWide({ grade, seed = seedOf(grade), className, pad = 'px-8 py-3', scale: k = 1, small, style }: { grade: string | null | undefined; seed?: number; className?: string; pad?: string; scale?: number; small?: boolean; style?: React.CSSProperties }) {
+/** The same stamps cut low and wide, for a grade on one line. `className` gives the font size; `pad` the room around it; `scale` enlarges its edges and engraving, for the share cards; `small` leaves out the inner printed line. */
+export function GradeStampWide({ grade, seed = seedOf(grade), className, pad = 'px-8 py-3', scale: k = 1, small, aperture = APERTURE, style }: { grade: string | null | undefined; seed?: number; className?: string; pad?: string; scale?: number; small?: boolean; aperture?: ApertureName; style?: React.CSSProperties }) {
   const parts = gradeParts(grade), split = parts.length > 1, [a, b] = inks(parts), [deepA, deepB] = deepInks(parts)
   // the low hexagon's corners, `d` px in from its edge all round
   const pts = (d: number) => {
@@ -301,15 +309,12 @@ export function GradeStampWide({ grade, seed = seedOf(grade), className, pad = '
   const line = (d: number, w: number, c: string) => <span key={d} aria-hidden className={cn('absolute inset-0', c)} style={{ clipPath: `polygon(evenodd, ${pts(d * k)}, ${pts((d + w) * k)})` }} />
   return (
     <div className={cn('relative isolate flex w-fit items-center justify-center text-ink', pad, className)} style={style}>
-      {line(0, 1.2, 'bg-ink/75')}
+      {line(0, small ? 1.6 : 1.8, 'bg-ink/70')}
+      {!small && line(5, 0.9, 'bg-ink/70')}
       <div aria-hidden className={cn(box, 'overflow-hidden text-transparent mix-blend-multiply')} style={{ clipPath: `polygon(${pts(0)})`, padding, transform: strike(61, 0.035, 1), ...worn }}>
         {/* the grade again, unseen, in each layer, so the second colour starts at its slash */}
         <div className={cn(box, 'isolate')} style={{ backgroundColor: a, padding }}><GradeLine grade={grade} after={split ? b : undefined} /></div>
-        <div className={cn(box, 'isolate')} style={{ backgroundColor: deepA, padding, maskImage: 'url(/textures/stamp-iris.svg)', maskSize: `${224 * k}px`, maskPosition: 'center' }}><GradeLine grade={grade} after={split ? deepB : undefined} /></div>
-      </div>
-      <div aria-hidden className="absolute inset-0" style={{ transform: strike(75, 0.03, 1.1), ...worn }}>
-        {line(6, 1.6, 'bg-ink/60')}
-        {!small && line(10, 0.8, 'bg-ink/60')}
+        <div className={cn(box, 'isolate')} style={{ backgroundColor: deepA, padding, maskImage: apertureMask(aperture), maskSize: '12.5em auto', maskPosition: 'center', maskRepeat: 'no-repeat' }}><GradeLine grade={grade} after={split ? deepB : undefined} /></div>
       </div>
       <div style={{ transform: strike(75, 0.03, 1.1), ...worn, maskImage: `linear-gradient(rgb(0 0 0 / 0.75) 0 0), ${WORN}`, maskSize: `auto, ${276 * k}px` }}><GradeLine grade={grade} /></div>
     </div>
