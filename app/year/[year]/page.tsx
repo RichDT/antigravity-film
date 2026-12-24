@@ -741,7 +741,7 @@ export default async function YearPage(props: Props) {
           </div>
 
       {isPreRPYear && (
-        <div className="mt-8 flex items-start gap-3 border-2 border-dashed border-amber-500/40 rounded-[14px] px-4 py-3 text-sm">
+        <div className="mt-8 flex items-start gap-3 border-2 border-amber-500/40 rounded-[14px] px-4 py-3 text-sm">
           <Calendar className="w-4 h-4 mt-0.5 flex-shrink-0 text-amber-400" />
           <span className="text-amber-200/90">
             <span className="font-semibold text-amber-300">Before Rich Picks</span>

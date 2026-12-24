@@ -294,8 +294,10 @@ function YearBlock({
   categoryName,
   showGuildNominees,
   considering,
+  last,
 }: {
   considering?: ConsiderationYear;
+  last: boolean;
   yearData: YearData;
   isActing: boolean;
   index: number;
@@ -305,8 +307,13 @@ function YearBlock({
 }) {
   const guildNominees = showGuildNominees ? (yearData.guildOnlyNominees ?? []) : [];
 
+  // still open: under consideration, or nominated this season with no winner yet
+  const open = !!considering || (!yearData.winner && yearData.nominees.length > 0 && yearData.year >= new Date().getFullYear() - 1);
+
   return (
     <div id={`y${yearData.year}`} className="relative scroll-mt-40">
+      {/* this year's stretch of the rail, down to the next year's stop: solid once decided, dashed while open */}
+      <span aria-hidden data-rail={open ? "open" : "decided"} className={`absolute -left-[1.1rem] md:-left-[1.35rem] border-l-2 border-primary/40 ${open ? "border-dashed" : ""} ${index === 0 ? "top-2" : "top-6"} ${last ? "bottom-2" : "-bottom-10"}`} />
       {/* the year's stop on the timeline rail */}
       <span aria-hidden className={`absolute -left-[1.41rem] md:-left-[1.67rem] top-5 w-3 h-3.5 clip-hexagon ${considering ? "bg-sky-400" : yearData.winner ? "bg-primary" : "bg-foreground/45"}`} />
     <div className={`stock rounded-[14px] overflow-hidden ${considering ? "ring-2 ring-sky-400/70" : ""} animate-in slide-in-from-bottom-4 fade-in duration-500`} style={{ animationFillMode: "both", animationDelay: `${Math.min(index, 12) * 50}ms` }}>
@@ -456,8 +463,8 @@ export function CategoryTimeline({
       {allYears.length === 0 ? (
         <div className="text-muted-foreground text-center py-20 italic">No historical data recorded for this category.</div>
       ) : (
-        // the timeline rail: a dashed gold line the year tickets hang from, as the classic design's left rule
-        <div className="relative space-y-4 pl-6 md:pl-8 before:absolute before:left-[0.4rem] md:before:left-[0.65rem] before:top-2 before:bottom-2 before:border-l-2 before:border-dashed before:border-primary/40">
+        // the year tickets hang from a gold timeline rail, as the classic design's left rule; each draws its own stretch
+        <div className="relative space-y-4 pl-6 md:pl-8">
           {allYears.map((yearData, index) => (
             <YearBlock
               key={yearData.year}
@@ -468,6 +475,7 @@ export function CategoryTimeline({
               categoryName={categoryName}
               showGuildNominees={!showOnlyRichPicks}
               considering={consideringByYear.get(yearData.year)}
+              last={index === allYears.length - 1}
             />
           ))}
         </div>

@@ -92,7 +92,7 @@ export function AgreementStrip({ rows, richYears, categoryName }: { rows: Agreem
         {active == null ? (
           <p className="text-muted-foreground"><span className="pointer-coarse:hidden">Hover over a year to see who each body chose; click to keep it open.</span><span className="hidden pointer-coarse:inline">Tap a year to see who each body chose.</span></p>
         ) : (
-          <div className="rounded-[10px] border border-dashed border-border px-3 py-2">
+          <div className="rounded-[10px] border border-border px-3 py-2">
             <div className="flex items-baseline justify-between gap-3 mb-1">
               <span className="font-display font-black text-base leading-none text-primary">{active}</span>
               {pinned === active && <button type="button" onClick={() => setPinned(null)} className="text-[10px] uppercase tracking-ticket text-muted-foreground hover:text-foreground">Close</button>}
