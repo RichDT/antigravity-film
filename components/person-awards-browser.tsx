@@ -101,7 +101,7 @@ export function PersonAwardsBrowser({ groupedNoms, wide = false }: Props) {
                   return (
                     <div 
                       key={nom.nomination_id || nom.film_id + nom.category_name} 
-                      className={`pl-5 pr-4 py-3.5 group/item transition-all duration-300 ${isWon ? 'shadow-[inset_4px_0_0_var(--primary)]' : 'hover:bg-secondary'} ${isFaint ? 'opacity-60 hover:opacity-100' : ''}`}
+                      className={`pl-5 pr-4 py-3.5 group/item transition-all duration-300 ${isWon ? 'shadow-[inset_4px_0_0_var(--primary)]' : 'hover:bg-secondary'} ${isFaint ? 'dimmed-entry' : ''}`}
                     >
                       <div className="flex items-start justify-between gap-4 mb-2">
                         <div className="flex-1 min-w-0">

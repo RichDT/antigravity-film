@@ -42,9 +42,14 @@ const fraunces = Fraunces({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://www.richpicks.app'),
   title: 'Rich Picks | Film Awards',
   description: 'A curated showcase of the finest films across decades, featuring personal picks for top 10 films of each year and comprehensive award category selections.',
-  generator: 'v0.app',
+  // './' is the address of the page being served
+  alternates: { canonical: './' },
+  // Link previews: each page's own title and description, over one shared picture
+  openGraph: { siteName: 'Rich Picks', type: 'website', url: './', locale: 'en_US', images: [{ url: '/brand/link-preview.png', width: 1200, height: 630, alt: 'Rich Picks' }] },
+  twitter: { card: 'summary_large_image' },
   icons: {
     icon: [
       { url: '/icon-stepped-32x32.png', type: 'image/png', sizes: '32x32' },

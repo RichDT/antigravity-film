@@ -4,7 +4,7 @@ import { FESTIVAL_COLUMNS, type FestivalPremiere } from "@/lib/release";
 import type { TicketInfo } from "@/lib/home-rank";
 import { ticketQuote } from "@/lib/review-quote";
 import { filmsData } from "@/lib/films-data";
-import { getAllRichPicksStats, getFilmIdMap, getDBFilmsForDisplay, getTopFilmPerYear, getAnticipationBoardFilms, getConsiderationsByYear } from "@/lib/awards";
+import { getAllRichPicksStats, getFilmIdMap, getDBFilmsForDisplay, getAnticipationBoardFilms, getConsiderationsByYear } from "@/lib/awards";
 
 export interface YearSummary {
   yr: number; noms: number; wins: number;
@@ -15,8 +15,8 @@ export interface YearSummary {
 
 export async function loadIntegrated() {
   const currentYear = new Date().getFullYear();
-  const [dbStats, filmIdMap, dbFilmsData, topFilmsPerYear, anticipationFilms, considerationsByYear, sum] = await Promise.all([
-    getAllRichPicksStats(), getFilmIdMap(), getDBFilmsForDisplay(), getTopFilmPerYear(),
+  const [dbStats, filmIdMap, dbFilmsData, anticipationFilms, considerationsByYear, sum] = await Promise.all([
+    getAllRichPicksStats(), getFilmIdMap(), getDBFilmsForDisplay(),
     getAnticipationBoardFilms(currentYear), getConsiderationsByYear(),
     query(`with y as (select generate_series((select min(year) from ceremonies), $1::int) yr),
       rp as (select c.year, count(distinct n.nomination_id) noms, count(distinct n.nomination_id) filter (where n.win) wins,
@@ -30,13 +30,15 @@ export async function loadIntegrated() {
         where o.short_name='Oscars' and n.win and cat.name in ('Best Picture','Outstanding Picture','Unique and Artistic Picture') group by c.year),
       rv as (select f.release_year yr, count(*) n from reviews r join films f using(film_id) where coalesce(r.grade,'')<>'' group by 1),
       cs as (select year, count(distinct film_id) n from considerations group by 1),
-      un as (select year, count(*) n from unseen_films group by 1)
+      -- the season page's rule: still ungraded, and with a date (release or U.S. festival premiere) or a trailer to show
+      un as (select u.year, count(distinct u.film_id) n from unseen_films u join films f using(film_id) left join reviews r using(film_id)
+        where coalesce(r.grade,'')='' and (f.us_release_date is not null or f.us_festival_date is not null or coalesce(f.trailer_url,'')<>'') group by 1)
       select y.yr, coalesce(rp.noms,0)::int noms, coalesce(rp.wins,0)::int wins, rp.rp_bp, rp.rp_bp_id, osc.bp, osc.bp_id,
         coalesce(rv.n,0)::int reviewed, coalesce(cs.n,0)::int consid, coalesce(un.n,0)::int unseen
       from y left join rp on rp.year=y.yr left join osc on osc.year=y.yr left join rv on rv.yr=y.yr left join cs on cs.year=y.yr left join un on un.year=y.yr
       order by y.yr desc`, [currentYear]),
   ]);
-  return { rawFilmsData: filmsData as any[], dbStats, filmIdMap, dbFilmsData, topFilmsPerYear, anticipationFilms, anticipationYear: currentYear, considerationsByYear, considerationCounts: considerationsByYear[currentYear] ?? {}, summaries: sum.rows as YearSummary[] };
+  return { rawFilmsData: filmsData as any[], dbStats, filmIdMap, dbFilmsData, anticipationFilms, anticipationYear: currentYear, considerationsByYear, considerationCounts: considerationsByYear[currentYear] ?? {}, summaries: sum.rows as YearSummary[] };
 }
 
 export interface PeerWin { yr: number; org: string; cat: string; title: string; film_id: number }

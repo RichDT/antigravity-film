@@ -47,7 +47,7 @@ import { loadTickets } from "@/lib/home-data";
 import { considerationRows } from "@/lib/consideration-rows";
 import { getUnseenFilmsForYear } from "@/lib/unseen-films";
 import { queryCached as query } from "@/lib/db";
-import { filmsData as filmsRawData } from "@/lib/films-data";
+import { getPageYears } from "@/lib/page-heads";
 import { isRankOnlyYear, getRankedYear, getYearRanks } from "@/lib/year-rank";
 import {
   getCategoriesForYear,
@@ -62,7 +62,6 @@ import {
   getGradeValue,
   getYearsWithDBReviews,
   getConsiderationYears,
-  getUpcomingAnticipatedYears,
   getAnticipationBoardFilms,
   getConsiderationsGrouped,
   getConsiderationAwards,
@@ -573,18 +572,13 @@ export default async function YearPage(props: Props) {
 
   const isPreRPYear = year < RP_START_YEAR;
 
-  // 1) Get all unique valid years — static filmsRawData merged with DB-reviewed years
-  const staticYears = Array.from(new Set(
-    (filmsRawData as any[]).map((f: any) => parseInt(f.year, 10)).filter((y: number) => !isNaN(y) && y > 1900)
-  ));
-
-  const [filmIdMap, dbReviewsRes, dbYears, rpFilmNomRes, dbNomYearsRes, unseenFilms, considerationYears, upcomingYears] = await Promise.all([
+  const [filmIdMap, dbReviewsRes, allYears, rpFilmNomRes, unseenFilms, considerationYears] = await Promise.all([
     getFilmIdMap(),
     query(
       `SELECT f.title, r.grade FROM reviews r JOIN films f ON f.film_id = r.film_id WHERE f.release_year = $1 AND r.grade IS NOT NULL AND r.grade != ''`,
       [year]
     ),
-    getYearsWithDBReviews(),
+    getPageYears(),
     query(
       `SELECT DISTINCT f.title, bool_or(n.win) AS is_winner
        FROM nominations n
@@ -599,18 +593,12 @@ export default async function YearPage(props: Props) {
        GROUP BY f.title`,
       [year]
     ),
-    query(`SELECT DISTINCT year FROM ceremonies ORDER BY year`),
     year >= 2021 ? getUnseenFilmsForYear(year) : Promise.resolve([]),
     getConsiderationYears(),
-    getUpcomingAnticipatedYears(),
   ]);
   // Until Rich Picks nominations are announced, a recent year shows the Anticipation Board in place of Films Not Screened
   const showAnticipationBoard = year >= CURRENT_YEAR - 1 && rpFilmNomRes.rows.length === 0;
   const anticipationFilms = showAnticipationBoard ? await getAnticipationBoardFilms(year) : [];
-
-  const dbNomYears = dbNomYearsRes.rows.map((r: any) => r.year as number);
-  const allYears = Array.from(new Set([...staticYears, ...dbYears, ...dbNomYears, ...considerationYears, ...upcomingYears]))
-    .sort((a: number, b: number) => b - a);
 
   if (!allYears.includes(year)) {
     notFound();

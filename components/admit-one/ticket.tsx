@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 import { useId } from 'react'
 import { gradeStock } from '@/lib/grade-tints'
 import { miss } from '@/lib/jitter'
-import { APERTURE, SMALL_CUTS, apertureFile, type ApertureName } from '@/lib/aperture'
+import { APERTURE_ART, SMALL_CUTS } from '@/lib/aperture'
 
 // ── Admit One parts ──────────────────────────────────────────────────────────
 // Rose ticket stock on oxblood, from the original share card. A `stock` surface
@@ -186,13 +186,12 @@ const UPPER_HALF = `0,${HEX_Q * 3} 0,${HEX_Q} 50,0 100,${HEX_Q}`, LOWER_HALF = `
 // printed lines, and off the others. The stamps have no border of their own, and each prints one flat ink: the engraving is where paper shows.
 
 /** What is cut from the face of a small stamp, drawn in `colour`. */
-function SmallCuts({ name, colour, edge, line }: { name: ApertureName; colour: string; edge: number; line: number }) {
-  const c = SMALL_CUTS[name]
+function SmallCuts({ colour, edge, line }: { colour: string; edge: number; line: number }) {
   return (
     <g fill="none" stroke={colour}>
-      <path d={c.edges} strokeWidth={edge} />
-      <path d={c.lines} strokeWidth={line} />
-      <path d={c.opening} fill={colour} stroke="none" />
+      <path d={SMALL_CUTS.edges} strokeWidth={edge} />
+      <path d={SMALL_CUTS.lines} strokeWidth={line} />
+      <path d={SMALL_CUTS.opening} fill={colour} stroke="none" />
     </g>
   )
 }
@@ -215,7 +214,7 @@ export function HexGrade({ grade, className = 'h-[46px] w-10' }: { grade: string
       <polygon points={HEX} fill={a} />
       {split && <polygon points={LOWER_HALF} fill={b} />}
       {/* the lines cut out of the stamp, where the paper shows */}
-      <SmallCuts name={APERTURE} colour="var(--stock)" edge={2.4} line={0.7} />
+      <SmallCuts colour="var(--stock)" edge={2.4} line={0.7} />
       {/* the ink at the size it has on the big stamp, so its flecks stay flecks */}
       <image href="/textures/stamp-ink.png" x="-60" y="-280" width="600" height="692" preserveAspectRatio="none" />
       <polygon points={HEX} fill="none" stroke="currentColor" strokeWidth="2.2" strokeOpacity="0.55" transform={`translate(4 ${(HEX_H / 2) * 0.08}) scale(0.92)`} />
@@ -232,7 +231,7 @@ const seedOf = (grade: string | null | undefined) => [...(grade ?? '')].reduce((
  * A big grade, stamped on a ticket. The printed hexagon never moves; `seed` (the film's id) sets how each stamp misses
  * it, the same way every time. The letters are `font` px high in a hexagon 276px wide.
  */
-export function GradeStamp({ grade, seed = seedOf(grade), font = 96, aperture = APERTURE, className }: { grade: string | null | undefined; seed?: number; font?: number; aperture?: ApertureName; className?: string }) {
+export function GradeStamp({ grade, seed = seedOf(grade), font = 96, className }: { grade: string | null | undefined; seed?: number; font?: number; className?: string }) {
   const id = useId(), parts = gradeParts(grade), split = parts.length > 1, small = font > 100
   const colours = inks(parts)
   const strike = (n: number, off: number, deg: number) =>
@@ -253,8 +252,8 @@ export function GradeStamp({ grade, seed = seedOf(grade), font = 96, aperture = 
         {small ? <>
           {/* a small stamp is cut with fewer, bolder lines */}
           <rect width="100" height={HEX_H} fill="#fff" />
-          <SmallCuts name={aperture} colour="#000" edge={1.9} line={1} />
-        </> : <image href={apertureFile(aperture)} x="-75" width="250" height={HEX_H} />}
+          <SmallCuts colour="#000" edge={1.9} line={1} />
+        </> : <image href={APERTURE_ART} x="-75" width="250" height={HEX_H} />}
       </mask>
       <PrintedHexagon small={small} />
       {(split ? [UPPER_HALF, LOWER_HALF] : [HEX]).map((shape, i) => (
@@ -287,12 +286,12 @@ export function BlankStamp({ children, className }: { children?: React.ReactNode
 }
 
 /** The stamp on small tickets: one printed line, and letters as large as fit. */
-export function GradeStampSmall({ grade, seed, aperture, className }: { grade: string | null | undefined; seed?: number; aperture?: ApertureName; className?: string }) {
-  return <GradeStamp grade={grade} seed={seed} font={118} aperture={aperture} className={className} />
+export function GradeStampSmall({ grade, seed, className }: { grade: string | null | undefined; seed?: number; className?: string }) {
+  return <GradeStamp grade={grade} seed={seed} font={118} className={className} />
 }
 
 /** The same stamps cut low and wide, for a grade on one line. `className` gives the font size; `pad` the room around it; `scale` enlarges its edges and engraving, for the share cards; `small` leaves out the inner printed line. */
-export function GradeStampWide({ grade, seed = seedOf(grade), className, pad = 'px-8 py-3', scale: k = 1, small, aperture = APERTURE, style }: { grade: string | null | undefined; seed?: number; className?: string; pad?: string; scale?: number; small?: boolean; aperture?: ApertureName; style?: React.CSSProperties }) {
+export function GradeStampWide({ grade, seed = seedOf(grade), className, pad = 'px-8 py-3', scale: k = 1, small, style }: { grade: string | null | undefined; seed?: number; className?: string; pad?: string; scale?: number; small?: boolean; style?: React.CSSProperties }) {
   const parts = gradeParts(grade), split = parts.length > 1, [a, b] = inks(parts)
   // the low hexagon's corners, `d` px in from its edge all round
   const pts = (d: number) => {
@@ -311,7 +310,7 @@ export function GradeStampWide({ grade, seed = seedOf(grade), className, pad = '
       {!small && line(5, 0.9, 'bg-ink/70')}
       <div aria-hidden className={cn(box, 'overflow-hidden text-transparent mix-blend-multiply')} style={{ clipPath: `polygon(${pts(0)})`, padding, transform: strike(61, 0.035, 1), ...worn }}>
         {/* the grade again, unseen, so the second colour starts at its slash */}
-        <div className={cn(box, 'isolate')} style={{ backgroundColor: a, padding, maskImage: `url(${apertureFile(aperture)})`, maskSize: '6.25em auto', maskPosition: 'center', maskRepeat: 'no-repeat' }}><GradeLine grade={grade} after={split ? b : undefined} /></div>
+        <div className={cn(box, 'isolate')} style={{ backgroundColor: a, padding, maskImage: `url(${APERTURE_ART})`, maskSize: '6.25em auto', maskPosition: 'center', maskRepeat: 'no-repeat' }}><GradeLine grade={grade} after={split ? b : undefined} /></div>
       </div>
       <div style={{ transform: strike(75, 0.03, 1.1), ...worn, maskImage: `linear-gradient(rgb(0 0 0 / 0.75) 0 0), ${WORN}`, maskSize: `auto, ${276 * k}px` }}><GradeLine grade={grade} /></div>
     </div>

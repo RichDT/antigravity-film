@@ -995,7 +995,9 @@ export async function getYearsForCategory(categoryName: string): Promise<YearDat
             }
             const entry = extGroupMap.get(groupKey)!;
             entry.films.set(r.film_id, r.film_title);
-            if (r.person_id && r.other_person_name) entry.people.set(r.person_id, r.other_person_name);
+            // SAG's cast award names the ensemble, not the film's producers, so a film category doesn't list them
+            const isCastAward = !isActingCategory && r.other_category_name === 'Cast In A Motion Picture';
+            if (r.person_id && r.other_person_name && !isCastAward) entry.people.set(r.person_id, r.other_person_name);
             if (r.win) entry.win = true;
         }
 
@@ -1743,26 +1745,6 @@ export async function getYearsWithDBReviews(): Promise<number[]> {
         [currentYear]
     );
     return res.rows.map((r: any) => r.release_year as number);
-}
-
-export async function getTopFilmPerYear(): Promise<Array<{ year: number; title: string }>> {
-    const res = await query(`
-        WITH FilmNoms AS (
-            SELECT c.year, f.title, COUNT(*) as noms
-            FROM nominations n
-            JOIN ceremonies c USING (ceremony_id)
-            JOIN films f USING (film_id)
-            GROUP BY c.year, f.title
-        ),
-        RankedFilms AS (
-            SELECT year, title,
-                   ROW_NUMBER() OVER (PARTITION BY year ORDER BY noms DESC, title ASC) as rn
-            FROM FilmNoms
-        )
-        SELECT year, title FROM RankedFilms WHERE rn = 1
-        ORDER BY year DESC
-    `);
-    return res.rows;
 }
 
 // Deploy-time pre-builds are kept to the pages people actually read: every page that is pre-built is

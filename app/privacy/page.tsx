@@ -49,7 +49,7 @@ export default function PrivacyPage() {
           <li><strong>Change your handle</strong> or delete individual takes.</li>
           <li><strong>Delete your account</strong> from your account page. This permanently removes your account and everything tied to it.</li>
         </ul>
-        <p>If you live in California or elsewhere with privacy laws, you have the right to know, access, correct and delete your personal information, and we won’t treat you differently for using those rights. We don’t sell or share personal information as those laws define it.</p>
+        <p>If you live in California or elsewhere with privacy laws, you have the right to know, access, correct, and delete your personal information, and we won’t treat you differently for using those rights. We don’t sell or share personal information as those laws define it.</p>
       </section>
 
       <section className="space-y-2">

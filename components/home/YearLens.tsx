@@ -16,7 +16,7 @@ import { HomeSearch } from "@/components/HomeSearch";
 import { FestivalBadge, groupBySource, ReleaseLine } from "@/components/AnticipationBoard";
 import type { AnticipationFilm } from "@/lib/awards";
 import type { YearSummary, PeerWin, PreTop, RpNominee } from "@/lib/home-data";
-import { rankYear, gv, type ConsiderationsByYear, type TopItem, type TicketInfo, type YearStats } from "@/lib/home-rank";
+import { type TopItem, type TicketInfo, type YearMeasures } from "@/lib/home-rank";
 import { HeroCarousel, MiniTicket, type TicketFilm } from "@/components/home/HeroTicket";
 
 /** Joins names as "A, B, and C". */
@@ -94,7 +94,7 @@ const GROUPS: { key: GroupKey; label: string; hint: string; icon: LucideIcon }[]
   { key: "coming", label: "Coming soon", hint: "Opening in the weeks ahead", icon: CalendarDays },
   { key: "out", label: "Out now", hint: "In theaters, not yet streaming", icon: Clapperboard },
   { key: "streaming", label: "Streaming now", hint: "Watch at home", icon: Tv },
-  { key: "tba", label: "Date TBA", hint: "Trailer out, no date yet", icon: CircleHelp },
+  { key: "tba", label: "No U.S. release yet", hint: "U.S. festival premiere or trailer, no release date", icon: CircleHelp },
 ];
 const todaySF = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
 function groupOf(f: AnticipationFilm, today: string): GroupKey | null {
@@ -103,7 +103,7 @@ function groupOf(f: AnticipationFilm, today: string): GroupKey | null {
   if (f.streaming_service && f.streaming_date && f.streaming_date <= today) return "streaming";
   if (f.us_release_date && f.us_release_date > today) return "coming";
   if (f.us_release_date) return "out";
-  return f.trailer_url ? "tba" : null;
+  return f.us_festival_date || f.trailer_url ? "tba" : null;
 }
 /** Most accolades first, then soonest release. */
 const byPriority = (a: AnticipationFilm, b: AnticipationFilm) => b.accolades.length - a.accolades.length || (a.us_release_date ?? "9").localeCompare(b.us_release_date ?? "9") || a.title.localeCompare(b.title);
@@ -169,12 +169,9 @@ function StillRow({ f, dense = false, links = false }: { f: AnticipationFilm; de
 
 // ── the homepage variations ───────────────────────────────────────────────
 type Props = {
-  rawFilmsData: any[];
-  dbStats: YearStats;
-  considerationsByYear: ConsiderationsByYear;
-  filmIdMap: Record<string, number>;
-  dbFilmsData: Array<{ release_year: number; title: string; grade: string; film_id: number }>;
-  topFilmsPerYear: Array<{ year: number; title: string }>;
+  /** Each year's Top 10 and timeline measures, worked out on the server. */
+  topTens: Record<number, TopItem[]>;
+  measures: Record<number, YearMeasures>;
   anticipationFilms: AnticipationFilm[];
   prevAnticipation: AnticipationFilm[];
   anticipationYear: number;
@@ -189,7 +186,7 @@ type Props = {
 type Metric = "graded" | "aCount" | "nominated" | "awarded" | "dominance";
 
 export default function YearLens(p: Props) {
-  const { rawFilmsData, dbStats, considerationsByYear, filmIdMap, dbFilmsData, anticipationFilms, prevAnticipation, anticipationYear, considerationCounts, summaries, peers, preTop, rpNoms } = p;
+  const { topTens, measures, anticipationFilms, prevAnticipation, anticipationYear, considerationCounts, summaries, peers, preTop, rpNoms } = p;
   const asc = useMemo(() => [...summaries].sort((a, b) => a.yr - b.yr), [summaries]);
   const byYear = useMemo(() => new Map(summaries.map(s => [s.yr, s])), [summaries]);
   const [selected, setSelected] = useState(anticipationYear);
@@ -206,13 +203,7 @@ export default function YearLens(p: Props) {
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, [asc, anticipationYear]);
 
-  const topTen = useMemo(() => {
-    const cache = new Map<number, TopItem[]>();
-    return (year: number): TopItem[] => {
-      if (!cache.has(year)) cache.set(year, rankYear(year, { rawFilmsData, dbStats, considerationsByYear, filmIdMap, dbFilmsData }));
-      return cache.get(year)!;
-    };
-  }, [rawFilmsData, dbStats, considerationsByYear, filmIdMap, dbFilmsData]);
+  const topTen = (year: number): TopItem[] => topTens[year] ?? [];
 
   const asTicket = (filmId: number, title: string, year: number, grade: string, extra: Partial<TicketFilm> = {}): TicketFilm =>
     ({ filmId, title, year, grade, ...(p.tickets[filmId] ?? { directors: [], writers: [], quote: null }), ...extra });
@@ -227,7 +218,7 @@ export default function YearLens(p: Props) {
         : n ? { label: "Consid.", text: considerationLine(n, p.tickets[it.filmId!]?.consideredIn) } : null;
       return asTicket(it.filmId!, it.film, y, it.grade, { rank: it.rank, stats });
     });
-  }, [topTen, anticipationYear, considerationCounts, p.tickets]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [topTens, anticipationYear, considerationCounts, p.tickets]); // eslint-disable-line react-hooks/exhaustive-deps
   const hero = heroFilms.length ? <HeroCarousel films={heroFilms} year={anticipationYear} /> : null;
 
   const peersBy = useMemo(() => {
@@ -235,25 +226,6 @@ export default function YearLens(p: Props) {
     for (const w of peers) { if (!m.has(w.yr)) m.set(w.yr, []); const arr = m.get(w.yr)!; if (!arr.some(x => x.org === w.org && x.cat === w.cat && x.title === w.title)) arr.push(w); }
     return m;
   }, [peers]);
-  // Per-year measures for the timeline: grades (quality across years) and Rich Picks spread (concentration within a year)
-  const yearStats = useMemo(() => {
-    const m = new Map<number, { graded: number; aLevel: number; nominated: number; awarded: number; wins: number; topWins: number; topWinners: string[] }>();
-    for (const s of asc) {
-      const st = rawFilmsData.filter(f => String(f.year).trim() === String(s.yr)).map(f => gv(f.grade)).filter(Boolean);
-      const vals = st.length ? st : dbFilmsData.filter(f => f.release_year === s.yr).map(f => gv(f.grade)).filter(Boolean);
-      const films = Object.entries(dbStats[s.yr] ?? {});
-      const topWins = Math.max(0, ...films.map(([, x]) => x.wins));
-      m.set(s.yr, {
-        graded: s.reviewed, aLevel: vals.filter(v => v >= 12.5).length, // A- // B+ and above
-        nominated: films.filter(([, x]) => x.noms > 0).length, awarded: films.filter(([, x]) => x.wins > 0).length,
-        wins: films.reduce((a, [, x]) => a + x.wins, 0), topWins,
-        // films tied for the most wins, alphabetically
-        topWinners: topWins ? films.filter(([, x]) => x.wins === topWins).map(([t]) => t).sort((a, b) => a.localeCompare(b)) : [],
-      });
-    }
-    return m;
-  }, [asc, rawFilmsData, dbFilmsData, dbStats]);
-
   const stillFor = (year: number) => year === anticipationYear ? anticipationFilms : year === anticipationYear - 1 ? prevAnticipation : [];
   const today = todaySF();
   const stillList = (year: number) => stillFor(year).filter(f => groupOf(f, today)).sort(byPriority);
@@ -266,7 +238,7 @@ export default function YearLens(p: Props) {
 
   // ── scrubber: bars, a label that always names the year under the pointer, and decade ticks ──
   const metricVal = (x: YearSummary): number => {
-    const y = yearStats.get(x.yr)!;
+    const y = measures[x.yr];
     if (metric === "graded") return y.graded;
     if (metric === "aCount") return y.aLevel;
     if (metric === "nominated") return y.nominated;
@@ -291,13 +263,13 @@ export default function YearLens(p: Props) {
   };
   const labelFor = (x: YearSummary) => { const l = labelParts(x); return l.note ? `${l.title} · ${l.note}` : l.title; };
   const metricText = (x: YearSummary) => {
-    const y = yearStats.get(x.yr)!;
+    const y = measures[x.yr];
     if (x.yr < RP_START && metric !== "graded") return "before Rich Picks";
     if (metric === "graded") return `${y.graded} films graded`;
     if (metric === "aCount") return `${y.aLevel} ${y.aLevel === 1 ? "film" : "films"} graded A- // B+ or higher`;
     if (metric === "nominated") return y.nominated ? `${y.nominated} distinct films nominated` : "no nominations yet";
     if (metric === "awarded") return y.awarded ? `${y.awarded} distinct films awarded` : "no winners yet";
-    return y.wins ? `${AND.format(y.topWinners)} ${y.topWinners.length > 1 ? "each " : ""}took ${y.topWins} of ${y.wins} wins (${Math.round(100 * y.topWins / y.wins)}%)` : "no winners yet";
+    return y.wins ? `${AND.format(y.topWinners.map(t => t.title))} ${y.topWinners.length > 1 ? "each " : ""}took ${y.topWins} of ${y.wins} wins (${Math.round(100 * y.topWins / y.wins)}%)` : "no winners yet";
   };
   const METRICS: [Metric, string, string][] = [
     ["graded", "Films graded", "How many films Rich graded"],
@@ -484,7 +456,7 @@ export default function YearLens(p: Props) {
   // year (click one to chart it across every year), plus who dominated
   const numbers = shown >= RP_START && (() => {
     const stillN = stillList(shown).length;
-    const ys = yearStats.get(shown)!;
+    const ys = measures[shown];
     type Cell = { n: number; l: string; blue?: boolean; m?: Metric };
     const cells: Cell[] = st === "decided"
       ? [{ n: ys.graded, l: "films graded", m: "graded" }, { n: ys.aLevel, l: "A-level films", m: "aCount" }, { n: ys.nominated, l: "distinct films nominated", m: "nominated" }]
@@ -502,9 +474,9 @@ export default function YearLens(p: Props) {
         </div>
         {st === "decided" && ys.topWins > 0 && (
           <p className="mt-2 text-center text-[11px] text-muted-foreground">
-            {ys.topWinners.length > 1 ? "Biggest winners" : "Biggest winner"}: {AND.formatToParts(ys.topWinners).map((part, i) => {
+            {ys.topWinners.length > 1 ? "Biggest winners" : "Biggest winner"}: {AND.formatToParts(ys.topWinners.map(t => t.title)).map((part, i) => {
               if (part.type === "literal") return part.value;
-              const id = filmIdMap[`${shown}|${part.value.toLowerCase()}`];
+              const id = ys.topWinners.find(t => t.title === part.value)?.id;
               return id ? <Link key={i} href={`/film/${id}`} className="text-foreground/85 underline underline-offset-2 hover:text-accent">{part.value}</Link> : <span key={i} className="text-foreground/85">{part.value}</span>;
             })}, {ys.topWins} of {ys.wins} wins{ys.topWinners.length > 1 && " each"} ({Math.round(100 * ys.topWins / ys.wins)}%)
           </p>

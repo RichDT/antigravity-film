@@ -236,7 +236,7 @@ function NomineeRow({
   return (
     <div className={`flex items-start gap-2 py-1.5 px-2 border-l-4 transition-colors group ${
       isWinner && hasRichPick ? "border-primary rounded-r-[8px] rounded-l-[3px]" : "border-transparent rounded-[8px] hover:bg-secondary"
-    } ${!hasRichPick ? "opacity-60 hover:opacity-100 saturate-[0.6] hover:saturate-100" : ""}`}>
+    } ${!hasRichPick ? "dimmed-entry" : ""}`}>
       {isConsideration ? (
         <div title="Under consideration" className="w-5 h-6 clip-hexagon flex items-center justify-center flex-shrink-0 mt-0.5" style={{ background: "rgb(3 105 161 / 0.35)" }}>
           <div className="clip-hexagon flex items-center justify-center" style={{ width: "calc(100% - 2px)", height: "calc(100% - 2px)", background: "#e4eef3" }}>

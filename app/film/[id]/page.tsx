@@ -1,7 +1,9 @@
 import React from "react";
 import { notFound } from "next/navigation";
 import { Trophy, Film, Clapperboard, Award, Music, Scissors, Sparkles, PenTool, Palette, Globe, FileText, Wand2, Brush, Camera, Volume2, FileVideoCamera, UserStar, BookOpen, Theater, Shirt, MirrorRound, Piano, MicVocal, Headphones, SlidersHorizontal } from "lucide-react";
+import type { Metadata } from "next";
 import { queryCached as query } from "@/lib/db";
+import { getFilmHead } from "@/lib/page-heads";
 import {
   CATEGORY_ICON_MAPPING,
   CATEGORY_GROUPS_MAPPING,
@@ -92,11 +94,16 @@ export async function generateStaticParams() {
 }
 
 /** Films a member's import added aren't offered to search engines until they're verified (given a Wikipedia link). */
-export async function generateMetadata(props: Props) {
-  const filmId = parseInt((await props.params).id, 10);
-  if (isNaN(filmId)) return {};
-  const { rows } = await query(`SELECT added_by IS NOT NULL AND wikipedia_url IS NULL AS unverified FROM films WHERE film_id = $1`, [filmId]);
-  return rows[0]?.unverified ? { robots: { index: false, follow: true } } : {};
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const film = await getFilmHead((await props.params).id);
+  if (!film) return {};
+  const name = film.year ? `${film.title} (${film.year})` : film.title;
+  const richs = film.graded && film.reviewed ? "Rich’s grade and review of" : film.graded ? "Rich’s grade for" : null;
+  return {
+    title: `${name} · Rich Picks`,
+    description: richs ? `${richs} ${name}, beside its record at the major film awards.` : `${name} at the major film awards: every nomination and win.`,
+    ...(film.unverified && { robots: { index: false, follow: true } }),
+  };
 }
 
 export default async function FilmPage(props: Props) {
@@ -702,10 +709,9 @@ export default async function FilmPage(props: Props) {
                         <li key={key} className="flex items-center justify-between gap-3 border-b-2 border-dotted border-perforation py-1.5 last:border-0">
                           <span className="text-ink-muted">{CEREMONY_LABELS[key]}</span>
                           <span className="font-medium whitespace-nowrap">
-                            {stats.w > 0 && <span>{stats.w}W</span>}
-                            {stats.w > 0 && stats.n > stats.w && <span className="mx-1 text-ink-muted">/</span>}
-                            {stats.n > stats.w && <span className="text-ink-muted">{stats.n - stats.w}N</span>}
-                            {stats.n === stats.w && stats.w === 0 && <span className="text-ink-muted">0W</span>}
+                            {/* wins out of all nominations, e.g. 3W / 10N */}
+                            {stats.w > 0 && <><span>{stats.w}W</span><span className="mx-1 text-ink-muted">/</span></>}
+                            <span className="text-ink-muted">{stats.n}N</span>
                           </span>
                         </li>
                       );

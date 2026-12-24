@@ -10,7 +10,9 @@ import {
   Film, FileVideoCamera, UserStar, BookOpen, Theater, Shirt, MirrorRound,
   Piano, MicVocal, Headphones, SlidersHorizontal, Medal
 } from "lucide-react";
+import type { Metadata } from "next";
 import { queryCached as query } from "@/lib/db";
+import { getPersonHead } from "@/lib/page-heads";
 import {
   CATEGORY_ICON_MAPPING,
   CATEGORY_GROUPS_MAPPING,
@@ -115,6 +117,12 @@ function StatCard({ label, value, sub }: { label: string; value: string | number
       {sub && <dd className="text-[10px] text-muted-foreground mt-1">{sub}</dd>}
     </div>
   );
+}
+
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const person = await getPersonHead((await props.params).id);
+  if (!person) return {};
+  return { title: `${person.name} · Rich Picks`, description: `${person.name} at the major film awards and in Rich’s own picks: every nomination, win, and film.` };
 }
 
 export default async function PersonPage(props: Props) {
@@ -555,7 +563,7 @@ export default async function PersonPage(props: Props) {
                 <dl className="mt-5 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:justify-start">
                   <StatCard label="Rich Picks wins" value={totalWins} sub={totalNoms ? `of ${totalNoms} ${totalNoms === 1 ? "nomination" : "nominations"}` : "not yet nominated"} />
                   <StatCard label="Other awards won" value={externalWins} sub="across all bodies" />
-                  {span && <StatCard label="Honored" value={span[0] === span[1] ? String(span[0]) : `${span[0]}–${String(span[1]).slice(2)}`} sub={`${nominations.length} ${nominations.length === 1 ? "nomination" : "nominations"} in all`} />}
+                  {span && <StatCard label="Honored" value={span[0] === span[1] ? String(span[0]) : `${span[0]}–${span[1]}`} sub={`${nominations.length} ${nominations.length === 1 ? "nomination" : "nominations"} in all`} />}
                   {education.length > 0 && (
                     <ListStub label="Education" icon={GraduationCap}
                       items={education.map(e => ({ main: e.institution, sub: e.degree ?? undefined }))} />

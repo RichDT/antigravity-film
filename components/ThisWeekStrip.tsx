@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Ticket, Play, Tv, CalendarDays, ArrowDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { AnticipationFilm } from '@/lib/awards';
@@ -110,6 +110,7 @@ function Seam({ end, dashes, torn }: { end: 'left' | 'right'; dashes?: boolean; 
 export function ThisWeekStrip({ films, boardAnchor = '#anticipation-board', boardLabel = 'Full board' }: { films: AnticipationFilm[]; boardAnchor?: string; boardLabel?: string }) {
   const { cards, filled } = useMemo(() => buildCards(films), [films]);
   const range = useMemo(() => weekRange(), []);
+  const headingId = useId();
   const scroller = useRef<HTMLUListElement>(null);
   const [edges, setEdges] = useState({ atStart: true, atEnd: true });
 
@@ -152,10 +153,10 @@ export function ThisWeekStrip({ films, boardAnchor = '#anticipation-board', boar
   if (cards.length === 0) return null;
 
   return (
-    <section aria-labelledby="this-week-heading" className="w-full min-w-0">
+    <section aria-labelledby={headingId} className="w-full min-w-0">
       <div className="flex items-end gap-3 mb-3">
         <div className="min-w-0 flex-1">
-          <h2 id="this-week-heading" className="font-display text-3xl font-black uppercase leading-none whitespace-nowrap">Opening this week</h2>
+          <h2 id={headingId} className="font-display text-3xl font-black uppercase leading-none whitespace-nowrap">Opening this week</h2>
           {/* on phones the season link shares the date line, so the title keeps the full width */}
           <div className="mt-0.5 flex items-baseline gap-3">
             <p className="text-xs text-muted-foreground min-w-0">

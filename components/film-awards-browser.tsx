@@ -90,7 +90,7 @@ export function FilmAwardsBrowser({ groupedNoms }: Props) {
                   return (
                     <div 
                       key={nom.nomination_id || `${nom.category_name}-${nom.year}`} 
-                      className={`pl-5 pr-4 py-4 group/item transition-all duration-300 ${isWon ? 'shadow-[inset_4px_0_0_var(--primary)]' : 'hover:bg-secondary'} ${isFaint ? 'opacity-60 hover:opacity-100 saturate-[0.6] hover:saturate-100' : ''}`}
+                      className={`pl-5 pr-4 py-4 group/item transition-all duration-300 ${isWon ? 'shadow-[inset_4px_0_0_var(--primary)]' : 'hover:bg-secondary'} ${isFaint ? 'dimmed-entry' : ''}`}
                     >
                       <div className="flex items-start justify-between gap-4 mb-3">
                         <div className="flex-1 min-w-0">

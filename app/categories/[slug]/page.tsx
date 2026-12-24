@@ -238,7 +238,7 @@ export default async function CategoryDetailPage(props: Props) {
             <div className="flex items-center justify-between text-sm text-muted-foreground">
               <span>{years.length} years of recorded history</span>
               <Link href="/categories" className="touch-target hover:text-foreground transition-colors flex items-center gap-1">
-                <ChevronLeft className="w-4 h-4" /> Back to taxonomy
+                <ChevronLeft className="w-4 h-4" /> All categories
               </Link>
             </div>
           </div>

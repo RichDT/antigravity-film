@@ -267,6 +267,15 @@ html {
   &:not(input, textarea, select, .stock-sky) { background-image: url(/textures/paper.png); background-size: 384px; }
   &::-webkit-scrollbar-track, & ::-webkit-scrollbar-track { background: transparent; }
 }
+/* Entries Rich didn't pick, standing back beside those Rich did. Small type is darkened to make up for the fading, so the
+   faintest of it still reads at 4.5:1. */
+.dimmed-entry {
+  --muted-foreground: #6b3f3a;
+  --ink-muted: #6b3f3a;
+  opacity: 0.86;
+  filter: saturate(0.6);
+  &:hover, &:focus-within { opacity: 1; filter: none; }
+}
 /* The powder blue stock, for films still to be seen: let down toward the page behind it, with a dashed rule printed
    inside its edge. A mid blue takes far less contrast than the pale stocks, so everything on it prints near-black
    (7:1 or better), chips sit on pale paper, and nothing is faded. */

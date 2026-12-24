@@ -41,13 +41,13 @@ export default function TermsPage() {
 
       <section className="space-y-2">
         <h2 className="flex items-center gap-3 pt-2"><span className="font-display text-2xl font-black uppercase leading-none text-foreground">Community features</span><span aria-hidden className="flex-1 border-t border-dashed border-foreground/25" /></h2>
-        <p>Community grades, counts and award picks reflect what members choose. They’re separate from Rich’s own grades, nominations and winners, which remain his alone.</p>
+        <p>Community grades, counts, and award picks reflect what members choose. They’re separate from Rich’s own grades, nominations, and winners, which remain his alone.</p>
       </section>
 
       <section className="space-y-2">
         <h2 className="flex items-center gap-3 pt-2"><span className="font-display text-2xl font-black uppercase leading-none text-foreground">The site</span><span aria-hidden className="flex-1 border-t border-dashed border-foreground/25" /></h2>
         <ul className="list-disc marker:text-primary pl-5 space-y-1">
-          <li>Release dates, screenings, trailers and streaming links come from public sources and may change; check with the theater or service before you go.</li>
+          <li>Release dates, screenings, trailers, and streaming links come from public sources and may change; check with the theater or service before you go.</li>
           <li>The site is provided as is, without warranties. We may change or discontinue features at any time.</li>
           <li>To the extent the law allows, Rich Picks isn’t liable for indirect or incidental damages arising from your use of the site.</li>
         </ul>

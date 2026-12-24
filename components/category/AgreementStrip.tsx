@@ -52,7 +52,7 @@ export function AgreementStrip({ rows, richYears, categoryName }: { rows: Agreem
         </div>
 
         {/* the years, scrolling sideways */}
-        <div ref={scroller} className="relative flex-1 min-w-0 overflow-x-auto [scrollbar-width:thin] [scrollbar-color:rgb(242_220_207/0.35)_transparent] [mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-12px),transparent)]">
+        <div ref={scroller} className="relative flex-1 min-w-0 overflow-x-auto overflow-y-hidden [scrollbar-width:thin] [scrollbar-color:rgb(242_220_207/0.35)_transparent] [mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-12px),transparent)]">
           <div className="flex" style={{ width: years.length * COL }}>
             {years.map((y, i) => (
               <button key={y} type="button" onMouseEnter={() => setHover(y)} onFocus={() => setHover(y)} onBlur={() => setHover(null)} onClick={() => pin(y)}
