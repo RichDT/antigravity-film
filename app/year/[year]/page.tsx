@@ -368,8 +368,6 @@ function NomineeRow({ nominee, isWinner, isActing, category }: { nominee: Nomine
 
   // ── Film-first layout with per-film badges: acting, and anyone up for several films in the category ──
   const severalFilms = (nominee.performances?.length ?? 0) > 1;
-  // won for some of the films but not all: the trophy goes beside those
-  const wonForSome = isWinner && severalFilms && nominee.performances!.some(p => p.win) && nominee.performances!.some(p => !p.win);
   const actingContent = nominee.performances && (isActing ? nominee.performances.length > 0 : severalFilms) ? (
     <div className={`space-y-2 ${nominee.performances.length > 1 ? 'mt-2' : 'mt-1.5'}`}>
       {nominee.performances.map((perf, idx) => {
@@ -392,7 +390,6 @@ function NomineeRow({ nominee, isWinner, isActing, category }: { nominee: Nomine
             >
               {perf.film}
             </Link>
-            {wonForSome && perf.win && <Trophy role="img" aria-label="Won" className="inline-block w-3.5 h-3.5 ml-1.5 -mt-0.5 text-ink" strokeWidth={2.25} />}
             {perf.source && (
               <div className="text-[11px] text-muted-foreground/80 leading-snug mt-0.5">based on {formatAdaptedSource(perf.source)}</div>
             )}

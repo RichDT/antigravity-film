@@ -1,6 +1,7 @@
 // The same people up for several films in one category and year share one row, their names once and each
 // film beneath (Philip Seymour Hoffman in 2007; Roger Deakins, twice, the same year). Pure transform, used for
-// Rich Picks nominations, other bodies' nominations, and considerations alike.
+// Rich Picks nominations, other bodies' nominations, and considerations alike. The exception: a film they won for
+// never shares a row with one they didn't (Jonny Greenwood in 2021), so the winner stands alone.
 import type { Nominee } from "@/lib/awards";
 
 type Performance = NonNullable<Nominee["performances"]>[number];
@@ -19,17 +20,15 @@ export function groupNomineesByPeople(categoryName: string, group: string, nomin
     const people = n.contributors ?? [];
     // names still to be confirmed ("TBD") are placeholders, not one person
     if (people.length === 0 || people.some(p => /\bTBD\b/i.test(p.name))) { out.push(n); continue; }
-    const key = people.map(p => String(p.id ?? p.name.toLowerCase())).sort().join("|");
+    const key = people.map(p => String(p.id ?? p.name.toLowerCase())).sort().join("|") + (n.isWinner ? "|won" : "");
     const i = at.get(key);
     if (i === undefined) { at.set(key, out.length); out.push(n); continue; }
     const first = out[i];
-    // a film the group won for leads
-    const performances = [...asPerformances(first), ...asPerformances(n)].sort((a, b) => Number(!!b.win) - Number(!!a.win));
+    const performances = [...asPerformances(first), ...asPerformances(n)];
     out[i] = {
       ...first,
       film: performances[0].film,
       film_id: performances[0].film_id || undefined,
-      isWinner: !!(first.isWinner || n.isWinner),
       adaptedSource: undefined,
       otherOtherAwards: undefined, // each film carries its own badges
       performances,

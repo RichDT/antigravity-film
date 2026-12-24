@@ -888,7 +888,7 @@ export async function getYearsForCategory(categoryName: string): Promise<YearDat
     for (const r of res.rows) {
         let nomKey;
         const personId = r.people && r.people.length > 0 ? r.people[0].id : `nom_${r.nomination_id}`;
-        if (isActingCategory) nomKey = `person_${personId}`;
+        if (isActingCategory) nomKey = `person_${personId}_${r.win ? 'won' : 'nominated'}`; // a win never shares an entry with a loss
         else if (isSong) nomKey = `film_${r.film_id}_song_${r.song_title}`;
         else nomKey = `film_${r.film_id}`;
 
@@ -1126,7 +1126,7 @@ export async function getCategoriesForYear(year: number): Promise<Category[]> {
 
         let nomKey;
         const personId = r.people && r.people.length > 0 ? r.people[0].id : `nom_${r.nomination_id}`;
-        if (isActingCategory) nomKey = `person_${personId}`;
+        if (isActingCategory) nomKey = `person_${personId}_${r.win ? 'won' : 'nominated'}`; // a win never shares an entry with a loss
         else if (isSong) nomKey = `film_${r.film_id}_song_${r.song_title}`;
         else nomKey = `film_${r.film_id}`;
 
