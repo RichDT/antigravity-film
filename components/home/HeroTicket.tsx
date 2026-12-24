@@ -5,8 +5,24 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
-import { Ticket, TicketLabel, TicketRows, GradeStamp, GradeStampWide, Notches, StubContent, pillClass, gradeParts } from "@/components/admit-one/ticket";
+import { Ticket, TicketLabel, TicketRows, GradeStamp, GradeStampWide, SMALL_FINISH, Notches, StubContent, pillClass, gradeParts } from "@/components/admit-one/ticket";
 import type { TicketInfo } from "@/lib/home-rank";
+import { Courier_Prime, Nothing_You_Could_Do } from "next/font/google";
+
+// Rich's notes look typed onto the printed card: a typewriter's face in ribbon black, then marked and signed in blue pen
+const typewriter = Courier_Prime({ weight: "400", subsets: ["latin", "latin-ext"], preload: false });
+const pen = Nothing_You_Could_Do({ weight: "400", subsets: ["latin"], preload: false });
+const RIBBON = "#2c2b33", PEN = "#1f3f95";
+
+/** A number from -1 to 1 that looks random but never changes for a film, so each card keeps its own small misalignments (`n` picks which one). */
+function jitter(filmId: number, n: number) {
+  let h = Math.imul(filmId ^ (n * 0x9e3779b1), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 0xffffffff * 2 - 1;
+}
+/** Set by hand: up to `x` and `y` px off its place, and `deg` degrees off level. */
+const setByHand = (filmId: number, n: number, x: number, y: number, deg: number): React.CSSProperties =>
+  ({ transform: `translate(${(jitter(filmId, n) * x).toFixed(1)}px, ${(jitter(filmId, n + 1) * y).toFixed(1)}px) rotate(${(jitter(filmId, n + 2) * deg).toFixed(2)}deg)` });
 
 export type TicketFilm = { filmId: number; title: string; year: number; grade: string; rank?: number; stats?: { label: string; text: string } | null } & TicketInfo;
 
@@ -25,6 +41,26 @@ function creditRows(f: TicketFilm) {
 const HERO_SIZE = "text-6xl sm:text-7xl md:text-8xl";
 // the big stamp's letters are 96px: the text-8xl above
 
+/** The review quote as another row of the card, "Notes", typed in a little out of true. On phones only its first line is indented past the label. */
+function TypedNotes({ f }: { f: TicketFilm }) {
+  const bow = jitter(f.filmId, 11) * 2.5, lean = jitter(f.filmId, 12) * 2;
+  return (
+    <dl className="relative -mt-4 sm:flex sm:items-baseline sm:gap-4">
+      <dt className="w-24 shrink-0 text-xs uppercase tracking-[0.18em] text-ink-muted max-sm:absolute max-sm:left-0 max-sm:top-1.5">Notes</dt>
+      <dd className="relative min-w-0 flex-1 origin-left" style={setByHand(f.filmId, 1, 3.5, 3, 0.65)}>
+        <svg aria-hidden viewBox="0 0 10 100" preserveAspectRatio="none" className="absolute -left-4 inset-y-0 h-full w-2.5 overflow-visible">
+          <path d={`M${7 + lean} -1 C${3 + bow} 16 ${5.5 - bow} 34 ${3.5 + bow / 2} 52 S${2 - bow / 2} 84 ${6 - lean} 100`} fill="none" stroke={PEN} strokeWidth="2.1" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+        <p className={`${typewriter.className} text-[16px] leading-[1.5] text-pretty max-sm:indent-28 md:text-[17px]`} style={{ color: RIBBON, WebkitTextStroke: "0.2px" }}>
+          “{f.quote}”{" "}
+          <span className={`${pen.className} relative top-1 -my-2 ml-2 inline-block whitespace-nowrap indent-0 text-[23px] leading-none md:text-[25px]`}
+            style={{ color: PEN, WebkitTextStroke: "0.5px", ...setByHand(f.filmId, 21, 3, 1.5, 3) }}>– Rich</span>
+        </p>
+      </dd>
+    </dl>
+  );
+}
+
 function HeroTicket({ f, live }: { f: TicketFilm; live: boolean }) {
   const rows = creditRows(f);
   rows.push({ label: "Rank", value: <Link href={`/year/${f.year}`} tabIndex={live ? 0 : -1} className="hover:underline underline-offset-2">No. {f.rank} of {f.year} so far</Link> });
@@ -35,8 +71,8 @@ function HeroTicket({ f, live }: { f: TicketFilm; live: boolean }) {
       // tickets with a quote are all as tall as the tallest, so spare height is shared out between the parts
       bodyClassName="justify-between"
       stub={
-        <StubContent label="Grade" line={<GradeStampWide grade={f.grade} className={HERO_SIZE} />}
-          mark={<GradeStamp grade={f.grade} className="-mx-6" />}>
+        <StubContent label="Grade" line={<div style={setByHand(f.filmId, 31, 3, 2, 1.6)}><GradeStampWide grade={f.grade} className={HERO_SIZE} /></div>}
+          mark={<div className="-mx-6" style={setByHand(f.filmId, 41, 7, 8, 4.5)}><GradeStamp grade={f.grade} /></div>}>
           <Link href={f.quote ? `/film/${f.filmId}#review` : `/film/${f.filmId}`} tabIndex={live ? 0 : -1} className={pillClass(true)}>
             {f.quote ? "Read the review" : "View the film"}
           </Link>
@@ -51,7 +87,7 @@ function HeroTicket({ f, live }: { f: TicketFilm; live: boolean }) {
         <Link href={`/film/${f.filmId}`} tabIndex={live ? 0 : -1} className="hover:opacity-80">{f.title}</Link>
       </h2>
       <TicketRows rows={rows} />
-      {f.quote && <p className="max-w-prose text-sm leading-relaxed text-pretty">“{f.quote}”</p>}
+      {f.quote && <TypedNotes f={f} />}
     </Ticket>
   );
 }
@@ -177,7 +213,7 @@ export function MiniTicket({ f, label = "Admit one" }: { f: TicketFilm; label?: 
       <div className={`flex ${split ? "flex-col gap-3 @xs:flex-row @xs:items-center @xs:justify-between" : "items-center justify-between gap-3"} rounded-b-[14px] px-5 py-4`}>
         <div className="flex items-center gap-2.5">
           <TicketLabel as="span" className="text-[9px] [writing-mode:vertical-rl] rotate-180">Grade</TicketLabel>
-          <GradeStampWide grade={f.grade} className="text-6xl lg:max-xl:text-5xl" pad="px-7 py-3" finish={{ ink: true, pattern: "iris" }} />
+          <GradeStampWide grade={f.grade} className="text-6xl lg:max-xl:text-5xl" pad="px-7 py-3" finish={SMALL_FINISH} />
         </div>
         <Link href={f.quote ? `/film/${f.filmId}#review` : `/film/${f.filmId}`} className={`${split ? "" : "text-right"} text-[10px] uppercase tracking-ticket text-ink-muted hover:text-ink`}>
           {f.quote ? "Full" : "View"}{split ? " " : <br />}{f.quote ? "review" : "film"}

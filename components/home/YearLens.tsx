@@ -4,7 +4,7 @@
 "use client";
 
 import { festivalPremiereLabel, type FestivalPremiere } from "@/lib/release";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ChevronRight, ChevronLeft, Trophy, Eye, Star, Ticket, CalendarDays, Clapperboard, Tv, CircleHelp, Play } from "lucide-react";
@@ -152,9 +152,10 @@ function StillRow({ f, dense = false, links = false }: { f: AnticipationFilm; de
     <li className={`group flex items-start gap-2.5 min-w-0 ${dense ? "py-1.5" : "py-2.5"}`}>
       <Eye className="w-4 h-4 text-sky-400 [.stock_&]:text-sky-700 shrink-0 mt-0.5" />
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2 flex-wrap">
-          <Link href={`/film/${f.film_id}`} className="text-sm font-medium hover:text-accent">{f.title}</Link>
-          <span className="sky-badges contents">{Object.entries(groups).map(([src, acc]) => <FestivalBadge key={src} source={src} accolades={acc} />)}</span>
+        {/* a festival badge always follows the title's last word, on whichever line that falls: the no-break space keeps them together */}
+        <div className="text-sm leading-snug">
+          <Link href={`/film/${f.film_id}`} className="font-medium hover:text-accent">{f.title}</Link>
+          <span className="sky-badges [&_button]:align-[1px]">{Object.entries(groups).map(([src, acc], i) => <Fragment key={src}>{i ? " " : "\u00a0"}<FestivalBadge source={src} accolades={acc} /></Fragment>)}</span>
         </div>
         {links ? <MetaLinks f={f} /> : !dense && <ReleaseLine film={f} />}
       </div>

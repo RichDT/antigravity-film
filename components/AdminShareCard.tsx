@@ -130,7 +130,7 @@ function CardGrade({ grade, maxWidth, maxSize }: { grade: string; maxWidth: numb
   if (!parts.length) parts.push('—')
   const em = parts.reduce((w, p) => w + [...p].reduce((x, ch) => x + (GLYPH_EM[ch] ?? 0.53), 0), 0) + SLASH_EM * (parts.length - 1)
   const size = Math.floor(Math.min(maxSize, maxWidth / em))
-  return <GradeStampWide grade={grade} scale={2.5} pad="" style={{ fontSize: size, padding: '30px 64px', fontFamily: DISPLAY, fontVariationSettings: '"opsz" 72' }} />
+  return <GradeStampWide grade={grade} scale={2.5} finish={{ shine: 'streak', double: true }} pad="" style={{ fontSize: size, padding: '30px 64px', fontFamily: DISPLAY, fontVariationSettings: '"opsz" 72' }} />
 }
 
 export type CardFormat = 'story' | 'post'
