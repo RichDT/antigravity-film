@@ -272,6 +272,7 @@ html {
 .dimmed-entry {
   --muted-foreground: #6b3f3a;
   --ink-muted: #6b3f3a;
+  --quiet-badge: rgb(58 20 24 / 0.78);
   opacity: 0.86;
   filter: saturate(0.6);
   &:hover, &:focus-within { opacity: 1; filter: none; }

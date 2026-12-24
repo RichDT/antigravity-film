@@ -54,7 +54,7 @@ export function badgeLook(state: BadgeState, variant: BadgeVariant = BADGE_VARIA
       case "won": return { className: base, style: { ...tab, background: "var(--primary)", color: "var(--ink)" } };
       case "wonOther": return { className: base, style: { ...tab, background: "var(--rose-gold)", color: "var(--ink)" } };
       case "nom": return { className: base, style: { ...tab, background: mixCurrent(16) } };
-      case "nomOther": return { className: base, style: { ...tab, background: mixCurrent(7), color: mixCurrent(50) } };
+      case "nomOther": return { className: base, style: { ...tab, background: mixCurrent(7), color: `var(--quiet-badge, ${mixCurrent(50)})` } }; // --quiet-badge: darker inside .dimmed-entry
       case "short": {
         const c = mixCurrent(55);
         return { className: `${base} border border-dashed`, style: { mask: TAB_MASK_HARD, WebkitMask: TAB_MASK_HARD, borderColor: c, color: mixCurrent(70), background: `${notchArc("0", c)} left / 51% 100% no-repeat, ${notchArc("100%", c)} right / 51% 100% no-repeat`, backgroundOrigin: "border-box", backgroundClip: "border-box" } };
