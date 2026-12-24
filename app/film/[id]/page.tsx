@@ -1,4 +1,5 @@
 import React from "react";
+import { categoryLabel } from "@/lib/category-label";
 import { notFound } from "next/navigation";
 import { Trophy, Film, Clapperboard, Award, Music, Scissors, Sparkles, PenTool, Palette, Globe, FileText, Wand2, Brush, Camera, Volume2, FileVideoCamera, UserStar, BookOpen, Theater, Shirt, MirrorRound, Piano, MicVocal, Headphones, SlidersHorizontal } from "lucide-react";
 import type { Metadata } from "next";
@@ -567,7 +568,7 @@ export default async function FilmPage(props: Props) {
 
       rpContextMap.set(ctxKey, {
         orgDisplayName: 'Rich Picks',
-        sections: [{ categoryName: catName, nominees }],
+        sections: [{ categoryName: categoryLabel(catName, ctxKey.split('||')[1]), nominees }],
       });
     }
   }

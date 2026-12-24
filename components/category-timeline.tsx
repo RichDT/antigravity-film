@@ -1,5 +1,6 @@
 'use client';
 
+import { categoryLabel } from "@/lib/category-label";
 import { CARD_TONE } from "@/components/admit-one/card-tone";
 import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
@@ -327,6 +328,9 @@ function YearBlock({
         >
           {yearData.year}
         </Link>
+        {categoryLabel(categoryName, yearData.year) !== categoryName && (
+          <span className="font-mono text-xs text-muted-foreground">Given as {categoryLabel(categoryName, yearData.year)}</span>
+        )}
       </div>
 
       <div className="px-3 py-2 space-y-0.5">
@@ -342,9 +346,10 @@ function YearBlock({
             isConsideration
           />
         ))}
-        {yearData.winner && (
+        {yearData.winner && [yearData.winner, ...(yearData.tiedWinners ?? [])].map((w, i) => (
           <NomineeRow
-            nominee={yearData.winner}
+            key={`win-${i}`}
+            nominee={w}
             isWinner={true}
             isActing={isActing}
             categoryGroup={categoryGroup}
@@ -352,7 +357,7 @@ function YearBlock({
             awardContexts={yearData.awardContexts}
             hasRichPick={true}
           />
-        )}
+        ))}
         {yearData.nominees.map((nominee, i) => (
           <NomineeRow
             key={i}

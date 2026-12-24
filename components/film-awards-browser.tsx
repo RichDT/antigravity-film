@@ -1,4 +1,5 @@
 'use client';
+import { categoryLabel } from "@/lib/category-label";
 import { CARD_TONE } from "@/components/admit-one/card-tone";
 import { HexIcon } from "@/components/admit-one/hex-icon";
 import { groupIcon } from "@/components/person/group-icons";
@@ -102,7 +103,7 @@ export function FilmAwardsBrowser({ groupedNoms }: Props) {
                           <h4 className="font-display text-xl font-extrabold uppercase leading-[0.95]">
                             {nom.unlinkedCategory ? nom.category_name : (
                               <Link href={`/categories/${slugify(nom.category_name)}`} className="touch-target hover:underline">
-                                {nom.category_name}
+                                {categoryLabel(nom.category_name, nom.year)}
                               </Link>
                             )}
                           </h4>

@@ -450,11 +450,13 @@ function CategoryCard({ category, index }: { category: Category; index: number }
     <div className={`stock rounded-[14px] overflow-hidden ${tone.card} animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both`} style={{ animationDelay: `${index * 50}ms` }}>
       <Link href={`/categories/${category.name.toLowerCase().replace(/[\s\W]+/g, "-").replace(/^-+|-+$/g, "")}`} className={`px-4 pt-4 pb-3 border-b-2 border-dashed ${tone.top} ${tone.hover} flex items-center gap-2.5 transition-colors`}>
         <HexIcon icon={Icon} tone={tone.icon} />
-        <h3 className="font-display text-2xl font-black uppercase leading-none">{category.name}</h3>
+        <h3 className="font-display text-2xl font-black uppercase leading-none">{category.label ?? category.name}</h3>
       </Link>
 
       <div className="p-2 space-y-0.5">
-        {category.winner && <NomineeRow nominee={category.winner} isWinner={true} isActing={isActing} category={category} />}
+        {category.winner && [category.winner, ...(category.tiedWinners ?? [])].map((w, i) => (
+          <NomineeRow key={`win-${i}`} nominee={w} isWinner={true} isActing={isActing} category={category} />
+        ))}
 
         {category.nominees.length > 0 && category.winner && (
           <div className="border-t-2 border-dotted border-perforation mx-3 my-1" />

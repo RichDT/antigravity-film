@@ -1,5 +1,6 @@
 'use client';
 
+import { categoryLabel } from "@/lib/category-label";
 import { CARD_TONE } from "@/components/admit-one/card-tone";
 import React, { useState } from 'react';
 import Link from 'next/link';
@@ -113,7 +114,7 @@ export function PersonAwardsBrowser({ groupedNoms, wide = false }: Props) {
                           <h4 className="font-display text-xl uppercase leading-[0.95] font-bold">
                             {nom.hasRichPick ? (
                               <Link href={`/categories/${slugify(nom.category_name)}`} className="touch-target hover:underline">
-                                {nom.category_name}
+                                {categoryLabel(nom.category_name, nom.year)}
                               </Link>
                             ) : nom.category_name}
                           </h4>

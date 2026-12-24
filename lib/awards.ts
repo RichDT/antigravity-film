@@ -1,3 +1,4 @@
+import { categoryLabel } from './category-label';
 import { siblingCategory } from './award-merge';
 import { queryCached as query, query as queryUncached } from './db';
 import type { ConsiderationsByYear, YearStats } from './home-rank';
@@ -72,6 +73,8 @@ export interface Nominee {
 export interface YearData {
     year: number;
     winner: Nominee | null;
+    /** The other winners when Rich split the award (2006 Leading Actress: Mirren and Streep). */
+    tiedWinners?: Nominee[];
     nominees: Nominee[];
     guildOnlyNominees?: Nominee[];
     awardContexts?: Record<string, AwardPopoverContext>;
@@ -79,11 +82,15 @@ export interface YearData {
 
 export interface Category {
     name: string;
+    /** The name this year's award went by, when it differs from today's. */
+    label?: string;
     slug?: string;
     icon: string;
     group: string;
     description?: string;
     winner: (Nominee & { isWinner: true }) | null;
+    /** The other winners when Rich split the award. */
+    tiedWinners?: Nominee[];
     nominees: Nominee[];
     awardContexts?: Record<string, AwardPopoverContext>;
 }
@@ -926,7 +933,9 @@ export async function getYearsForCategory(categoryName: string): Promise<YearDat
             performances: actingPerformances
         };
 
-        if (r.win) {
+        if (r.win && yd.winner) {
+            (yd.tiedWinners ??= []).push({ ...nom, isWinner: true });
+        } else if (r.win) {
             yd.winner = { ...nom, isWinner: true };
         } else {
             yd.nominees.push(nom);
@@ -947,7 +956,7 @@ export async function getYearsForCategory(categoryName: string): Promise<YearDat
         for (const [yr, yd] of yearMap) {
             const films = new Set<number>();
             const performances = new Set<string>();
-            for (const nom of [...(yd.winner ? [yd.winner] : []), ...yd.nominees]) {
+            for (const nom of [...(yd.winner ? [yd.winner] : []), ...(yd.tiedWinners ?? []), ...yd.nominees]) {
                 const nomFilms = [nom.film_id, ...(nom.performances ?? []).map(p => p.film_id)].filter((f): f is number => !!f);
                 for (const f of nomFilms) films.add(f);
                 for (const c of nom.contributors ?? []) {
@@ -1108,6 +1117,7 @@ export async function getCategoriesForYear(year: number): Promise<Category[]> {
         if (!catMap.has(catName)) {
             catMap.set(catName, {
                 name: catName,
+                label: categoryLabel(catName, year),
                 slug: slugify(catName),
                 icon: CATEGORY_ICON_MAPPING[catName] || "trophy",
                 group: CATEGORY_GROUPS_MAPPING[catName] || "film",
@@ -1185,7 +1195,9 @@ export async function getCategoriesForYear(year: number): Promise<Category[]> {
             performances: actingPerformances
         };
 
-        if (r.win) {
+        if (r.win && cat.winner) {
+            (cat.tiedWinners ??= []).push({ ...nom, isWinner: true });
+        } else if (r.win) {
             cat.winner = { ...nom, isWinner: true };
         } else {
             cat.nominees.push(nom);

@@ -42,8 +42,10 @@ export function richWinnersByYear(years: YearData[]): RichWinnerYear[] {
   const byYear = new Map(settled.map(y => [y.year, y]));
   const out: RichWinnerYear[] = [];
   for (let yr = settled[0].year; yr <= settled[settled.length - 1].year; yr++) {
-    const w = byYear.get(yr)?.winner;
-    out.push({ year: yr, rich: w ? credit(w.name, w.film) : null });
+    const y = byYear.get(yr);
+    // a tie names every winner
+    const names = y?.winner ? [...new Set([y.winner, ...(y.tiedWinners ?? [])].map(w => credit(w.name, w.film)))] : [];
+    out.push({ year: yr, rich: names.length ? names.join("; ") : null });
   }
   return out;
 }
@@ -64,8 +66,8 @@ export function agreementRows(years: YearData[], categoryName: string, group: st
       const sections = (y?.awardContexts?.[org]?.sections ?? []).filter((s: any) => !s.shortlist && s.year == null);
       const winners = sections.flatMap((s: any) => s.nominees.filter((n: any) => n.isWinner));
       if (!y?.winner || winners.length === 0) { cells.push({ year: yr, state: "none" }); continue; }
-      const w: any = y.winner;
-      const badges = [w.otherOtherAwards, ...(w.performances ?? []).map((p: any) => p.badges)].filter(Boolean);
+      // in a tie, agreeing with either winner counts
+      const badges = [y.winner, ...(y.tiedWinners ?? [])].flatMap((w: any) => [w.otherOtherAwards, ...(w.performances ?? []).map((p: any) => p.badges)]).filter(Boolean);
       const won = badges.some((b: any) => b[org] === "won");
       decided++; if (won) agreed++;
       const theirs = winners.map((n: any) => credit(n.displayName, n.film)).join("; ");
