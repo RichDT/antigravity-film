@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BlankStamp, StubContent, Ticket, TicketLabel, TicketRows, pillClass } from "@/components/admit-one/ticket";
 
-export const metadata: Metadata = { title: "Page not found | Rich Picks" };
+export const metadata: Metadata = { title: "Page not found | Rich Picks", alternates: { canonical: null } };
 
 /** A ticket whose stamp was never struck. */
 export default function NotFound() {

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Trophy, Film, Clapperboard, Award, Music, Scissors, Sparkles, PenTool, Palette, Globe, FileText, Wand2, Brush, Camera, Volume2, FileVideoCamera, UserStar, BookOpen, Theater, Shirt, MirrorRound, Piano, MicVocal, Headphones, SlidersHorizontal } from "lucide-react";
 import type { Metadata } from "next";
 import { queryCached as query } from "@/lib/db";
-import { getFilmHead } from "@/lib/page-heads";
+import { getFilmHead, pageId } from "@/lib/page-heads";
 import {
   CATEGORY_ICON_MAPPING,
   CATEGORY_GROUPS_MAPPING,
@@ -108,8 +108,8 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function FilmPage(props: Props) {
   const params = await props.params;
-  const filmId = parseInt(params.id, 10);
-  if (isNaN(filmId)) return notFound();
+  const filmId = pageId(params.id);
+  if (!filmId) return notFound();
 
   const [filmRes, nomRes, crewRes, reviewRes, reverseMap, undividedScreenplay, screenplaySources] = await Promise.all([
     query(`

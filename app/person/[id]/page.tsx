@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import type { Metadata } from "next";
 import { queryCached as query } from "@/lib/db";
-import { getPersonHead } from "@/lib/page-heads";
+import { getPersonHead, pageId } from "@/lib/page-heads";
 import {
   CATEGORY_ICON_MAPPING,
   CATEGORY_GROUPS_MAPPING,
@@ -127,8 +127,8 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function PersonPage(props: Props) {
   const params = await props.params;
-  const personId = parseInt(params.id, 10);
-  if (isNaN(personId)) return notFound();
+  const personId = pageId(params.id);
+  if (!personId) return notFound();
 
   const ALL_RP_CATEGORIES = Object.keys(CATEGORY_GROUPS_MAPPING);
 
