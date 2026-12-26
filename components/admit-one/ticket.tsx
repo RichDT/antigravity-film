@@ -253,7 +253,8 @@ export function GradeStamp({ grade, seed = seedOf(grade), font = 96, className }
           {/* a small stamp is cut with fewer, bolder lines */}
           <rect width="100" height={HEX_H} fill="#fff" />
           <SmallCuts colour="#000" edge={1.9} line={1} />
-        </> : <image href={APERTURE_ART} x="-75" width="250" height={HEX_H} />}
+          {/* placed at 10 times its size and scaled back: Safari draws the art at the size given, and would blur it */}
+        </> : <image href={APERTURE_ART} x="-750" width="2500" height={HEX_H * 10} transform="scale(0.1)" />}
       </mask>
       <PrintedHexagon small={small} />
       {(split ? [UPPER_HALF, LOWER_HALF] : [HEX]).map((shape, i) => (
