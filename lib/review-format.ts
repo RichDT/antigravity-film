@@ -8,6 +8,7 @@
 //   • people's names are linked when they match a person in the database
 //   • common foreign-language borrowings (début, magnum opus…) are italicized
 import { queryCached as query } from '@/lib/db'
+import { type ReviewSource, orderedSources, findSource } from '@/lib/review-sources'
 
 export type ReviewSegment = { text: string; italic?: boolean; href?: string }
 
@@ -95,7 +96,8 @@ function parseMarkup(raw: string): { text: string; em: { start: number; end: num
   return { text, em, map }
 }
 
-export async function formatReview(raw: string, opts: { filmTitle: string }): Promise<ReviewFormatResult> {
+/** `sources` is the review's reference list: an APA citation that matches one links to its entry (#ref-N). */
+export async function formatReview(raw: string, opts: { filmTitle: string; sources?: ReviewSource[] }): Promise<ReviewFormatResult> {
   const { text, em, map } = parseMarkup(raw)
   const toks = tokenize(text)
   const ranges: Range[] = []
@@ -334,6 +336,17 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
     if (NOT_ITALIC.has(w)) continue
     const re = new RegExp(`(?<![\\p{L}\\p{N}])${escape(w)}(?![\\p{L}\\p{N}])`, 'giu')
     for (const m of text.matchAll(re)) ranges.push({ start: m.index!, end: m.index! + m[0].length, italic: true, priority: 0 })
+  }
+
+  // ── 4b. APA source citations that match the review's reference list link to their entry ──
+  if (opts.sources?.length) {
+    const ordered = orderedSources(opts.sources)
+    for (const m of text.matchAll(new RegExp(`(\\(|;[ \\t]*)(${SURNAME})((?:[ \\t]+et al\\.|[ \\t]+(?:and|&)[ \\t]+${SURNAME})?,[ \\t]*)${YEAR}([a-z]?)(?=[ \\t]*[;)])`, 'gu'))) {
+      const ref = findSource(ordered, m[2], m[4], m[5])
+      if (!ref) continue
+      const start = m.index! + m[1].length
+      ranges.push({ start, end: m.index! + m[0].length, italic: false, href: `#${ref.id}`, priority: 10 })
+    }
   }
 
   // ── 5. Resolve overlaps (higher priority, then longer, wins) and emit ─────

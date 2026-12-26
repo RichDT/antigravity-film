@@ -5,6 +5,8 @@ import { pasteAsReviewMarkup } from '@/lib/paste-markup';
 import { useRouter } from 'next/navigation'
 import { AdminHeader } from '@/components/admin/AdminHeader'
 import { QuoteField } from '@/components/admin/QuoteField'
+import { SourcesEditor } from '@/components/admin/SourcesEditor'
+import type { ReviewSource } from '@/lib/review-sources'
 import { HexIcon } from '@/components/admit-one/hex-icon'
 import { HexGrade } from '@/components/admit-one/ticket'
 import {
@@ -165,6 +167,7 @@ export default function AdminReviewForm() {
   const [grade, setGrade] = useState('')
   const [reviewText, setReviewText] = useState('')
   const [pullQuote, setPullQuote] = useState('')
+  const [sources, setSources] = useState<ReviewSource[]>([])
   const reviewRef = useRef<HTMLTextAreaElement>(null)
   const [selectedCategories, setSelectedCategories] = useState<SelectedCategory[]>([])
 
@@ -287,6 +290,7 @@ export default function AdminReviewForm() {
           grade: grade || null,
           reviewText: reviewText || null,
           pullQuote: pullQuote || null,
+          sources,
           considerations: selectedCategories.map(c => ({
             name: c.name,
             details: c.details.filter(d => d.trim() !== ''),
@@ -525,6 +529,7 @@ export default function AdminReviewForm() {
             <div className="mt-4">
               <QuoteField review={reviewText} value={pullQuote} onChange={setPullQuote} reviewRef={reviewRef}
                 className="stock border border-border rounded-[10px] placeholder:text-ink-muted/60 focus:outline-none focus:ring-2 focus:ring-primary w-full px-4 py-3 resize-y" />
+              <div className="mt-4"><SourcesEditor value={sources} onChange={setSources} review={reviewText} /></div>
             </div>
           )}
         </div>

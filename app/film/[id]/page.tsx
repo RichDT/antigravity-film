@@ -30,6 +30,8 @@ import { ReviewDisclosure, ReviewToggle } from "@/components/film/ReviewDisclosu
 import { ReviewInitial } from "@/components/film/ReviewInitial";
 import { Ticket, TicketLabel, TicketRows, SectionHeading, pillClass, StubContent, GradeLine, GradeStamp, GradeStampWide } from "@/components/admit-one/ticket";
 import { formatReview } from "@/lib/review-format";
+import { cleanSources } from "@/lib/review-sources";
+import { ReviewReferences } from "@/components/film/ReviewReferences";
 import { getUndividedScreenplayCanonicals, getScreenplaySources, screenplayBucket, NEUTRAL_SCREENPLAY } from "@/lib/screenplay-source";
 import { displayYears, foldSiblings } from "@/lib/award-merge";
 import { filmsData as filmsRawData } from "@/lib/films-data";
@@ -197,7 +199,7 @@ export default async function FilmPage(props: Props) {
     ORDER BY c.year DESC, (o.short_name = 'Rich Picks') DESC, n.win DESC, o.short_name ASC
   `, [filmId]),
     query(`SELECT person_id, crew_role FROM film_crew WHERE film_id = $1`, [filmId]),
-    query(`SELECT grade, review_text, pull_quote FROM reviews WHERE film_id = $1`, [filmId]),
+    query(`SELECT grade, review_text, pull_quote, sources FROM reviews WHERE film_id = $1`, [filmId]),
     getReverseCanonicalMap(),
     getUndividedScreenplayCanonicals(),
     getScreenplaySources([filmId]),
@@ -209,7 +211,8 @@ export default async function FilmPage(props: Props) {
   // DB reviews table is the authoritative grade source; films.json is fallback for legacy data
   const dbGrade = reviewRes.rows[0]?.grade || "";
   const reviewText: string = (reviewRes.rows[0]?.review_text || "").trim();
-  const reviewSegments = reviewText ? (await formatReview(reviewText, { filmTitle: filmRes.rows[0]?.title ?? "" })).segments : [];
+  const reviewSources = cleanSources(reviewRes.rows[0]?.sources);
+  const reviewSegments = reviewText ? (await formatReview(reviewText, { filmTitle: filmRes.rows[0]?.title ?? "", sources: reviewSources })).segments : [];
   // Illuminated initial: the review's first letter moves out of the text onto a ticket stub
   let reviewInitial: string | null = null;
   const firstSeg = reviewSegments.find(seg => seg.text.trim());
@@ -668,7 +671,7 @@ export default async function FilmPage(props: Props) {
         </Ticket>
       </div>
 
-      <RichReviewSection filmId={filmId} rawText={reviewText} pullQuote={reviewRes.rows[0]?.pull_quote ?? ""}>
+      <RichReviewSection filmId={filmId} rawText={reviewText} pullQuote={reviewRes.rows[0]?.pull_quote ?? ""} sources={reviewSources}>
         <p className="font-review text-[19px] leading-[1.75] text-foreground/90 whitespace-pre-line text-pretty">
           {reviewInitial && <ReviewInitial letter={reviewInitial} />}
           {reviewSegments.map((seg, i) => {
@@ -678,6 +681,7 @@ export default async function FilmPage(props: Props) {
               : <React.Fragment key={i}>{inner}</React.Fragment>;
           })}
         </p>
+        <ReviewReferences sources={reviewSources} />
       </RichReviewSection>
 
       <section aria-labelledby="award-history" className="flex flex-col gap-8">

@@ -1,6 +1,7 @@
 import { refreshSiteData } from '@/lib/refresh-site'
 import { formatReview } from '@/lib/review-format'
 import { quoteProblem } from '@/lib/review-quote'
+import { cleanSources } from '@/lib/review-sources'
 import { NextRequest, NextResponse } from 'next/server'
 import { query } from '@/lib/db'
 import { fetchWikipediaCrew } from '@/lib/wikipedia-crew'
@@ -19,7 +20,8 @@ const CREW_ROLE_MAP: Record<string, string> = {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
-    const { filmTitle, year, grade, reviewText, pullQuote, considerations } = body
+    const { filmTitle, year, grade, reviewText, pullQuote, sources, considerations } = body
+    const refs = cleanSources(sources)
 
     if (!filmTitle || !year) {
       return NextResponse.json({ error: 'Film title and year are required' }, { status: 400 })
@@ -56,14 +58,15 @@ export async function POST(request: NextRequest) {
     const cleanQuote = pullQuote?.trim() ? (await formatReview(pullQuote.trim(), { filmTitle: filmTitle.trim() })).correctedRaw : null
     if (grade || cleanReview) {
       await query(
-        `INSERT INTO reviews (film_id, grade, review_text, pull_quote)
-         VALUES ($1, $2, $3, $4)
+        `INSERT INTO reviews (film_id, grade, review_text, pull_quote, sources)
+         VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (film_id) DO UPDATE SET
            grade = COALESCE(EXCLUDED.grade, reviews.grade),
            review_text = COALESCE(EXCLUDED.review_text, reviews.review_text),
            pull_quote = COALESCE(EXCLUDED.pull_quote, reviews.pull_quote),
+           sources = COALESCE(EXCLUDED.sources, reviews.sources),
            updated_at = CURRENT_TIMESTAMP`,
-        [filmId, grade || null, cleanReview || null, cleanQuote]
+        [filmId, grade || null, cleanReview || null, cleanQuote, refs.length ? JSON.stringify(refs) : null]
       )
     }
 
