@@ -108,7 +108,7 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
   const plainSep = (a: Tok, b: Tok) => /^[ \t]+$/.test(text.slice(a.e, b.s)) || /^[ \t]*:[ \t]+$/.test(text.slice(a.e, b.s))
 
   // ── 1. Year-anchored title candidates ──────────────────────────────────────
-  type Anchor = { year: number; yearStart: number; close: number; backOnly: boolean; dir: 'fwd' | 'back'; startTok: number; candidates: { s: number; e: number }[]; fallback: { s: number; e: number } | null }
+  type Anchor = { year: number; yearStart: number; close: number; backOnly: boolean; dir: 'fwd' | 'back'; startTok: number; candidates: { s: number; e: number }[]; fallback: { s: number; e: number } | null; maybeSource?: boolean }
   const anchors: Anchor[] = []
   // Year markers: (2002) / (Creator [creator], 2021-present), [2015] inside parentheses,
   // and "Title, 2023)" closing a parenthetical
@@ -143,7 +143,19 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
     }
     return false
   }
+  // APA source citations cite an article, not a film: "(Bamigboye, 2026)", "(Smith et al., 2025)",
+  // "(Smith and Jones, 2025)", "(according to recent interviews; Bamigboye, 2026; Turkeltaub, 2026)".
+  // A year after "; " is always a source. One right after "(" may instead be a film's credits,
+  // "Some Like It Hot (Wilder and Diamond, 1959)", so that anchor is only flagged and decided
+  // once the database says whether the text before it is a film or a person.
+  const SURNAME = "\\p{Lu}[\\p{L}\\p{M}'’\\-]+"
+  const sourceYears = new Map<number, 'list' | 'lead'>()
+  for (const m of text.matchAll(new RegExp(`(\\(|;[ \\t]*)${SURNAME}(?:[ \\t]+et al\\.|[ \\t]+(?:and|&)[ \\t]+${SURNAME})?,[ \\t]*${YEAR}[a-z]?(?=[ \\t]*[;)])`, 'gu')))
+    sourceYears.set(m.index! + m[0].lastIndexOf(m[2]), m[1] === '(' ? 'lead' : 'list')
   for (const { open, close, year, yearStart, backOnly } of marks) {
+    const source = sourceYears.get(yearStart)
+    if (source === 'list') continue
+    const maybeSource = source === 'lead'
     const prev = tokIndexBefore(open)
     const prevTok = prev >= 0 ? toks[prev] : null
     // A title may end in an ellipsis that belongs to it: Say Anything... (1989)
@@ -169,7 +181,7 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
           else if (!MINOR.has(lower(toks[j].w))) break
         }
       }
-      anchors.push({ year, yearStart, close, backOnly, dir: 'fwd', startTok: first, candidates, fallback: end >= 0 ? { s: toks[first].s, e: toks[end].e } : null })
+      anchors.push({ year, yearStart, close, backOnly, dir: 'fwd', startTok: first, candidates, fallback: end >= 0 ? { s: toks[first].s, e: toks[end].e } : null, maybeSource })
     } else if (prevTok && touchesPrev) {
       // Title (Year) / Title (Creator [creator], Years) — title precedes
       const last = prev
@@ -189,7 +201,7 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
         // A run can't open on a lowercase minor word
         while (start < last && !isCap(toks[start].w)) start++
       }
-      anchors.push({ year, yearStart, close, backOnly, dir: 'back', startTok: last, candidates, fallback: start >= 0 ? { s: toks[start].s, e: toks[last].e + ellipsis.length } : null })
+      anchors.push({ year, yearStart, close, backOnly, dir: 'back', startTok: last, candidates, fallback: start >= 0 ? { s: toks[start].s, e: toks[last].e + ellipsis.length } : null, maybeSource })
     }
   }
 
@@ -286,8 +298,10 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
       knownTitles.set(text.slice(best.s, best.e), { href: best.href, official: best.official })
       // The cited year must match the film's year in the database
       if (best.year !== a.year) ranges.push({ start: a.yearStart, end: a.yearStart + 4, italic: false, priority: 5, replace: String(best.year) })
-    } else if (a.fallback && !(a.dir === 'back' && !a.backOnly && em.some(r => r.start > a.fallback!.e && r.end <= a.close))) {
-      // (in "Kidman’s Satine (*Moulin Rouge!*, 2001)" the title is the one inside)
+    } else if (a.fallback && !(a.dir === 'back' && !a.backOnly && em.some(r => r.start > a.fallback!.e && r.end <= a.close))
+      && !(a.maybeSource && (a.backOnly || personByName.has(fold(text.slice(a.fallback.s, a.fallback.e)))))) {
+      // (in "Kidman’s Satine (*Moulin Rouge!*, 2001)" the title is the one inside; an APA source
+      // citation after a person's name, or the source's own surname, isn't a title at all)
       ranges.push({ start: a.fallback.s, end: a.fallback.e, italic: true, priority: 3 })
       knownTitles.set(text.slice(a.fallback.s, a.fallback.e), {})
     }
