@@ -291,8 +291,8 @@ export function GradeStampSmall({ grade, seed, className }: { grade: string | nu
   return <GradeStamp grade={grade} seed={seed} font={118} className={className} />
 }
 
-/** The same stamps cut low and wide, for a grade on one line. `className` gives the font size; `pad` the room around it; `scale` enlarges its edges and engraving, for the share cards; `small` leaves out the inner printed line. */
-export function GradeStampWide({ grade, seed = seedOf(grade), className, pad = 'px-8 py-3', scale: k = 1, small, style }: { grade: string | null | undefined; seed?: number; className?: string; pad?: string; scale?: number; small?: boolean; style?: React.CSSProperties }) {
+/** The same stamps cut low and wide, for a grade on one line. `className` gives the font size; `pad` the room around it; `scale` enlarges its edges and engraving, for the share cards; `small` leaves out the inner printed line; `opening` sets the aperture's size, as the width of its art in em. */
+export function GradeStampWide({ grade, seed = seedOf(grade), className, pad = 'px-8 py-3', scale: k = 1, small, opening = 6.25, style }: { opening?: number; grade: string | null | undefined; seed?: number; className?: string; pad?: string; scale?: number; small?: boolean; style?: React.CSSProperties }) {
   const parts = gradeParts(grade), split = parts.length > 1, [a, b] = inks(parts)
   // the low hexagon's corners, `d` px in from its edge all round
   const pts = (d: number) => {
@@ -311,7 +311,7 @@ export function GradeStampWide({ grade, seed = seedOf(grade), className, pad = '
       {!small && line(5, 0.9, 'bg-ink/70')}
       <div aria-hidden className={cn(box, 'overflow-hidden text-transparent mix-blend-multiply')} style={{ clipPath: `polygon(${pts(0)})`, padding, transform: strike(61, 0.035, 1), ...worn }}>
         {/* the grade again, unseen, so the second colour starts at its slash */}
-        <div className={cn(box, 'isolate')} style={{ backgroundColor: a, padding, maskImage: `url(${APERTURE_ART})`, maskSize: '6.25em auto', maskPosition: 'center', maskRepeat: 'no-repeat' }}><GradeLine grade={grade} after={split ? b : undefined} /></div>
+        <div className={cn(box, 'isolate')} style={{ backgroundColor: a, padding, maskImage: `url(${APERTURE_ART})`, maskSize: `${opening}em auto`, maskPosition: 'center', maskRepeat: 'no-repeat' }}><GradeLine grade={grade} after={split ? b : undefined} /></div>
       </div>
       <div style={{ transform: strike(75, 0.03, 1.1), ...worn, maskImage: `linear-gradient(rgb(0 0 0 / 0.75) 0 0), ${WORN}`, maskSize: `auto, ${276 * k}px` }}><GradeLine grade={grade} /></div>
     </div>

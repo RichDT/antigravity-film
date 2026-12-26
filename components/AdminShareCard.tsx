@@ -1,5 +1,5 @@
 'use client'
-import { GradeStamp } from '@/components/admit-one/ticket'
+import { GradeStampWide } from '@/components/admit-one/ticket'
 import { PenStroke, PEN, RIBBON, pen, setByHand, typewriter } from '@/components/admit-one/typed-note'
 import { trimQuote } from '@/lib/review-quote'
 
@@ -55,13 +55,15 @@ function joinNames(names: string[]): string {
 // This is the single source of truth — used for both preview (scaled down) and download.
 // Admit One, as on the original share card: rose ticket stock on oxblood, the title in
 // Big Shoulders Display, Dir./Wri. on dotted rows, the quote, then the perforated stub
-// with the grade, stamped as on the homepage hero.
+// with the grade. A split grade sits on a diagonal, never shrunk onto one line.
 
 const INK = '#3a1418'
 const STOCK = '#f2dccf'
 const DISPLAY = "var(--font-big-shoulders), 'Big Shoulders Display', Impact, sans-serif"
 const MONO = "var(--font-plex-mono), 'IBM Plex Mono', monospace"
 const SITE = 'richpicks.app'
+
+function minus(g: string) { return g.replace(/-/g, '–') }
 
 /** The title's starting size: 200px, with long titles stepped down to stay within a few lines. */
 function titleSize(title: string, scale = 1): number {
@@ -171,6 +173,21 @@ function CardBody({ film, format, rows }: { film: FilmShareData; format: CardFor
 }
 const LABEL: React.CSSProperties = { textTransform: 'uppercase', letterSpacing: '.18em', fontSize: 20, opacity: 0.7, flex: 'none' }
 
+// Approximate advance widths in Big Shoulders Display Black, in em, for fitting the grade to the stub
+const GLYPH_EM: Record<string, number> = { '+': 0.56, '–': 0.5 }
+const SLASH_EM = 0.6 // the bar plus the space either side
+
+/** The grade as the low, wide stamp the homepage hero has on phones, in the same proportions, sized to fill the stub. */
+function CardGrade({ grade, seed, maxWidth, maxSize }: { grade: string; seed: number; maxWidth: number; maxSize: number }) {
+  const parts = gradeParts(grade).map(minus)
+  if (!parts.length) parts.push('—')
+  const em = parts.reduce((w, p) => w + [...p].reduce((x, ch) => x + (GLYPH_EM[ch] ?? 0.53), 0), 0) + SLASH_EM * (parts.length - 1)
+  const size = Math.floor(Math.min(maxSize, maxWidth / em))
+  // the phone hero's stamp, all of it enlarged alike from its 60px type
+  const k = size / 60
+  return <GradeStampWide grade={grade} seed={seed} scale={k} pad="" style={{ fontSize: size, padding: `${12 * k}px ${32 * k}px`, fontFamily: DISPLAY, fontVariationSettings: '"opsz" 72' }} />
+}
+
 export type CardFormat = 'story' | 'post'
 // Instagram sizes. A story keeps its content clear of the top and bottom ~250px, where the app draws its controls.
 const FORMATS: Record<CardFormat, { w: number; h: number; pad: string; stub: number; label: string; scale: number; quoteSize: number; titleWidth: number }> = {
@@ -207,8 +224,7 @@ function DownloadCard({ film, format = 'story' }: { film: FilmShareData; format?
         <div style={{ height: F.stub, padding: '0 72px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderRadius: '0 0 22px 22px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 28 }}>
             <small style={{ fontFamily: MONO, fontWeight: 500, fontSize: 20, letterSpacing: '.3em', writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>GRADE</small>
-            {/* the homepage hero's stamp */}
-            <GradeStamp grade={film.grade} seed={film.id} className={format === 'story' ? 'h-[290px] w-[251px]' : 'h-[264px] w-[229px]'} />
+            <CardGrade grade={film.grade} seed={film.id} maxWidth={335} maxSize={Math.round((F.stub - 80) / 1.4)} />
           </div>
           <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 12, fontSize: 24 }}>
             <span style={{ fontSize: 20, letterSpacing: '.25em', opacity: 0.7 }}>FULL REVIEW</span>
@@ -265,33 +281,10 @@ async function buildCardFontEmbedCSS(): Promise<string> {
 }
 
 /**
- * html-to-image copies an inline SVG as it stands: its images and the styles its classes give would be lost, so write
- * both into the stamp itself first. Neither changes how it looks on the page.
- */
-async function inlineStamp(node: HTMLElement) {
-  for (const el of node.querySelectorAll<SVGElement>('svg text, svg .mix-blend-multiply')) {
-    const { fontFamily, fontWeight, mixBlendMode } = getComputedStyle(el)
-    Object.assign(el.style, { fontFamily, fontWeight, mixBlendMode })
-  }
-  await Promise.all([...node.querySelectorAll('svg image')].map(async el => {
-    const href = el.getAttribute('href')
-    if (!href || href.startsWith('data:')) return
-    const blob = await (await fetch(href)).blob()
-    el.setAttribute('href', await new Promise<string>((res, rej) => {
-      const reader = new FileReader()
-      reader.onload = () => res(reader.result as string)
-      reader.onerror = rej
-      reader.readAsDataURL(blob)
-    }))
-  }))
-}
-
-/**
  * The card as a PNG. Safari starts loading the images inside a picture (the grade's colour and engraving, the paper)
  * only once the picture is drawn, so the first drawing can lack them: draw it again until it stops changing.
  */
 async function cardPng(node: HTMLElement, w: number, h: number): Promise<string> {
-  await inlineStamp(node)
   const fontEmbedCSS = await buildCardFontEmbedCSS()
   const img = new Image()
   img.src = await toSvg(node, { cacheBust: true, fontEmbedCSS })
