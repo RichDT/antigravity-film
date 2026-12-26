@@ -8,7 +8,7 @@ import Link from 'next/link'
 import { AdminHeader } from '@/components/admin/AdminHeader'
 import { ShareFilmSearch } from '@/components/AdminShareSearch'
 import { Download, Share2, Check, Loader2, Film } from 'lucide-react'
-import { toPng } from 'html-to-image'
+import { toSvg } from 'html-to-image'
 
 interface FilmShareData {
   id: number
@@ -183,7 +183,9 @@ function CardGrade({ grade, seed, maxWidth, maxSize }: { grade: string; seed: nu
   if (!parts.length) parts.push('—')
   const em = parts.reduce((w, p) => w + [...p].reduce((x, ch) => x + (GLYPH_EM[ch] ?? 0.53), 0), 0) + SLASH_EM * (parts.length - 1)
   const size = Math.floor(Math.min(maxSize, maxWidth / em))
-  return <GradeStampWide grade={grade} seed={seed} scale={2.5} pad="" style={{ fontSize: size, padding: '30px 64px', fontFamily: DISPLAY, fontVariationSettings: '"opsz" 72' }} />
+  // a lone letter gets more room at its sides, so the hexagon is never narrower than a regular one
+  const side = Math.max(64, Math.round((((size + 60) * 2) / Math.sqrt(3) - em * size) / 2))
+  return <GradeStampWide grade={grade} seed={seed} scale={2.5} pad="" style={{ fontSize: size, padding: `30px ${side}px`, fontFamily: DISPLAY, fontVariationSettings: '"opsz" 72' }} />
 }
 
 export type CardFormat = 'story' | 'post'
@@ -278,6 +280,31 @@ async function buildCardFontEmbedCSS(): Promise<string> {
   return parts.join('\n')
 }
 
+/**
+ * The card as a PNG. Safari starts loading the images inside a picture (the grade's colour and engraving, the paper)
+ * only once the picture is drawn, so the first drawing can lack them: draw it again until it stops changing.
+ */
+async function cardPng(node: HTMLElement, w: number, h: number): Promise<string> {
+  const fontEmbedCSS = await buildCardFontEmbedCSS()
+  const img = new Image()
+  img.src = await toSvg(node, { cacheBust: true, fontEmbedCSS })
+  await img.decode()
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d')!
+  let png = '', same = 0
+  for (let i = 0; i < 25 && same < 4; i++) {
+    if (i) await new Promise(r => setTimeout(r, 150))
+    ctx.clearRect(0, 0, w, h)
+    ctx.drawImage(img, 0, 0, w, h)
+    const next = canvas.toDataURL('image/png')
+    same = next === png ? same + 1 : 0
+    png = next
+  }
+  return png
+}
+
 // ─── Page shell ───────────────────────────────────────────────────────────────
 
 export default function AdminShareCard({ film }: { film: FilmShareData }) {
@@ -306,8 +333,7 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
     if (!downloadRef.current) return
     setDownloading(true)
     try {
-      const fontEmbedCSS = await buildCardFontEmbedCSS()
-      const dataUrl = await toPng(downloadRef.current, { cacheBust: true, pixelRatio: 1, fontEmbedCSS })
+      const dataUrl = await cardPng(downloadRef.current, F.w, F.h)
       const a = document.createElement('a')
       a.download = `${film.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${film.year}-${format}.png`
       a.href = dataUrl
