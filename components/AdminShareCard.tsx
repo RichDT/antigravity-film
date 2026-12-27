@@ -8,7 +8,7 @@ import Link from 'next/link'
 import { AdminHeader } from '@/components/admin/AdminHeader'
 import { ShareFilmSearch } from '@/components/AdminShareSearch'
 import { Download, Share2, Check, Loader2, Film } from 'lucide-react'
-import { toPng } from 'html-to-image'
+import { toSvg } from 'html-to-image'
 
 interface FilmShareData {
   id: number
@@ -177,13 +177,15 @@ const LABEL: React.CSSProperties = { textTransform: 'uppercase', letterSpacing: 
 const GLYPH_EM: Record<string, number> = { '+': 0.56, '–': 0.5 }
 const SLASH_EM = 0.6 // the bar plus the space either side
 
-/** The grade as Rich's stamp, as on the site's tickets, sized to fill the stub. */
+/** The grade as the low, wide stamp the homepage hero has on phones, in the same proportions, sized to fill the stub. */
 function CardGrade({ grade, seed, maxWidth, maxSize }: { grade: string; seed: number; maxWidth: number; maxSize: number }) {
   const parts = gradeParts(grade).map(minus)
   if (!parts.length) parts.push('—')
   const em = parts.reduce((w, p) => w + [...p].reduce((x, ch) => x + (GLYPH_EM[ch] ?? 0.53), 0), 0) + SLASH_EM * (parts.length - 1)
   const size = Math.floor(Math.min(maxSize, maxWidth / em))
-  return <GradeStampWide grade={grade} seed={seed} scale={2.5} pad="" style={{ fontSize: size, padding: '30px 64px', fontFamily: DISPLAY, fontVariationSettings: '"opsz" 72' }} />
+  // the phone hero's stamp, all of it enlarged alike from its 60px type
+  const k = size / 60
+  return <GradeStampWide grade={grade} seed={seed} scale={k} pad="" style={{ fontSize: size, padding: `${12 * k}px ${32 * k}px`, fontFamily: DISPLAY, fontVariationSettings: '"opsz" 72' }} />
 }
 
 export type CardFormat = 'story' | 'post'
@@ -222,7 +224,7 @@ function DownloadCard({ film, format = 'story' }: { film: FilmShareData; format?
         <div style={{ height: F.stub, padding: '0 72px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderRadius: '0 0 22px 22px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 28 }}>
             <small style={{ fontFamily: MONO, fontWeight: 500, fontSize: 20, letterSpacing: '.3em', writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}>GRADE</small>
-            <CardGrade grade={film.grade} seed={film.id} maxWidth={335} maxSize={F.stub - 140} />
+            <CardGrade grade={film.grade} seed={film.id} maxWidth={335} maxSize={Math.round((F.stub - 80) / 1.4)} />
           </div>
           <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 12, fontSize: 24 }}>
             <span style={{ fontSize: 20, letterSpacing: '.25em', opacity: 0.7 }}>FULL REVIEW</span>
@@ -278,6 +280,31 @@ async function buildCardFontEmbedCSS(): Promise<string> {
   return parts.join('\n')
 }
 
+/**
+ * The card as a PNG. Safari starts loading the images inside a picture (the grade's colour and engraving, the paper)
+ * only once the picture is drawn, so the first drawing can lack them: draw it again until it stops changing.
+ */
+async function cardPng(node: HTMLElement, w: number, h: number): Promise<string> {
+  const fontEmbedCSS = await buildCardFontEmbedCSS()
+  const img = new Image()
+  img.src = await toSvg(node, { cacheBust: true, fontEmbedCSS })
+  await img.decode()
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d')!
+  let png = '', same = 0
+  for (let i = 0; i < 25 && same < 4; i++) {
+    if (i) await new Promise(r => setTimeout(r, 150))
+    ctx.clearRect(0, 0, w, h)
+    ctx.drawImage(img, 0, 0, w, h)
+    const next = canvas.toDataURL('image/png')
+    same = next === png ? same + 1 : 0
+    png = next
+  }
+  return png
+}
+
 // ─── Page shell ───────────────────────────────────────────────────────────────
 
 export default function AdminShareCard({ film }: { film: FilmShareData }) {
@@ -306,8 +333,7 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
     if (!downloadRef.current) return
     setDownloading(true)
     try {
-      const fontEmbedCSS = await buildCardFontEmbedCSS()
-      const dataUrl = await toPng(downloadRef.current, { cacheBust: true, pixelRatio: 1, fontEmbedCSS })
+      const dataUrl = await cardPng(downloadRef.current, F.w, F.h)
       const a = document.createElement('a')
       a.download = `${film.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${film.year}-${format}.png`
       a.href = dataUrl
