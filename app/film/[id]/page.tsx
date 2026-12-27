@@ -39,6 +39,7 @@ import { isRankOnlyYear, getYearRanks } from "@/lib/year-rank";
 import { HexIcon } from "@/components/admit-one/hex-icon";
 import { ConsideringBanner } from "@/components/ConsideringBanner";
 import { RankLine } from "@/components/year/YearHeaderExtras";
+import { OTHER_NAMES } from "@/lib/person-lookup";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -363,12 +364,15 @@ export default async function FilmPage(props: Props) {
   // Rich's considerations for years whose Rich Picks nominations aren't set yet — shown in
   // Award History until the nominations replace them.
   const considRes = await query(`
-    SELECT c.consideration_id, c.year, d.name AS detail, c.character, cat.name AS category_name,
-           (SELECT p.person_id FROM people p WHERE p.name = d.name ORDER BY p.person_id LIMIT 1) AS person_id
+    SELECT c.consideration_id, c.year, coalesce(o.name, d.name) AS detail, c.character, cat.name AS category_name,
+           coalesce(x.person_id, o.person_id) AS person_id
     FROM considerations c
     JOIN categories cat USING (category_id)
     -- a detail can list several people ("A, B"), split like the year page does
     LEFT JOIN LATERAL unnest(string_to_array(c.detail, ', ')) AS d(name) ON true
+    LEFT JOIN LATERAL (SELECT p.person_id FROM people p WHERE p.name = d.name ORDER BY p.person_id LIMIT 1) x ON true
+    -- else by a nickname, or a name without its nickname, shown by the person's full name
+    LEFT JOIN LATERAL (SELECT n.person_id, n.name FROM (${OTHER_NAMES}) n WHERE x.person_id IS NULL AND n.lname = lower(d.name) ORDER BY n.person_id LIMIT 1) o ON true
     WHERE c.film_id = $1
       AND NOT EXISTS (
         SELECT 1 FROM nominations n

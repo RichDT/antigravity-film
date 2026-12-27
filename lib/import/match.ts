@@ -1,4 +1,5 @@
 import { query } from '@/lib/db';
+import { OTHER_NAMES } from '@/lib/person-lookup';
 
 /**
  * Matching imported films to ours: by normalised title (main, original, or any alternate title), then year
@@ -75,7 +76,10 @@ export async function matchFilms(items: MatchInput[]): Promise<(number | null)[]
        UNION
        SELECT n.film_id, lower(p.name) FROM nominations n JOIN categories c USING (category_id)
        JOIN nomination_people np USING (nomination_id) JOIN people p USING (person_id)
-       WHERE n.film_id = ANY($1) AND c.name IN ('Directing', 'Director')`, [ids]);
+       WHERE n.film_id = ANY($1) AND c.name IN ('Directing', 'Director')
+       UNION
+       SELECT fc.film_id, o.lname FROM film_crew fc JOIN (${OTHER_NAMES}) o USING (person_id)
+       WHERE fc.film_id = ANY($1) AND fc.crew_role = 'Director'`, [ids]);
     const dirs = new Map<number, Set<string>>();
     for (const r of rows) dirs.set(r.film_id, (dirs.get(r.film_id) ?? new Set()).add(normTitle(r.name)));
     for (const p of pending) {

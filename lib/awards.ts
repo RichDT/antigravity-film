@@ -2,6 +2,7 @@ import { groupNomineesByPeople } from "@/lib/nominee-groups";
 import { categoryLabel } from './category-label';
 import { siblingCategory } from './award-merge';
 import { queryCached as query, query as queryUncached } from './db';
+import { OTHER_NAMES } from './person-lookup';
 import type { ConsiderationsByYear, YearStats } from './home-rank';
 import { FESTIVAL_COLUMNS, type FestivalPremiere } from './release';
 
@@ -44,8 +45,9 @@ export interface NomineeContributor {
     isOscarBaftaName?: boolean;
 }
 
+/** The name with its nickname: Stefani ('Lady Gaga') Germanotta. `people.name` already holds that form, so every query shows it; this fills it in where it doesn't. */
 export function personDisplayName(p: { name: string; nickname?: string | null }): string {
-    if (!p.nickname) return p.name;
+    if (!p.nickname || p.name.includes(p.nickname)) return p.name;
     const spaceIdx = p.name.indexOf(' ');
     if (spaceIdx < 0) return `${p.name} ('${p.nickname}')`;
     return `${p.name.slice(0, spaceIdx)} ('${p.nickname}') ${p.name.slice(spaceIdx + 1)}`;
@@ -1609,6 +1611,14 @@ export async function getConsiderationsGrouped(year: number): Promise<Record<str
             [[...allNames]]
         );
         for (const p of pRes.rows as any[]) personIds[p.lname] = p.person_id;
+    }
+    // Someone listed by a nickname, or without it, is shown by their full name
+    const others = [...allNames].filter(n => !(n in personIds));
+    if (others.length > 0) {
+        const oRes = await queryUncached(`SELECT person_id, name, lname FROM (${OTHER_NAMES}) o WHERE lname = ANY($1) ORDER BY person_id DESC`, [others]);
+        const full = new Map<string, string>();
+        for (const p of oRes.rows as any[]) { full.set(p.lname, p.name); personIds[p.name.toLowerCase()] = p.person_id; }
+        for (const row of rows) row.detail = row.detail?.split(', ').map(n => full.get(n.toLowerCase()) ?? n).join(', ') ?? null;
     }
     for (const row of rows) row.personIds = personIds;
 

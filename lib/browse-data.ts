@@ -1,5 +1,6 @@
 // Read-only data for the /search filters and the /years page.
 import { queryCached as query } from "@/lib/db";
+import { OTHER_NAMES } from "@/lib/person-lookup";
 
 /** SQL conditions on a film `f` (with its review joined as `r`) for each of Rich's groups of films. */
 const RICH_NOM = `from nominations n join ceremonies c using (ceremony_id) join awards a on a.award_id = c.award_id
@@ -27,7 +28,7 @@ export const PEOPLE_SQL: Partial<Record<Show, string>> = {
   considering: `
     select p.person_id, k.film_id
       from (select k.*, cat.name as category from ${OPEN} and k.detail is not null) k
-      join (select lower(name) as name, min(person_id) as person_id from people group by 1) p on p.name = lower(k.detail)
+      join (select name, min(person_id) as person_id from (select lower(name) as name, person_id from people union all select lname, person_id from (${OTHER_NAMES}) o) a group by 1) p on p.name = lower(k.detail)
     union
     select fc.person_id, k.film_id
       from (select k.*, cat.name as category from ${OPEN}) k join film_crew fc on fc.film_id = k.film_id
