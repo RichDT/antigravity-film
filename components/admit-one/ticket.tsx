@@ -291,16 +291,22 @@ export function GradeStampSmall({ grade, seed, className }: { grade: string | nu
   return <GradeStamp grade={grade} seed={seed} font={118} className={className} />
 }
 
-/** The same stamps cut low and wide, for a grade on one line. `className` gives the font size; `pad` the room around it; `scale` enlarges its edges and engraving, for the share cards; `small` leaves out the inner printed line; `opening` sets the aperture's size, as the width of its art in em. */
-export function GradeStampWide({ grade, seed = seedOf(grade), className, pad = 'px-8 py-3', scale: k = 1, small, opening = 6.25, style }: { opening?: number; grade: string | null | undefined; seed?: number; className?: string; pad?: string; scale?: number; small?: boolean; style?: React.CSSProperties }) {
+/** How far (em) to move a letter so that its ink is centred, not the uneven space the font leaves around it. */
+const INK_LEAN: Record<string, number> = { B: -0.004, C: -0.003, D: -0.003, F: -0.01 }
+
+/** The same stamps cut low and wide, for a grade on one line. `className` gives the font size; `pad` the room around it; `scale` enlarges its edges and engraving, for the share cards; `small` leaves out the inner printed line. */
+export function GradeStampWide({ grade, seed = seedOf(grade), className, pad = 'px-8 py-3', scale: k = 1, small, style }: { grade: string | null | undefined; seed?: number; className?: string; pad?: string; scale?: number; small?: boolean; style?: React.CSSProperties }) {
   const parts = gradeParts(grade), split = parts.length > 1, [a, b] = inks(parts)
+  // a letter on its own gets a narrower stamp: on the big ones its aperture is smaller, so colour still shows either side,
+  // and all of them miss sideways by half as much, or the letter and the colour could drift visibly apart
+  const lone = !split && parts[0]?.length === 1, sideways = lone ? 0.5 : 1, opening = lone && !small ? 4.75 : 6.25
   // the low hexagon's corners, `d` px in from its edge all round
   const pts = (d: number) => {
     const tip = `${d * 1.12}px`, c = `calc(min(${22.4 * k}px, 0.36em) + ${d * 0.62}px)`
     return `${tip} 50%, ${c} ${d}px, calc(100% - ${c}) ${d}px, calc(100% - ${tip}) 50%, calc(100% - ${c}) calc(100% - ${d}px), ${c} calc(100% - ${d}px), ${tip} 50%`
   }
-  const strike = (n: number, off: number, deg: number) =>
-    `translate(${(miss(seed, n) * off).toFixed(3)}em, ${(miss(seed, n + 1) * off).toFixed(3)}em) rotate(${(miss(seed, n + 2) * deg).toFixed(2)}deg)`
+  const strike = (n: number, off: number, deg: number, from = 0) =>
+    `translate(${(from + miss(seed, n) * off * sideways).toFixed(3)}em, ${(miss(seed, n + 1) * off).toFixed(3)}em) rotate(${(miss(seed, n + 2) * deg).toFixed(2)}deg)`
   const WORN = 'url(/textures/stamp-worn.png)'
   const worn = { maskImage: WORN, maskSize: `${276 * k}px`, maskPosition: `${-40 * k}px ${-150 * k}px` }
   const box = cn('absolute inset-0 flex items-center justify-center', pad), padding = style?.padding
@@ -313,7 +319,7 @@ export function GradeStampWide({ grade, seed = seedOf(grade), className, pad = '
         {/* the grade again, unseen, so the second colour starts at its slash */}
         <div className={cn(box, 'isolate')} style={{ backgroundColor: a, padding, maskImage: `url(${APERTURE_ART})`, maskSize: `${opening}em auto`, maskPosition: 'center', maskRepeat: 'no-repeat' }}><GradeLine grade={grade} after={split ? b : undefined} /></div>
       </div>
-      <div style={{ transform: strike(75, 0.03, 1.1), ...worn, maskImage: `linear-gradient(rgb(0 0 0 / 0.75) 0 0), ${WORN}`, maskSize: `auto, ${276 * k}px` }}><GradeLine grade={grade} /></div>
+      <div style={{ transform: strike(75, 0.03, 1.1, lone ? INK_LEAN[parts[0]] ?? 0 : 0), ...worn, maskImage: `linear-gradient(rgb(0 0 0 / 0.75) 0 0), ${WORN}`, maskSize: `auto, ${276 * k}px` }}><GradeLine grade={grade} /></div>
     </div>
   )
 }
