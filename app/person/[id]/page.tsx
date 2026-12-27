@@ -523,7 +523,7 @@ export default async function PersonPage(props: Props) {
               </span>
 
               <div className="min-w-0 flex-1 text-center sm:text-left">
-                <h1 className={`font-display font-black uppercase leading-[0.85] text-balance [overflow-wrap:anywhere] sm:[overflow-wrap:normal] ${personDisplayName(person).length > 18 ? "text-5xl md:text-6xl" : "text-5xl md:text-7xl"}`}>
+                <h1 className={`font-display font-black uppercase ${/[()]/.test(personDisplayName(person)) ? "leading-none" : "leading-[0.85]"} text-balance [overflow-wrap:anywhere] sm:[overflow-wrap:normal] ${personDisplayName(person).length > 18 ? "text-5xl md:text-6xl" : "text-5xl md:text-7xl"}`}>
                   {personDisplayName(person)}
                 </h1>
                 {person.original_script_name && (

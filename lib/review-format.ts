@@ -8,6 +8,7 @@
 //   • people's names are linked when they match a person in the database
 //   • common foreign-language borrowings (début, magnum opus…) are italicized
 import { queryCached as query } from '@/lib/db'
+import { OTHER_NAMES } from '@/lib/person-lookup'
 import { type ReviewSource, orderedSources, findSource } from '@/lib/review-sources'
 
 export type ReviewSegment = { text: string; italic?: boolean; href?: string }
@@ -232,7 +233,7 @@ export async function formatReview(raw: string, opts: { filmTitle: string; sourc
   const titleKeys = new Set<string>()
   for (const a of anchors) for (const c of a.candidates) titleKeys.add(fold(text.slice(c.s, c.e)))
   for (const r of em) titleKeys.add(fold(text.slice(r.start, r.end)))
-  const [filmRes, peopleRes] = await Promise.all([
+  const [filmRes, peopleRes, otherRes] = await Promise.all([
     titleKeys.size
       ? // English title, original-language title, or another release title; `cited` is the
       // spelling that matched, so a cited original title is kept rather than swapped for English
@@ -247,6 +248,9 @@ export async function formatReview(raw: string, opts: { filmTitle: string; sourc
                GROUP BY p.person_id, p.name
                ORDER BY ${FOLD_SQL('p.name')}, count(np.nomination_id) DESC, p.person_id`, [[...new Set(nameCands.map(c => c.key))]])
       : Promise.resolve({ rows: [] as any[] }),
+    nameCands.length
+      ? query(`SELECT person_id, ${FOLD_SQL('lname')} AS key FROM (${OTHER_NAMES}) o WHERE ${FOLD_SQL('lname')} = ANY($1) ORDER BY person_id DESC`, [[...new Set(nameCands.map(c => c.key))]])
+      : Promise.resolve({ rows: [] as any[] }),
   ])
   const filmsByTitle = new Map<string, { id: number; year: number; title: string }[]>()
   for (const f of filmRes.rows as any[]) {
@@ -254,7 +258,9 @@ export async function formatReview(raw: string, opts: { filmTitle: string; sourc
     if (!filmsByTitle.has(k)) filmsByTitle.set(k, [])
     if (!filmsByTitle.get(k)!.some(x => x.id === f.film_id)) filmsByTitle.get(k)!.push({ id: f.film_id, year: f.release_year, title: f.cited })
   }
-  const personByName = new Map<string, { id: number; name: string }>()
+  const personByName = new Map<string, { id: number; name?: string }>()
+  // A nickname, or a name without its nickname, links to the person but stays as Rich wrote it
+  for (const p of otherRes.rows as any[]) personByName.set(p.key, { id: p.person_id })
   for (const p of peopleRes.rows as any[]) personByName.set(p.lname, { id: p.person_id, name: p.name })
 
   const own = opts.filmTitle ? fold(opts.filmTitle) : null
