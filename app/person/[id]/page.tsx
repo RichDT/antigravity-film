@@ -198,8 +198,13 @@ export default async function PersonPage(props: Props) {
   const screenplaySources = await getScreenplaySources(
     rawNominations.filter((r: any) => r.cat_canonical_id && undividedScreenplay.has(Number(r.cat_canonical_id))).map((r: any) => r.film_id));
 
+  // Where Rich gave a separate short documentary award, the other bodies' joins his entry
+  const shortDocs = new Set(rawNominations.filter((r: any) => r.org_name === 'Rich Picks' && r.category_name === 'Documentary Short').map((r: any) => r.film_id));
+  const shortDocAwards = shortDocs.size ? (await getRPCategoryMappingsBatch(['Documentary Short'])).get('Documentary Short') : undefined;
+
   const nominationsMap = new Map();
   const canonicalNameOf = (r: any): string => {
+    if (shortDocs.has(r.film_id) && shortDocAwards?.has(r.cat_canonical_id)) return 'Documentary Short';
     const org = (r.org_name || "").toUpperCase();
     // Resolve to an RP canonical name via the DB-driven reverse map.
     // For Rich Picks rows, the category name is already canonical.

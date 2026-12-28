@@ -366,7 +366,7 @@ function YearBlock({
                 isActing={isActing}
                 categoryGroup={categoryGroup}
                 categoryName={categoryName}
-                awardContexts={yearData.awardContexts}
+                awardContexts={award.awardContexts}
                 hasRichPick={true}
               />
             ))}

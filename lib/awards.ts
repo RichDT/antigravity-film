@@ -82,7 +82,7 @@ export interface YearData {
     guildOnlyNominees?: Nominee[];
     awardContexts?: Record<string, AwardPopoverContext>;
     /** Awards given separately that year but covered by this category (2006 Documentary Short). */
-    parts?: { name: string; winner: Nominee | null; tiedWinners?: Nominee[]; nominees: Nominee[] }[];
+    parts?: { name: string; winner: Nominee | null; tiedWinners?: Nominee[]; nominees: Nominee[]; awardContexts?: Record<string, AwardPopoverContext> }[];
 }
 
 export interface Category {
@@ -457,7 +457,8 @@ export async function getReverseCanonicalMap(): Promise<Map<number, string>> {
         JOIN canonical_categories rp ON rp.canonical_category_id = m.rp_canonical_id
         JOIN organizations o ON rp.organization_id = o.organization_id
         WHERE o.short_name = 'Rich Picks' AND m.match_type = 'exact'
-          AND rp.name <> 'Ensemble' -- given only in 2006: cast awards stay with Live-Action Feature on film and person pages
+          -- given only in 2006, so other years' cast and short documentary awards keep their usual places
+          AND rp.name NOT IN ('Ensemble', 'Documentary Short')
     `);
     const map = new Map<number, string>();
     for (const r of res.rows) {
@@ -857,7 +858,10 @@ export async function getYearsForCategory(categoryName: string): Promise<YearDat
     // PERF: Pre-fetch ALL external award data for this category in one query,
     // then compute badges in-memory per nominee instead of one DB call each.
     // The category's mappings decide which external nominations to fetch, so they load first
-    const rpMappings = await getRPCategoryMappings(categoryName);
+    const partNames = partsOf(categoryName);
+    const mappingsByName = await getRPCategoryMappingsBatch([categoryName, ...partNames]);
+    const rpMappings = mappingsByName.get(categoryName) ?? new Map<number, 'exact' | 'slant'>();
+    const partIds = partNames.flatMap(p => [...(mappingsByName.get(p)?.keys() ?? [])]);
     const [richRes, externalBatch] = await Promise.all([
         query(`
             SELECT
@@ -882,8 +886,8 @@ export async function getYearsForCategory(categoryName: string): Promise<YearDat
             WHERE o.short_name = 'Rich Picks' AND cat.name = ANY($1::text[])
             GROUP BY c.year, cat.name, n.win, n.nomination_id, n.notes, f.film_id, f.title
             ORDER BY c.year DESC
-        `, [[categoryName, ...partsOf(categoryName)]]),
-        getExternalAwardsForCategory(categoryName, [...rpMappings.keys()]),
+        `, [[categoryName, ...partNames]]),
+        getExternalAwardsForCategory(categoryName, [...rpMappings.keys(), ...partIds]),
     ]);
 
     const res = richRes;
@@ -941,7 +945,7 @@ export async function getYearsForCategory(categoryName: string): Promise<YearDat
                 peopleNames.push(`${first} ${p.lastName}`);
             }
         }
-        const badges = computeBadgesFromBatch(externalBatch, filmIds, peopleIds, categoryName, rpMappings, r.song_title, peopleNames, r.year);
+        const badges = computeBadgesFromBatch(externalBatch, filmIds, peopleIds, r.category_name, mappingsByName.get(r.category_name) ?? rpMappings, r.song_title, peopleNames, r.year);
 
         // For acting: always include performances and compute per-film badges so
         // the UI can clearly associate each badge with the correct film.
@@ -988,6 +992,7 @@ export async function getYearsForCategory(categoryName: string): Promise<YearDat
     // Attach per-year popover contexts so the UI can render interactive badges.
     for (const [yr, yd] of yearMap) {
         yd.awardContexts = buildAwardContextsFromBatch(externalBatch, categoryName, rpMappings, yr);
+        for (const part of yd.parts ?? []) part.awardContexts = buildAwardContextsFromBatch(externalBatch, part.name, mappingsByName.get(part.name) ?? new Map(), yr);
     }
 
     // Build guild-only nominees (films/people nominated by other orgs but not Rich Picks).

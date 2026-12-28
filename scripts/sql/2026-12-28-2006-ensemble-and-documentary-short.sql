@@ -5,7 +5,7 @@
 -- /person/{3390,3391,3393,2878,3593,3592,3596,3598}, /, /years, /about, /search.
 begin;
 do $$
-declare ens int; doc int; ens_canon int; n int; r record;
+declare ens int; doc int; ens_canon int; doc_canon int; rp int; n int; r record;
 begin
   if exists (select 1 from categories where award_id = 1 and name in ('Ensemble', 'Documentary Short')) then
     raise exception 'already run';
@@ -14,12 +14,14 @@ begin
   insert into categories (award_id, name, introduced_year, retired_year) values (1, 'Ensemble', 2006, 2006) returning category_id into ens;
   insert into categories (award_id, name, introduced_year, retired_year) values (1, 'Documentary Short', 2006, 2006) returning category_id into doc;
 
-  -- Documentary Short belongs to today's Documentary; Ensemble is matched with the cast awards of SAG and the National Board of Review
-  insert into category_canonical_map (category_id, canonical_category_id) values (doc, 415);
-  insert into canonical_categories (organization_id, name)
-    select organization_id, 'Ensemble' from canonical_categories where canonical_category_id = 415 returning canonical_category_id into ens_canon;
-  insert into category_canonical_map (category_id, canonical_category_id) values (ens, ens_canon);
-  insert into category_mappings (rp_canonical_id, other_canonical_id, match_type) values (ens_canon, 430, 'exact'), (ens_canon, 1954, 'exact');
+  -- Ensemble is matched with the cast awards of SAG and the National Board of Review, Documentary Short with the Oscars' own.
+  -- Its place within today's Documentary is set in lib/category-label.ts.
+  select organization_id into rp from canonical_categories where canonical_category_id = 415;
+  insert into canonical_categories (organization_id, name) values (rp, 'Ensemble') returning canonical_category_id into ens_canon;
+  insert into canonical_categories (organization_id, name) values (rp, 'Documentary Short') returning canonical_category_id into doc_canon;
+  insert into category_canonical_map (category_id, canonical_category_id) values (ens, ens_canon), (doc, doc_canon);
+  insert into category_mappings (rp_canonical_id, other_canonical_id, match_type) values
+    (ens_canon, 430, 'exact'), (ens_canon, 1954, 'exact'), (doc_canon, 4, 'exact');
 
   -- Ensemble honors the film's cast as a whole, as the list gave it
   insert into nominations (ceremony_id, category_id, film_id, win) values

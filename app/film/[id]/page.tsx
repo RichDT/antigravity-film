@@ -257,7 +257,12 @@ export default async function FilmPage(props: Props) {
   const ALL_RP_CATEGORIES = Object.keys(GROUP_OF);
   const nominationsMap = new Map();
 
+  // Where Rich gave a separate short documentary award, the other bodies' joins his entry
+  const shortDoc = rawAllNominations.some((r: any) => r.org_name === 'Rich Picks' && r.category_name === 'Documentary Short');
+  const shortDocAwards = shortDoc ? await getRPCategoryMappings('Documentary Short') : null;
+
   const canonicalNameOf = (r: any): string => {
+    if (shortDocAwards?.has(r.cat_canonical_id)) return 'Documentary Short';
     let canonicalName = r.category_name;
     const org = (r.org_name || "").toUpperCase();
 
