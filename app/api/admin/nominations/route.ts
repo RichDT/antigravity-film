@@ -1,7 +1,7 @@
 import { refreshSiteData, scopeForNominations } from '@/lib/refresh-site'
 import { NextRequest, NextResponse } from 'next/server'
 import { query } from '@/lib/db'
-import { findPersonId } from '@/lib/person-lookup'
+import { createPerson, findPersonId } from '@/lib/person-lookup'
 
 // Which selections belong to the same nomination (Rich's rule): acting categories = one per performer,
 // song categories = one per song, every other category = one per film.
@@ -192,13 +192,7 @@ export async function POST(request: NextRequest) {
         if (found !== null) {
           personId = found
         } else {
-          const parts = name.split(/\s+/)
-          const insertP = await query(
-            `INSERT INTO people (name, first_name, last_name)
-             VALUES ($1, $2, $3) RETURNING person_id`,
-            [name, parts[0] || '', parts.length > 1 ? parts[parts.length - 1] : '']
-          )
-          personId = insertP.rows[0].person_id
+          personId = await createPerson(name)
         }
         for (const roleId of prior?.roleIds ?? [null]) {
           await query(
