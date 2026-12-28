@@ -3,7 +3,7 @@
 import { categoryLabel, pageCategory } from "@/lib/category-label";
 import { CARD_TONE } from "@/components/admit-one/card-tone";
 import React, { useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/site-link';
 import { OtherAwardsRow, RichPicksHexBadge } from "@/components/award-icons";
 import { HexIcon } from "@/components/admit-one/hex-icon";
 import { groupIcon } from "@/components/person/group-icons";

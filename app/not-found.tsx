@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/site-link";
 import { BlankStamp, StubContent, Ticket, TicketLabel, TicketRows, pillClass } from "@/components/admit-one/ticket";
 
 export const metadata: Metadata = { title: "Page not found | Rich Picks", alternates: { canonical: null } };

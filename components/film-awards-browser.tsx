@@ -6,7 +6,7 @@ import { groupIcon } from "@/components/person/group-icons";
 
 import React, { useState } from 'react';
 import { Sparkles } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/site-link';
 import { OtherAwardsRow, LinkedNamesList, RichPicksHexBadge } from "@/components/award-icons";
 import { formatNamesList } from "@/components/person-awards-browser";
 import { ExpandableGuildNominees } from "@/components/expandable-guild-nominees";

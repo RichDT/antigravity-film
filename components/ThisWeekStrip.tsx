@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/site-link';
 import { Ticket, Play, Tv, CalendarDays, ArrowDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { AnticipationFilm } from '@/lib/awards';
 import { FilmStatusIcons } from '@/components/community/FilmStatusControls';

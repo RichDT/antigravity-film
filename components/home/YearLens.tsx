@@ -5,7 +5,7 @@
 
 import { festivalPremiereLabel, type FestivalPremiere } from "@/lib/release";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/site-link";
 import { motion } from "framer-motion";
 import { ChevronRight, ChevronLeft, Trophy, Eye, Star, Ticket, CalendarDays, Clapperboard, Tv, CircleHelp, Play } from "lucide-react";
 import type { LucideIcon } from "lucide-react";

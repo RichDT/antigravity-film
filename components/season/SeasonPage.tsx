@@ -2,7 +2,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/site-link";
 import { ArrowLeft, CalendarDays, Clapperboard, CircleHelp, Eye } from "lucide-react";
 import { FestivalBadge, groupBySource } from "@/components/AnticipationBoard";
 import { MetaLinks } from "@/components/home/YearLens";

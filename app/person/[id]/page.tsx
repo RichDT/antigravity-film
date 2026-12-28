@@ -34,7 +34,7 @@ import {
 import { PersonAwardsBrowser } from "@/components/person-awards-browser";
 import { OtherAwardsRow } from "@/components/award-icons";
 import { BackButton } from "@/components/back-button";
-import Link from "next/link";
+import Link from "@/components/site-link";
 import { HexIcon } from "@/components/admit-one/hex-icon";
 import { PersonTickets, type PersonTicketItem } from "@/components/person/PersonTickets";
 import { isRankOnlyYear, getYearRanks } from "@/lib/year-rank";

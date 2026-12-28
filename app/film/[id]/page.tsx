@@ -23,7 +23,7 @@ import {
 import { ExpandableGuildNominees } from "@/components/expandable-guild-nominees";
 import { OtherAwardsRow, LinkedNamesList } from "@/components/award-icons";
 import { FilmAwardsBrowser } from "@/components/film-awards-browser";
-import Link from "next/link";
+import Link from "@/components/site-link";
 import { BackButton } from "@/components/back-button";
 import { FilmCommunity } from "@/components/community/FilmCommunity";
 import { RichReviewSection } from "@/components/film/RichReviewSection";

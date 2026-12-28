@@ -1,5 +1,5 @@
 import { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/site-link';
 import { Trophy, Film, Clapperboard, Camera, PenTool, Music, Scissors, User, Users, FileText, Sparkles, Globe, Wand2, Brush, FileVideoCamera, UserStar, BookOpen, Theater, Shirt, MirrorRound, Piano, MicVocal, Headphones, SlidersHorizontal } from "lucide-react";
 import { getAllCategories } from "@/lib/awards";
 import { HexIcon } from "@/components/admit-one/hex-icon";

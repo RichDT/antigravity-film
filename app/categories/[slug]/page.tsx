@@ -12,7 +12,7 @@ import { getConsiderationYears, getConsiderationsGrouped, getConsiderationAwards
 import { queryCached as query } from "@/lib/db";
 import type { ConsiderationYear } from "@/components/category-timeline";
 import React from "react";
-import Link from "next/link";
+import Link from "@/components/site-link";
 import { notFound } from "next/navigation";
 import {
   ChevronLeft,

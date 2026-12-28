@@ -3,7 +3,7 @@
 import { popoverFilmLed } from "@/lib/nominee-order";
 import React from "react";
 import { badgeLook, badgeState } from "@/components/admit-one/badge-looks";
-import Link from "next/link";
+import Link from "@/components/site-link";
 import { Trophy, Circle } from "lucide-react";
 import { AwardStatus, OtherAwards, AwardPopoverContext, AwardPopoverSection } from "@/lib/awards";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
