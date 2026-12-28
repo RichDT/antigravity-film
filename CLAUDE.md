@@ -57,7 +57,7 @@ Rich Picks Film Awards — a personal film criticism site tracking awards nomina
 PostgreSQL (Supabase) → lib/db.ts (query pool) → lib/awards.ts (queries + transforms) → app/*/page.tsx (Server Components, ISR) → components/ (Client Components for interactivity)
 ```
 
-**`lib/db.ts`** exports a single `query(sql, params?)` function backed by a `pg.Pool` (max 10 connections). Always use parameterized queries (`$1`, `$2`). Returns `{ rows: any[], rowCount: number }`.
+**`lib/db.ts`** exports a single `query(sql, params?)` function backed by a `pg.Pool` (max 3 connections per server copy, released after 5 idle seconds via `attachDatabasePool`, with a brief retry when the pooler's 200-connection limit turns one away). Don't raise the max: Vercel runs many copies at once. Always use parameterized queries (`$1`, `$2`). Returns `{ rows: any[], rowCount: number }`.
 
 **`lib/awards.ts`** (~1450 lines) is the central data layer. All DB reads for the public site go through here. It handles:
 - Fetching nominations, winners, and categories per year/person/film
@@ -117,6 +117,7 @@ Hexagon shape utility: `clip-hexagon` class (defined in globals.css as a clip-pa
 ### Component Conventions
 
 - Pages are async Server Components; interactive pieces are extracted into `"use client"` components passed data as props.
+- Import links from `@/components/site-link`, never `next/link`. It preloads a page only on hover, touch, or focus; Next's default preloads every visible link, which floods the database from link-heavy pages.
 - UI primitives live in `components/ui/` (Radix + shadcn wrappers). Use these rather than raw Radix.
 - `award-icons.tsx` is a client component rendering award badges with Radix Popover tooltips — it handles the full badge-to-popover rendering pipeline.
 - `lib/films-data.ts` loads `data/films.json` (a local flat list of Rich Picks-reviewed films used for fast client-side filtering on the homepage). This is separate from DB data.
