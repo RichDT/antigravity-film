@@ -1,7 +1,8 @@
 import React from "react";
 import { categoryLabel } from "@/lib/category-label";
+import { byLead, bySurname } from "@/lib/nominee-order";
 import { notFound } from "next/navigation";
-import { Trophy, Film, Clapperboard, Award, Music, Scissors, Sparkles, PenTool, Palette, Globe, FileText, Wand2, Brush, Camera, Volume2, FileVideoCamera, UserStar, BookOpen, Theater, Shirt, MirrorRound, Piano, MicVocal, Headphones, SlidersHorizontal } from "lucide-react";
+import { Trophy, Film, Clapperboard, Award, Music, Scissors, Sparkles, PenTool, Palette, Globe, FileText, Wand2, Brush, Camera, Volume2, FileVideoCamera, UserStar, Users, BookOpen, Theater, Shirt, MirrorRound, Piano, MicVocal, Headphones, SlidersHorizontal } from "lucide-react";
 import type { Metadata } from "next";
 import { queryCached as query } from "@/lib/db";
 import { getFilmHead, pageId } from "@/lib/page-heads";
@@ -22,7 +23,7 @@ import {
 import { ExpandableGuildNominees } from "@/components/expandable-guild-nominees";
 import { OtherAwardsRow, LinkedNamesList } from "@/components/award-icons";
 import { FilmAwardsBrowser } from "@/components/film-awards-browser";
-import Link from "next/link";
+import Link from "@/components/site-link";
 import { BackButton } from "@/components/back-button";
 import { FilmCommunity } from "@/components/community/FilmCommunity";
 import { RichReviewSection } from "@/components/film/RichReviewSection";
@@ -30,6 +31,8 @@ import { ReviewDisclosure, ReviewToggle } from "@/components/film/ReviewDisclosu
 import { ReviewInitial } from "@/components/film/ReviewInitial";
 import { Ticket, TicketLabel, TicketRows, SectionHeading, pillClass, StubContent, GradeLine, GradeStamp, GradeStampWide } from "@/components/admit-one/ticket";
 import { formatReview } from "@/lib/review-format";
+import { cleanSources } from "@/lib/review-sources";
+import { ReviewReferences } from "@/components/film/ReviewReferences";
 import { getUndividedScreenplayCanonicals, getScreenplaySources, screenplayBucket, NEUTRAL_SCREENPLAY } from "@/lib/screenplay-source";
 import { displayYears, foldSiblings } from "@/lib/award-merge";
 import { filmsData as filmsRawData } from "@/lib/films-data";
@@ -37,6 +40,7 @@ import { isRankOnlyYear, getYearRanks } from "@/lib/year-rank";
 import { HexIcon } from "@/components/admit-one/hex-icon";
 import { ConsideringBanner } from "@/components/ConsideringBanner";
 import { RankLine } from "@/components/year/YearHeaderExtras";
+import { OTHER_NAMES } from "@/lib/person-lookup";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -45,21 +49,21 @@ type Props = {
 const CATEGORY_GROUPS = [
   { id: "film", label: "Film", icons: ["film", "filevideo", "globe", "wand", "brush", "file"] },
   { id: "directing", label: "Directing & Editing", icons: ["clapperboard", "scissors"] },
-  { id: "acting", label: "Acting", icons: ["userstar", "user"] },
+  { id: "acting", label: "Acting", icons: ["userstar", "user", "users"] },
   { id: "writing", label: "Writing", icons: ["pentool", "bookopen"] },
   { id: "visual", label: "Visual", icons: ["camera", "theater", "shirt", "mirror", "sparkles"] },
   { id: "sound", label: "Sound & Music", icons: ["piano", "micvocal", "headphones", "sliders"] },
 ];
 
 // The shared mapping leaves out the shorts; without them a short's awards had no card here
-const GROUP_OF: Record<string, string> = { ...CATEGORY_GROUPS_MAPPING, "Live-Action Short": "film", "Animated Short": "film" };
+const GROUP_OF: Record<string, string> = { ...CATEGORY_GROUPS_MAPPING, "Live-Action Short": "film", "Animated Short": "film", "Documentary Short": "film" };
 
 function getCategoryIcon(iconName: string) {
   const icons: Record<string, React.ElementType> = {
     trophy: Trophy, clapperboard: Clapperboard, user: Award, camera: Camera,
     music: Music, scissors: Scissors, sparkles: Sparkles, pen: PenTool,
     palette: Palette, globe: Globe, file: FileText, wand: Wand2, brush: Brush, volume: Volume2,
-    film: Film, filevideo: FileVideoCamera, userstar: UserStar, pentool: PenTool,
+    film: Film, filevideo: FileVideoCamera, userstar: UserStar, users: Users, pentool: PenTool,
     bookopen: BookOpen, theater: Theater, shirt: Shirt, mirror: MirrorRound,
     piano: Piano, micvocal: MicVocal, headphones: Headphones, sliders: SlidersHorizontal,
   };
@@ -162,7 +166,7 @@ export default async function FilmPage(props: Props) {
       o.short_name as org_name,
       np.person_id,
       p.name as person_name,
-      p.is_inverted_name,
+      p.is_inverted_name, p.last_name,
       r.role_name as character_role,
       ccm.canonical_category_id as cat_canonical_id,
       (SELECT title FROM songs cs JOIN nomination_songs ns ON cs.song_id=ns.song_id WHERE ns.nomination_id = n.nomination_id LIMIT 1) as song_title,
@@ -197,7 +201,7 @@ export default async function FilmPage(props: Props) {
     ORDER BY c.year DESC, (o.short_name = 'Rich Picks') DESC, n.win DESC, o.short_name ASC
   `, [filmId]),
     query(`SELECT person_id, crew_role FROM film_crew WHERE film_id = $1`, [filmId]),
-    query(`SELECT grade, review_text, pull_quote FROM reviews WHERE film_id = $1`, [filmId]),
+    query(`SELECT grade, review_text, pull_quote, sources FROM reviews WHERE film_id = $1`, [filmId]),
     getReverseCanonicalMap(),
     getUndividedScreenplayCanonicals(),
     getScreenplaySources([filmId]),
@@ -209,7 +213,8 @@ export default async function FilmPage(props: Props) {
   // DB reviews table is the authoritative grade source; films.json is fallback for legacy data
   const dbGrade = reviewRes.rows[0]?.grade || "";
   const reviewText: string = (reviewRes.rows[0]?.review_text || "").trim();
-  const reviewSegments = reviewText ? (await formatReview(reviewText, { filmTitle: filmRes.rows[0]?.title ?? "" })).segments : [];
+  const reviewSources = cleanSources(reviewRes.rows[0]?.sources);
+  const reviewSegments = reviewText ? (await formatReview(reviewText, { filmTitle: filmRes.rows[0]?.title ?? "", sources: reviewSources })).segments : [];
   // Illuminated initial: the review's first letter moves out of the text onto a ticket stub
   let reviewInitial: string | null = null;
   const firstSeg = reviewSegments.find(seg => seg.text.trim());
@@ -229,7 +234,7 @@ export default async function FilmPage(props: Props) {
   const ranking = film.release_year && (grade || isRankOnlyYear(film.release_year)) ? (await getYearRanks(film.release_year)).get(filmId) ?? null : null;
   const topTenRank = grade && ranking && ranking.rank <= 10 ? ranking.rank : null;
 
-  // 2012–2014 have no grades on record: the ticket shows the film's rank in its year instead
+  // Few 2012–2014 films have grades: an ungraded one's ticket shows the film's rank in its year instead
   const yearRank = !grade ? ranking : null;
 
   const rawAllNominations = nomRes.rows;
@@ -253,7 +258,12 @@ export default async function FilmPage(props: Props) {
   const ALL_RP_CATEGORIES = Object.keys(GROUP_OF);
   const nominationsMap = new Map();
 
+  // Where Rich gave a separate short documentary award, the other bodies' joins his entry
+  const shortDoc = rawAllNominations.some((r: any) => r.org_name === 'Rich Picks' && r.category_name === 'Documentary Short');
+  const shortDocAwards = shortDoc ? await getRPCategoryMappings('Documentary Short') : null;
+
   const canonicalNameOf = (r: any): string => {
+    if (shortDocAwards?.has(r.cat_canonical_id)) return 'Documentary Short';
     let canonicalName = r.category_name;
     const org = (r.org_name || "").toUpperCase();
 
@@ -344,7 +354,7 @@ export default async function FilmPage(props: Props) {
           ?? entry.people.find((p: any) => p.id === r.person_id && (role == null || p.role == null));
         if (personObj && personObj.role == null && role != null) personObj.role = role;
         if (!personObj) {
-          personObj = { id: r.person_id, name: r.person_name, is_inverted: r.is_inverted_name, role: role, sources: [] };
+          personObj = { id: r.person_id, name: r.person_name, lastName: r.last_name, is_inverted: r.is_inverted_name, role: role, sources: [] };
           entry.people.push(personObj);
         }
         
@@ -360,12 +370,15 @@ export default async function FilmPage(props: Props) {
   // Rich's considerations for years whose Rich Picks nominations aren't set yet — shown in
   // Award History until the nominations replace them.
   const considRes = await query(`
-    SELECT c.consideration_id, c.year, d.name AS detail, c.character, cat.name AS category_name,
-           (SELECT p.person_id FROM people p WHERE p.name = d.name ORDER BY p.person_id LIMIT 1) AS person_id
+    SELECT c.consideration_id, c.year, coalesce(o.name, d.name) AS detail, c.character, cat.name AS category_name,
+           coalesce(x.person_id, o.person_id) AS person_id, x.last_name
     FROM considerations c
     JOIN categories cat USING (category_id)
     -- a detail can list several people ("A, B"), split like the year page does
     LEFT JOIN LATERAL unnest(string_to_array(c.detail, ', ')) AS d(name) ON true
+    LEFT JOIN LATERAL (SELECT p.person_id, p.last_name FROM people p WHERE p.name = d.name ORDER BY p.person_id LIMIT 1) x ON true
+    -- else by a nickname, or a name without its nickname, shown by the person's full name
+    LEFT JOIN LATERAL (SELECT n.person_id, n.name FROM (${OTHER_NAMES}) n WHERE x.person_id IS NULL AND n.lname = lower(d.name) ORDER BY n.person_id LIMIT 1) o ON true
     WHERE c.film_id = $1
       AND NOT EXISTS (
         SELECT 1 FROM nominations n
@@ -384,7 +397,7 @@ export default async function FilmPage(props: Props) {
   for (const c of considRes.rows) {
     const isActing = /actor|actress|performance/i.test(c.category_name);
     // character: the character's name for acting, the job elsewhere (e.g. Art Direction's Set decorator)
-    const person = c.detail ? { id: c.person_id ?? undefined, name: c.detail, role: c.character || null, sources: ['Rich Picks: considering'] } : null;
+    const person = c.detail ? { id: c.person_id ?? undefined, name: c.detail, lastName: c.last_name ?? undefined, role: c.character || null, sources: ['Rich Picks: considering'] } : null;
     const existing = Array.from(nominationsMap.values()).find((e: any) =>
       e.year === c.year && sameCategory(e.category_name, c.category_name) &&
       (!isActing || !person || e.people.some((p: any) => (person.id && p.id === person.id) || normName(p.name) === normName(person.name)))
@@ -408,6 +421,7 @@ export default async function FilmPage(props: Props) {
 
   foldSiblings(nominationsMap);
   const nominations = Array.from(nominationsMap.values());
+  for (const n of nominations as any[]) n.people.sort(bySurname);
   const considerationYears = [...new Set(nominations.filter((n: any) => n.considered && !n.hasRichPick).map((n: any) => n.year as number))].sort((a, b) => b - a);
   const totalNoms = nominations.filter(n => n.hasRichPick).length;
   const totalWins = nominations.filter(n => n.hasRichPick && n.win).length;
@@ -514,7 +528,7 @@ export default async function FilmPage(props: Props) {
         f.title AS film_title,
         n.win,
         np.person_id,
-        p.name AS person_name
+        p.name AS person_name, p.last_name
       FROM nominations n
       JOIN ceremonies c USING (ceremony_id)
       JOIN categories cat USING (category_id)
@@ -529,7 +543,7 @@ export default async function FilmPage(props: Props) {
       ORDER BY c.year, n.win DESC, f.title
     `, [rpCatNames, rpYears]);
 
-    type RPEntry = { film_id: number; film_title: string; win: boolean; people: Map<number, string> };
+    type RPEntry = { film_id: number; film_title: string; win: boolean; people: Map<number, { id: number; name: string; lastName?: string }> };
     const rpByCatYear = new Map<string, Map<string, RPEntry>>();
 
     for (const row of rpNomineesRes.rows) {
@@ -542,29 +556,27 @@ export default async function FilmPage(props: Props) {
       }
       const entry = nomMap.get(nomKey)!;
       if (row.win) entry.win = true;
-      if (row.person_id && row.person_name) entry.people.set(row.person_id, row.person_name);
+      if (row.person_id && row.person_name) entry.people.set(row.person_id, { id: row.person_id, name: row.person_name, lastName: row.last_name });
     }
 
     for (const [ctxKey, nomMap] of rpByCatYear) {
       const catName = ctxKey.split('||')[0];
       const isActingCat = catName.toLowerCase().includes('actor') || catName.toLowerCase().includes('actress');
 
-      const nominees: AwardPopoverNominee[] = Array.from(nomMap.values()).map(entry => {
-        const people = Array.from(entry.people.entries()).map(([id, name]) => ({ id, name }));
-        return {
+      // the winner first, then by what each line leads with: the actor, or elsewhere the film
+      const nominees: AwardPopoverNominee[] = Array.from(nomMap.values())
+        .map(entry => ({ ...entry, people: [...entry.people.values()].sort(bySurname) }))
+        .sort((a, b) => {
+          const lead = (e: typeof a) => ({ title: isActingCat ? undefined : e.film_title, people: e.people, film: e.film_title });
+          return Number(b.win) - Number(a.win) || byLead(lead(a), lead(b));
+        })
+        .map(entry => ({
           film: entry.film_title,
           filmId: entry.film_id,
-          displayName: isActingCat && people.length > 0
-            ? people.map(p => p.name).join(', ')
-            : entry.film_title,
-          personIds: people.map(p => p.id),
+          displayName: isActingCat && entry.people.length > 0 ? entry.people.map(p => p.name).join(', ') : entry.film_title,
+          personIds: entry.people.map(p => p.id),
           isWinner: entry.win,
-        };
-      });
-      nominees.sort((a, b) => {
-        if (a.isWinner !== b.isWinner) return a.isWinner ? -1 : 1;
-        return a.film.localeCompare(b.film);
-      });
+        }));
 
       rpContextMap.set(ctxKey, {
         orgDisplayName: 'Rich Picks',
@@ -668,7 +680,7 @@ export default async function FilmPage(props: Props) {
         </Ticket>
       </div>
 
-      <RichReviewSection filmId={filmId} rawText={reviewText} pullQuote={reviewRes.rows[0]?.pull_quote ?? ""}>
+      <RichReviewSection filmId={filmId} rawText={reviewText} pullQuote={reviewRes.rows[0]?.pull_quote ?? ""} sources={reviewSources}>
         <p className="font-review text-[19px] leading-[1.75] text-foreground/90 whitespace-pre-line text-pretty">
           {reviewInitial && <ReviewInitial letter={reviewInitial} />}
           {reviewSegments.map((seg, i) => {
@@ -678,6 +690,7 @@ export default async function FilmPage(props: Props) {
               : <React.Fragment key={i}>{inner}</React.Fragment>;
           })}
         </p>
+        <ReviewReferences sources={reviewSources} />
       </RichReviewSection>
 
       <section aria-labelledby="award-history" className="flex flex-col gap-8">

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/site-link";
 import { HelpCircle, MessageSquare } from "lucide-react";
 import { HexIcon } from "@/components/admit-one/hex-icon";
 import { FAQ } from "@/components/faq/FAQ";

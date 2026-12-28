@@ -8,6 +8,8 @@
 //   • people's names are linked when they match a person in the database
 //   • common foreign-language borrowings (début, magnum opus…) are italicized
 import { queryCached as query } from '@/lib/db'
+import { OTHER_NAMES } from '@/lib/person-lookup'
+import { type ReviewSource, orderedSources, findSource } from '@/lib/review-sources'
 
 export type ReviewSegment = { text: string; italic?: boolean; href?: string }
 
@@ -95,7 +97,8 @@ function parseMarkup(raw: string): { text: string; em: { start: number; end: num
   return { text, em, map }
 }
 
-export async function formatReview(raw: string, opts: { filmTitle: string }): Promise<ReviewFormatResult> {
+/** `sources` is the review's reference list: an APA citation that matches one links to its entry (#ref-N). */
+export async function formatReview(raw: string, opts: { filmTitle: string; sources?: ReviewSource[] }): Promise<ReviewFormatResult> {
   const { text, em, map } = parseMarkup(raw)
   const toks = tokenize(text)
   const ranges: Range[] = []
@@ -108,7 +111,7 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
   const plainSep = (a: Tok, b: Tok) => /^[ \t]+$/.test(text.slice(a.e, b.s)) || /^[ \t]*:[ \t]+$/.test(text.slice(a.e, b.s))
 
   // ── 1. Year-anchored title candidates ──────────────────────────────────────
-  type Anchor = { year: number; yearStart: number; close: number; backOnly: boolean; dir: 'fwd' | 'back'; startTok: number; candidates: { s: number; e: number }[]; fallback: { s: number; e: number } | null }
+  type Anchor = { year: number; yearStart: number; close: number; backOnly: boolean; dir: 'fwd' | 'back'; startTok: number; candidates: { s: number; e: number }[]; fallback: { s: number; e: number } | null; maybeSource?: boolean }
   const anchors: Anchor[] = []
   // Year markers: (2002) / (Creator [creator], 2021-present), [2015] inside parentheses,
   // and "Title, 2023)" closing a parenthetical
@@ -143,7 +146,19 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
     }
     return false
   }
+  // APA source citations cite an article, not a film: "(Bamigboye, 2026)", "(Smith et al., 2025)",
+  // "(Smith and Jones, 2025)", "(according to recent interviews; Bamigboye, 2026; Turkeltaub, 2026)".
+  // A year after "; " is always a source. One right after "(" may instead be a film's credits,
+  // "Some Like It Hot (Wilder and Diamond, 1959)", so that anchor is only flagged and decided
+  // once the database says whether the text before it is a film or a person.
+  const SURNAME = "\\p{Lu}[\\p{L}\\p{M}'’\\-]+"
+  const sourceYears = new Map<number, 'list' | 'lead'>()
+  for (const m of text.matchAll(new RegExp(`(\\(|;[ \\t]*)${SURNAME}(?:[ \\t]+et al\\.|[ \\t]+(?:and|&)[ \\t]+${SURNAME})?,[ \\t]*${YEAR}[a-z]?(?=[ \\t]*[;)])`, 'gu')))
+    sourceYears.set(m.index! + m[0].lastIndexOf(m[2]), m[1] === '(' ? 'lead' : 'list')
   for (const { open, close, year, yearStart, backOnly } of marks) {
+    const source = sourceYears.get(yearStart)
+    if (source === 'list') continue
+    const maybeSource = source === 'lead'
     const prev = tokIndexBefore(open)
     const prevTok = prev >= 0 ? toks[prev] : null
     // A title may end in an ellipsis that belongs to it: Say Anything... (1989)
@@ -169,7 +184,7 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
           else if (!MINOR.has(lower(toks[j].w))) break
         }
       }
-      anchors.push({ year, yearStart, close, backOnly, dir: 'fwd', startTok: first, candidates, fallback: end >= 0 ? { s: toks[first].s, e: toks[end].e } : null })
+      anchors.push({ year, yearStart, close, backOnly, dir: 'fwd', startTok: first, candidates, fallback: end >= 0 ? { s: toks[first].s, e: toks[end].e } : null, maybeSource })
     } else if (prevTok && touchesPrev) {
       // Title (Year) / Title (Creator [creator], Years) — title precedes
       const last = prev
@@ -189,7 +204,7 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
         // A run can't open on a lowercase minor word
         while (start < last && !isCap(toks[start].w)) start++
       }
-      anchors.push({ year, yearStart, close, backOnly, dir: 'back', startTok: last, candidates, fallback: start >= 0 ? { s: toks[start].s, e: toks[last].e + ellipsis.length } : null })
+      anchors.push({ year, yearStart, close, backOnly, dir: 'back', startTok: last, candidates, fallback: start >= 0 ? { s: toks[start].s, e: toks[last].e + ellipsis.length } : null, maybeSource })
     }
   }
 
@@ -218,7 +233,7 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
   const titleKeys = new Set<string>()
   for (const a of anchors) for (const c of a.candidates) titleKeys.add(fold(text.slice(c.s, c.e)))
   for (const r of em) titleKeys.add(fold(text.slice(r.start, r.end)))
-  const [filmRes, peopleRes] = await Promise.all([
+  const [filmRes, peopleRes, otherRes] = await Promise.all([
     titleKeys.size
       ? // English title, original-language title, or another release title; `cited` is the
       // spelling that matched, so a cited original title is kept rather than swapped for English
@@ -233,6 +248,9 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
                GROUP BY p.person_id, p.name
                ORDER BY ${FOLD_SQL('p.name')}, count(np.nomination_id) DESC, p.person_id`, [[...new Set(nameCands.map(c => c.key))]])
       : Promise.resolve({ rows: [] as any[] }),
+    nameCands.length
+      ? query(`SELECT person_id, ${FOLD_SQL('lname')} AS key FROM (${OTHER_NAMES}) o WHERE ${FOLD_SQL('lname')} = ANY($1) ORDER BY person_id DESC`, [[...new Set(nameCands.map(c => c.key))]])
+      : Promise.resolve({ rows: [] as any[] }),
   ])
   const filmsByTitle = new Map<string, { id: number; year: number; title: string }[]>()
   for (const f of filmRes.rows as any[]) {
@@ -240,7 +258,9 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
     if (!filmsByTitle.has(k)) filmsByTitle.set(k, [])
     if (!filmsByTitle.get(k)!.some(x => x.id === f.film_id)) filmsByTitle.get(k)!.push({ id: f.film_id, year: f.release_year, title: f.cited })
   }
-  const personByName = new Map<string, { id: number; name: string }>()
+  const personByName = new Map<string, { id: number; name?: string }>()
+  // A nickname, or a name without its nickname, links to the person but stays as Rich wrote it
+  for (const p of otherRes.rows as any[]) personByName.set(p.key, { id: p.person_id })
   for (const p of peopleRes.rows as any[]) personByName.set(p.lname, { id: p.person_id, name: p.name })
 
   const own = opts.filmTitle ? fold(opts.filmTitle) : null
@@ -286,8 +306,10 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
       knownTitles.set(text.slice(best.s, best.e), { href: best.href, official: best.official })
       // The cited year must match the film's year in the database
       if (best.year !== a.year) ranges.push({ start: a.yearStart, end: a.yearStart + 4, italic: false, priority: 5, replace: String(best.year) })
-    } else if (a.fallback && !(a.dir === 'back' && !a.backOnly && em.some(r => r.start > a.fallback!.e && r.end <= a.close))) {
-      // (in "Kidman’s Satine (*Moulin Rouge!*, 2001)" the title is the one inside)
+    } else if (a.fallback && !(a.dir === 'back' && !a.backOnly && em.some(r => r.start > a.fallback!.e && r.end <= a.close))
+      && !(a.maybeSource && (a.backOnly || personByName.has(fold(text.slice(a.fallback.s, a.fallback.e)))))) {
+      // (in "Kidman’s Satine (*Moulin Rouge!*, 2001)" the title is the one inside; an APA source
+      // citation after a person's name, or the source's own surname, isn't a title at all)
       ranges.push({ start: a.fallback.s, end: a.fallback.e, italic: true, priority: 3 })
       knownTitles.set(text.slice(a.fallback.s, a.fallback.e), {})
     }
@@ -320,6 +342,17 @@ export async function formatReview(raw: string, opts: { filmTitle: string }): Pr
     if (NOT_ITALIC.has(w)) continue
     const re = new RegExp(`(?<![\\p{L}\\p{N}])${escape(w)}(?![\\p{L}\\p{N}])`, 'giu')
     for (const m of text.matchAll(re)) ranges.push({ start: m.index!, end: m.index! + m[0].length, italic: true, priority: 0 })
+  }
+
+  // ── 4b. APA source citations that match the review's reference list link to their entry ──
+  if (opts.sources?.length) {
+    const ordered = orderedSources(opts.sources)
+    for (const m of text.matchAll(new RegExp(`(\\(|;[ \\t]*)(${SURNAME})((?:[ \\t]+et al\\.|[ \\t]+(?:and|&)[ \\t]+${SURNAME})?,[ \\t]*)${YEAR}([a-z]?)(?=[ \\t]*[;)])`, 'gu'))) {
+      const ref = findSource(ordered, m[2], m[4], m[5])
+      if (!ref) continue
+      const start = m.index! + m[1].length
+      ranges.push({ start, end: m.index! + m[0].length, italic: false, href: `#${ref.id}`, priority: 10 })
+    }
   }
 
   // ── 5. Resolve overlaps (higher priority, then longer, wins) and emit ─────

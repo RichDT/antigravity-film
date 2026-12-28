@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/site-link';
 import { ExternalLink, PenTool } from 'lucide-react';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 

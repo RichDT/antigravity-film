@@ -1,12 +1,12 @@
 'use client';
-import { categoryLabel } from "@/lib/category-label";
+import { categoryLabel, pageCategory } from "@/lib/category-label";
 import { CARD_TONE } from "@/components/admit-one/card-tone";
 import { HexIcon } from "@/components/admit-one/hex-icon";
 import { groupIcon } from "@/components/person/group-icons";
 
 import React, { useState } from 'react';
 import { Sparkles } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/site-link';
 import { OtherAwardsRow, LinkedNamesList, RichPicksHexBadge } from "@/components/award-icons";
 import { formatNamesList } from "@/components/person-awards-browser";
 import { ExpandableGuildNominees } from "@/components/expandable-guild-nominees";
@@ -102,7 +102,7 @@ export function FilmAwardsBrowser({ groupedNoms }: Props) {
                           </div>
                           <h4 className="font-display text-xl font-extrabold uppercase leading-[0.95]">
                             {nom.unlinkedCategory ? nom.category_name : (
-                              <Link href={`/categories/${slugify(nom.category_name)}`} className="touch-target hover:underline">
+                              <Link href={`/categories/${slugify(pageCategory(nom.category_name))}`} className="touch-target hover:underline">
                                 {categoryLabel(nom.category_name, nom.year)}
                               </Link>
                             )}

@@ -1,7 +1,7 @@
 "use client";
 
 import type React from "react";
-import Link from "next/link";
+import Link from "@/components/site-link";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -9,7 +9,7 @@ import { HexIcon } from "@/components/admit-one/hex-icon";
 
 const PAGES = [
   ["add-review", "Add Review"], ["nominations", "Nominations"], ["winners", "Winners"], ["share", "Share"],
-  ["feedback", "Feedback"], ["moderation", "Moderation"], ["screenplays", "Screenplays"],
+  ["feedback", "Feedback"], ["moderation", "Moderation"], ["screenplays", "Screenplays"], ["names", "Names"],
 ] as const;
 
 /** The title, sign-out button, and page menu shared by every admin page. */

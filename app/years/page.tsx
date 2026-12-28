@@ -1,6 +1,6 @@
 import { CARD_TONE, type CardTone } from "@/components/admit-one/card-tone";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/site-link";
 import { ArrowUp, Trophy } from "lucide-react";
 import { Notches } from "@/components/admit-one/ticket";
 import { loadLens, type PeerWin } from "@/lib/home-data";

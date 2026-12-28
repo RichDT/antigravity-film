@@ -2,7 +2,7 @@ import type React from "react";
 // The right-hand side of a year page's header: a ticket for the year's Rich Picks Best Picture (or, while the
 // season is open, the highest-graded film so far) and the spread of the year's grades. Display only: every figure
 // comes from data the page already loads.
-import Link from "next/link";
+import Link from "@/components/site-link";
 import { Ticket, TicketLabel, TicketRows, StubGrade } from "@/components/admit-one/ticket";
 import { GRADE_STOCK } from "@/lib/grade-tints";
 
@@ -15,7 +15,7 @@ export type YearTicketFilm = {
   /** Category pages: credit rows in place of Dir. + stats, and the title's own link (a person, say). */
   rows?: { label: string; value: React.ReactNode }[];
   titleHref?: string;
-  /** 2012–2014 (no grades on record): the film's rank in its year, shown where the grade would be */
+  /** 2012–2014, for a film without a grade: the film's rank in its year, shown where the grade would be */
   rank?: { rank: number; of: number } | null;
 };
 
@@ -41,7 +41,7 @@ export function YearTicket({ film, label, year }: { film: YearTicketFilm; label:
           ) : (
             <>
               <TicketLabel className="text-[10px] max-md:w-16 max-md:shrink-0">Grade</TicketLabel>
-              <StubGrade grade={film.grade} seed={film.filmId} className="text-4xl" stampClassName="w-28 h-[129px]" />
+              <StubGrade grade={film.grade} seed={film.filmId} className="text-4xl" stampClassName="w-28 h-[129px]" stampSize="md" />
               <Link href={`/film/${film.filmId}#review`} className="text-[10px] uppercase tracking-ticket text-ink-muted hover:text-ink max-md:ml-auto max-md:text-right">Full review</Link>
             </>
           )}

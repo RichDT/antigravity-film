@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import Link from "next/link";
+import Link from "@/components/site-link";
 import { HexIcon } from "@/components/admit-one/hex-icon";
 import {
   Film,

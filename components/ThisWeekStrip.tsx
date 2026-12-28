@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/site-link';
 import { Ticket, Play, Tv, CalendarDays, ArrowDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { AnticipationFilm } from '@/lib/awards';
 import { FilmStatusIcons } from '@/components/community/FilmStatusControls';
@@ -197,7 +197,7 @@ export function ThisWeekStrip({ films, boardAnchor = '#anticipation-board', boar
                 <Link href={`/film/${film.film_id}`} className="flex-1 min-w-0 font-display text-xl font-black uppercase leading-[0.95] text-foreground hover:opacity-75 line-clamp-2">
                   {film.title}
                 </Link>
-                {rich && <span className="mt-0.5 shrink-0"><PedigreeBadge pedigree={film.pedigree} size="md" /></span>}
+                {rich && <span className="-mr-1 -mb-4 shrink-0"><PedigreeBadge pedigree={film.pedigree} hex /></span>}
               </div>
               <p className={`mt-1 flex items-center gap-1.5 text-[11px] ${style.tone}`}>
                 <KindIcon className="w-3 h-3 shrink-0" /><span className="truncate">{label}</span>

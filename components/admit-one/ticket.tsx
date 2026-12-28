@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/site-link'
 import Image from 'next/image'
 import { cn } from '@/lib/utils'
 import { useId } from 'react'
@@ -102,14 +102,14 @@ export function StubContent({ label, line, mark, children }: { label: string; li
  * A grade's stamp on a small stub, by the stub's own shape: the hexagon while the stub is taller than it is wide,
  * and the low, wide stamp once it is wider than tall. The stub must be a size container ([container-type:size], with
  * its size set from outside and even padding) for its shape to be read; without one, the stamp is the wide one.
- * `className` gives the wide stamp's font size, `stampClassName` the hexagon's size.
+ * `className` gives the wide stamp's font size, `stampClassName` the hexagon's size; `stampSize` how finely it is cut.
  */
-export function StubGrade({ grade, seed, className, stampClassName }: { grade: string | null | undefined; seed?: number; className?: string; stampClassName?: string }) {
+export function StubGrade({ grade, seed, className, stampClassName, stampSize }: { grade: string | null | undefined; seed?: number; className?: string; stampClassName?: string; stampSize?: 'sm' | 'md' }) {
   if (!gradeParts(grade).length) return <GradeLine grade={grade} className={className} />
   return (
     <>
       <GradeStampWide grade={grade} seed={seed} small pad="px-5 py-2" className={cn(className, '[@container_(max-aspect-ratio:1/1)]:hidden')} />
-      <GradeStampSmall grade={grade} seed={seed} className={cn('hidden [@container_(max-aspect-ratio:1/1)]:block', stampClassName)} />
+      <GradeStampSmall grade={grade} seed={seed} size={stampSize} className={cn('hidden [@container_(max-aspect-ratio:1/1)]:block', stampClassName)} />
     </>
   )
 }
@@ -196,13 +196,16 @@ function SmallCuts({ colour, edge, line }: { colour: string; edge: number; line:
   )
 }
 
-/** The two ruled lines printed on a ticket, where a stamp should land; `small` has room for only one. */
-function PrintedHexagon({ small }: { small?: boolean }) {
+/** `lg` for the big stubs, `md` about 110px wide (the same engraving, with heavier rules), `sm` for lists (fewer, bolder cuts). */
+type StampSize = 'sm' | 'md' | 'lg'
+
+/** The two ruled lines printed on a ticket, where a stamp should land; `sm` has room for only one. */
+function PrintedHexagon({ size = 'lg' }: { size?: StampSize }) {
   const rule = (inset: number, width: number) => {
     const k = 1 - inset / 50
     return <polygon points={HEX} fill="none" stroke="currentColor" strokeWidth={width / k} strokeOpacity="0.7" transform={`translate(${50 * (1 - k)} ${(HEX_H / 2) * (1 - k)}) scale(${k})`} />
   }
-  return <>{rule(0, small ? 1.3 : 0.7)}{!small && rule(2.2, 0.35)}</>
+  return <>{rule(0, { sm: 1.3, md: 1.1, lg: 0.7 }[size])}{size !== 'sm' && rule(size === 'md' ? 3 : 2.2, size === 'md' ? 0.6 : 0.35)}</>
 }
 
 /** A small stamped grade, for lists: the stamp's aperture, ruled edge, and worn ink, simplified to hold at this size. */
@@ -231,8 +234,8 @@ const seedOf = (grade: string | null | undefined) => [...(grade ?? '')].reduce((
  * A big grade, stamped on a ticket. The printed hexagon never moves; `seed` (the film's id) sets how each stamp misses
  * it, the same way every time. The letters are `font` px high in a hexagon 276px wide.
  */
-export function GradeStamp({ grade, seed = seedOf(grade), font = 96, className }: { grade: string | null | undefined; seed?: number; font?: number; className?: string }) {
-  const id = useId(), parts = gradeParts(grade), split = parts.length > 1, small = font > 100
+export function GradeStamp({ grade, seed = seedOf(grade), font = 96, size = 'lg', className }: { grade: string | null | undefined; seed?: number; font?: number; size?: StampSize; className?: string }) {
+  const id = useId(), parts = gradeParts(grade), split = parts.length > 1, small = size === 'sm'
   const colours = inks(parts)
   const strike = (n: number, off: number, deg: number) =>
     `translate(${(miss(seed, n) * off).toFixed(2)} ${(miss(seed, n + 1) * off).toFixed(2)}) rotate(${(miss(seed, n + 2) * deg).toFixed(2)} 50 ${HEX_H / 2})`
@@ -253,9 +256,10 @@ export function GradeStamp({ grade, seed = seedOf(grade), font = 96, className }
           {/* a small stamp is cut with fewer, bolder lines */}
           <rect width="100" height={HEX_H} fill="#fff" />
           <SmallCuts colour="#000" edge={1.9} line={1} />
-        </> : <image href={APERTURE_ART} x="-75" width="250" height={HEX_H} />}
+          {/* placed at 10 times its size and scaled back: Safari draws the art at the size given, and would blur it */}
+        </> : <image href={APERTURE_ART} x="-750" width="2500" height={HEX_H * 10} transform="scale(0.1)" />}
       </mask>
-      <PrintedHexagon small={small} />
+      <PrintedHexagon size={size} />
       {(split ? [UPPER_HALF, LOWER_HALF] : [HEX]).map((shape, i) => (
         <g key={i} transform={strike(61 + i * 5, 1.15, 1.5)} className="mix-blend-multiply">
           <g mask={`url(#${id}ink)`}>
@@ -265,7 +269,7 @@ export function GradeStamp({ grade, seed = seedOf(grade), font = 96, className }
       ))}
       <g transform={strike(75, 1, 1.5)}>
         <g mask={`url(#${id}type)`}>
-          {split && <line x1="0" y1={HEX_Q * 3} x2="100" y2={HEX_Q} stroke="currentColor" strokeWidth={small ? 2.4 : 1.1} />}
+          {split && <line x1="0" y1={HEX_Q * 3} x2="100" y2={HEX_Q} stroke="currentColor" strokeWidth={{ sm: 2.4, md: 1.8, lg: 1.1 }[size]} />}
           {hexLetters(parts, font / 2.76).map((l, i) => <text key={i} x={l.x} y={l.y} fontSize={l.f} textAnchor={l.anchor} className="font-display font-black">{l.g}</text>)}
         </g>
       </g>
@@ -285,21 +289,27 @@ export function BlankStamp({ children, className }: { children?: React.ReactNode
   )
 }
 
-/** The stamp on small tickets: one printed line, and letters as large as fit. */
-export function GradeStampSmall({ grade, seed, className }: { grade: string | null | undefined; seed?: number; className?: string }) {
-  return <GradeStamp grade={grade} seed={seed} font={118} className={className} />
+/** The stamp on small tickets: letters as large as fit, and at `sm` one printed line. */
+export function GradeStampSmall({ grade, seed, size = 'sm', className }: { grade: string | null | undefined; seed?: number; size?: 'sm' | 'md'; className?: string }) {
+  return <GradeStamp grade={grade} seed={seed} font={118} size={size} className={className} />
 }
+
+/** How far (em) to move a letter so that its ink is centred, not the uneven space the font leaves around it. */
+const INK_LEAN: Record<string, number> = { B: -0.004, C: -0.003, D: -0.003, F: -0.01 }
 
 /** The same stamps cut low and wide, for a grade on one line. `className` gives the font size; `pad` the room around it; `scale` enlarges its edges and engraving, for the share cards; `small` leaves out the inner printed line. */
 export function GradeStampWide({ grade, seed = seedOf(grade), className, pad = 'px-8 py-3', scale: k = 1, small, style }: { grade: string | null | undefined; seed?: number; className?: string; pad?: string; scale?: number; small?: boolean; style?: React.CSSProperties }) {
   const parts = gradeParts(grade), split = parts.length > 1, [a, b] = inks(parts)
+  // a letter on its own gets a narrower stamp: on the big ones its aperture is smaller, so colour still shows either side,
+  // and all of them miss sideways by half as much, or the letter and the colour could drift visibly apart
+  const lone = !split && parts[0]?.length === 1, sideways = lone ? 0.5 : 1, opening = lone && !small ? 4.75 : 6.25
   // the low hexagon's corners, `d` px in from its edge all round
   const pts = (d: number) => {
     const tip = `${d * 1.12}px`, c = `calc(min(${22.4 * k}px, 0.36em) + ${d * 0.62}px)`
     return `${tip} 50%, ${c} ${d}px, calc(100% - ${c}) ${d}px, calc(100% - ${tip}) 50%, calc(100% - ${c}) calc(100% - ${d}px), ${c} calc(100% - ${d}px), ${tip} 50%`
   }
-  const strike = (n: number, off: number, deg: number) =>
-    `translate(${(miss(seed, n) * off).toFixed(3)}em, ${(miss(seed, n + 1) * off).toFixed(3)}em) rotate(${(miss(seed, n + 2) * deg).toFixed(2)}deg)`
+  const strike = (n: number, off: number, deg: number, from = 0) =>
+    `translate(${(from + miss(seed, n) * off * sideways).toFixed(3)}em, ${(miss(seed, n + 1) * off).toFixed(3)}em) rotate(${(miss(seed, n + 2) * deg).toFixed(2)}deg)`
   const WORN = 'url(/textures/stamp-worn.png)'
   const worn = { maskImage: WORN, maskSize: `${276 * k}px`, maskPosition: `${-40 * k}px ${-150 * k}px` }
   const box = cn('absolute inset-0 flex items-center justify-center', pad), padding = style?.padding
@@ -310,9 +320,9 @@ export function GradeStampWide({ grade, seed = seedOf(grade), className, pad = '
       {!small && line(5, 0.9, 'bg-ink/70')}
       <div aria-hidden className={cn(box, 'overflow-hidden text-transparent mix-blend-multiply')} style={{ clipPath: `polygon(${pts(0)})`, padding, transform: strike(61, 0.035, 1), ...worn }}>
         {/* the grade again, unseen, so the second colour starts at its slash */}
-        <div className={cn(box, 'isolate')} style={{ backgroundColor: a, padding, maskImage: `url(${APERTURE_ART})`, maskSize: '6.25em auto', maskPosition: 'center', maskRepeat: 'no-repeat' }}><GradeLine grade={grade} after={split ? b : undefined} /></div>
+        <div className={cn(box, 'isolate')} style={{ backgroundColor: a, padding, maskImage: `url(${APERTURE_ART})`, maskSize: `${opening}em auto`, maskPosition: 'center', maskRepeat: 'no-repeat' }}><GradeLine grade={grade} after={split ? b : undefined} /></div>
       </div>
-      <div style={{ transform: strike(75, 0.03, 1.1), ...worn, maskImage: `linear-gradient(rgb(0 0 0 / 0.75) 0 0), ${WORN}`, maskSize: `auto, ${276 * k}px` }}><GradeLine grade={grade} /></div>
+      <div style={{ transform: strike(75, 0.03, 1.1, lone ? INK_LEAN[parts[0]] ?? 0 : 0), ...worn, maskImage: `linear-gradient(rgb(0 0 0 / 0.75) 0 0), ${WORN}`, maskSize: `auto, ${276 * k}px` }}><GradeLine grade={grade} /></div>
     </div>
   )
 }

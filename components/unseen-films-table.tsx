@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/site-link';
 import { EyeOff, ChevronDown, ChevronUp, Play } from 'lucide-react';
 import { useAuthStatus } from '@/lib/use-auth-status';
 import type { UnseenFilm } from '@/lib/unseen-films';

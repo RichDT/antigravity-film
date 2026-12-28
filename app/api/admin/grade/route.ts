@@ -4,6 +4,7 @@ import { query } from '@/lib/db'
 import { getAdminUser } from '@/lib/auth'
 import { formatReview } from '@/lib/review-format'
 import { quoteProblem } from '@/lib/review-quote'
+import { cleanSources } from '@/lib/review-sources'
 
 // A whole grade, or a split grade between two (e.g. B//B-)
 const G = '(?:A\\+|A|A-|B\\+|B|B-|C\\+|C|C-|D\\+|D|D-|F)'
@@ -15,7 +16,7 @@ export async function POST(request: NextRequest) {
   const user = await getAdminUser()
   if (!user) return NextResponse.json({ error: 'Admin only' }, { status: 403 })
 
-  const { filmId, grade, reviewText, pullQuote, replaceReview } = await request.json()
+  const { filmId, grade, reviewText, pullQuote, sources, replaceReview } = await request.json()
   const id = parseInt(filmId)
   if (isNaN(id)) return NextResponse.json({ error: 'filmId is required' }, { status: 400 })
   if (grade != null && !GRADE_RE.test(grade)) return NextResponse.json({ error: 'Invalid grade' }, { status: 400 })
@@ -34,11 +35,15 @@ export async function POST(request: NextRequest) {
     const quote = setsQuote && pullQuote.trim() ? (await formatReview(pullQuote.trim(), { filmTitle: film.rows[0].title })).correctedRaw : ''
     const problem = quoteProblem(corrected, quote)
     if (problem) return NextResponse.json({ error: problem }, { status: 400 })
+    // The reference list, like the quote, is replaced only when the request carries one
+    const setsSources = Array.isArray(sources)
+    const refs = cleanSources(sources)
     await query(
-      `INSERT INTO reviews (film_id, review_text, pull_quote) VALUES ($1, $2, $3)
+      `INSERT INTO reviews (film_id, review_text, pull_quote, sources) VALUES ($1, $2, $3, $5)
        ON CONFLICT (film_id) DO UPDATE SET review_text = EXCLUDED.review_text,
-         pull_quote = CASE WHEN $4 THEN EXCLUDED.pull_quote ELSE reviews.pull_quote END, updated_at = CURRENT_TIMESTAMP`,
-      [id, corrected || null, quote || null, setsQuote]
+         pull_quote = CASE WHEN $4 THEN EXCLUDED.pull_quote ELSE reviews.pull_quote END,
+         sources = CASE WHEN $6 THEN EXCLUDED.sources ELSE reviews.sources END, updated_at = CURRENT_TIMESTAMP`,
+      [id, corrected || null, quote || null, setsQuote, refs.length ? JSON.stringify(refs) : null, setsSources]
     )
     await refreshSiteData({ films: [id] })
     return NextResponse.json({ ok: true })

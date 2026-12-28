@@ -2,6 +2,7 @@
 // timeline render them with the same rows. Pure transform: no data is changed.
 import { CATEGORY_GROUPS_MAPPING, considerationBadgeKey, type ConsiderationAwards, type ConsiderationEntry, type Nominee } from "@/lib/awards";
 import { groupNomineesByPeople } from "@/lib/nominee-groups";
+import { byLead, bySurname, leadOf, orderNominees } from "@/lib/nominee-order";
 
 export type ConsiderationRow = { key: string; nominee: Nominee; /** the group to render the row as ("film" when no names are confirmed yet) */ group: string };
 
@@ -27,9 +28,11 @@ export function considerationRows(catName: string, entries: ConsiderationEntry[]
   }
 
   const personIds = entries[0]?.personIds ?? {};
-  const person = (name: string, role?: string) => ({ name, id: personIds[name.toLowerCase()], ...(role ? { role } : {}) });
+  const lastNames = entries[0]?.lastNames ?? {};
+  const person = (name: string, role?: string) => ({ name, id: personIds[name.toLowerCase()], lastName: lastNames[name.toLowerCase()], ...(role ? { role } : {}) });
   const rows: ConsiderationRow[] = [];
   for (const [filmId, { title, names, characters, roles, producers }] of byFilm) {
+    names.sort((a, b) => bySurname(person(a), person(b)));
     if (isActing) {
       for (const name of names) {
         rows.push({
@@ -53,6 +56,8 @@ export function considerationRows(catName: string, entries: ConsiderationEntry[]
   // the same people under consideration for several films share one row, as nominations do
   const named = groupNomineesByPeople(catName, group, rows.filter(r => r.group !== "film").map(r => r.nominee));
   const keyOf = new Map(rows.map(r => [`${r.nominee.film_id}-${r.nominee.name}`, r.key]));
-  if (named.length === rows.filter(r => r.group !== "film").length) return rows;
-  return [...named.map(n => ({ key: keyOf.get(`${n.film_id}-${n.name}`) ?? n.name, group, nominee: n })), ...rows.filter(r => r.group === "film")];
+  // Named rows and film-only rows are ordered together, each by what it leads with (lib/nominee-order.ts)
+  return [...named.map(n => ({ key: keyOf.get(`${n.film_id}-${n.name}`) ?? n.name, group, nominee: n })), ...rows.filter(r => r.group === "film")]
+    .map(r => ({ ...r, nominee: orderNominees(catName, r.group, [r.nominee])[0] }))
+    .sort((a, b) => byLead(leadOf(catName, a.group, a.nominee), leadOf(catName, b.group, b.nominee)));
 }

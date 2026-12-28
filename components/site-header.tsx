@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/site-link";
 import { usePathname, useRouter } from "next/navigation";
 import { Search, Award, Calendar, LockOpen, LogOut, MessageSquare, LogIn, UserRound, Info, HelpCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";

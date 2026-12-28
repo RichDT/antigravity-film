@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/site-link';
 import { Bookmark, CheckCircle2, Loader2, Pencil, Play, Share2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { takeMax } from '@/lib/community';

@@ -3,7 +3,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/site-link";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { Ticket, TicketLabel, TicketRows, GradeStamp, GradeStampWide, Notches, StubContent, pillClass, gradeParts } from "@/components/admit-one/ticket";
 import { PenStroke, PEN, RIBBON, pen, setByHand, typewriter } from "@/components/admit-one/typed-note";

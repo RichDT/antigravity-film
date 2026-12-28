@@ -1,7 +1,7 @@
 // A person page's header tickets: one compact ticket per Rich Picks win (or, for someone never a winner, per
 // nomination), most recent first, up to a limit, sectioned by the general category type (Acting, Directing …).
 // Display only: every figure comes from data the page loads.
-import Link from "next/link";
+import Link from "@/components/site-link";
 import { Trophy } from "lucide-react";
 import { Ticket, TicketLabel, StubGrade } from "@/components/admit-one/ticket";
 import { HexIcon } from "@/components/admit-one/hex-icon";
@@ -20,7 +20,7 @@ export type PersonTicketItem = {
   groupLabel: string;
   role?: string | null;
   grade?: string | null;
-  /** 2012–2014 (no grades on record): the film's rank in its year */
+  /** 2012–2014, for a film without a grade: the film's rank in its year */
   rank?: { rank: number; of: number } | null;
 };
 

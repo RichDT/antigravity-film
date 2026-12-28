@@ -1,5 +1,6 @@
 import React from "react";
-import { categoryLabel } from "@/lib/category-label";
+import { categoryLabel, pageCategory } from "@/lib/category-label";
+import { byLead, bySurname } from "@/lib/nominee-order";
 import { displayYears, foldSiblings } from "@/lib/award-merge";
 import { getUndividedScreenplayCanonicals, getScreenplaySources, screenplayBucket, NEUTRAL_SCREENPLAY } from "@/lib/screenplay-source";
 import { notFound } from "next/navigation";
@@ -33,7 +34,7 @@ import {
 import { PersonAwardsBrowser } from "@/components/person-awards-browser";
 import { OtherAwardsRow } from "@/components/award-icons";
 import { BackButton } from "@/components/back-button";
-import Link from "next/link";
+import Link from "@/components/site-link";
 import { HexIcon } from "@/components/admit-one/hex-icon";
 import { PersonTickets, type PersonTicketItem } from "@/components/person/PersonTickets";
 import { isRankOnlyYear, getYearRanks } from "@/lib/year-rank";
@@ -198,8 +199,13 @@ export default async function PersonPage(props: Props) {
   const screenplaySources = await getScreenplaySources(
     rawNominations.filter((r: any) => r.cat_canonical_id && undividedScreenplay.has(Number(r.cat_canonical_id))).map((r: any) => r.film_id));
 
+  // Where Rich gave a separate short documentary award, the other bodies' joins his entry
+  const shortDocs = new Set(rawNominations.filter((r: any) => r.org_name === 'Rich Picks' && r.category_name === 'Documentary Short').map((r: any) => r.film_id));
+  const shortDocAwards = shortDocs.size ? (await getRPCategoryMappingsBatch(['Documentary Short'])).get('Documentary Short') : undefined;
+
   const nominationsMap = new Map();
   const canonicalNameOf = (r: any): string => {
+    if (shortDocs.has(r.film_id) && shortDocAwards?.has(r.cat_canonical_id)) return 'Documentary Short';
     const org = (r.org_name || "").toUpperCase();
     // Resolve to an RP canonical name via the DB-driven reverse map.
     // For Rich Picks rows, the category name is already canonical.
@@ -357,7 +363,7 @@ export default async function PersonPage(props: Props) {
         f.title AS film_title,
         n.win,
         np.person_id,
-        p.name AS person_name
+        p.name AS person_name, p.last_name
       FROM nominations n
       JOIN ceremonies c USING (ceremony_id)
       JOIN categories cat USING (category_id)
@@ -373,7 +379,7 @@ export default async function PersonPage(props: Props) {
     `, [rpCatNames, rpYears]);
 
     // Group by (category_name, year) → (film_id → entry)
-    type RPEntry = { film_id: number; film_title: string; win: boolean; people: Map<number, string> };
+    type RPEntry = { film_id: number; film_title: string; win: boolean; people: Map<number, { id: number; name: string; lastName?: string }> };
     const rpByCatYear = new Map<string, Map<string, RPEntry>>();
 
     for (const row of rpNomineesRes.rows) {
@@ -386,7 +392,7 @@ export default async function PersonPage(props: Props) {
       }
       const entry = nomMap.get(nomKey)!;
       if (row.win) entry.win = true;
-      if (row.person_id && row.person_name) entry.people.set(row.person_id, row.person_name);
+      if (row.person_id && row.person_name) entry.people.set(row.person_id, { id: row.person_id, name: row.person_name, lastName: row.last_name });
     }
 
     const rpContextMap = new Map<string, AwardPopoverContext>();
@@ -394,22 +400,20 @@ export default async function PersonPage(props: Props) {
       const catName = ctxKey.split('||')[0];
       const isActingCat = catName.toLowerCase().includes('actor') || catName.toLowerCase().includes('actress');
 
-      const nominees: AwardPopoverNominee[] = Array.from(nomMap.values()).map(entry => {
-        const people = Array.from(entry.people.entries()).map(([id, name]) => ({ id, name }));
-        return {
+      // the winner first, then by what each line leads with: the actor, or elsewhere the film
+      const nominees: AwardPopoverNominee[] = Array.from(nomMap.values())
+        .map(entry => ({ ...entry, people: [...entry.people.values()].sort(bySurname) }))
+        .sort((a, b) => {
+          const lead = (e: typeof a) => ({ title: isActingCat ? undefined : e.film_title, people: e.people, film: e.film_title });
+          return Number(b.win) - Number(a.win) || byLead(lead(a), lead(b));
+        })
+        .map(entry => ({
           film: entry.film_title,
           filmId: entry.film_id,
-          displayName: isActingCat && people.length > 0
-            ? people.map(p => p.name).join(', ')
-            : entry.film_title,
-          personIds: people.map(p => p.id),
+          displayName: isActingCat && entry.people.length > 0 ? entry.people.map(p => p.name).join(', ') : entry.film_title,
+          personIds: entry.people.map(p => p.id),
           isWinner: entry.win,
-        };
-      });
-      nominees.sort((a, b) => {
-        if (a.isWinner !== b.isWinner) return a.isWinner ? -1 : 1;
-        return a.film.localeCompare(b.film);
-      });
+        }));
 
       rpContextMap.set(ctxKey, {
         orgDisplayName: 'Rich Picks',
@@ -468,7 +472,7 @@ export default async function PersonPage(props: Props) {
   const rpWins = rpAll.filter(n => n.win);
   const ticketPool = rpWins.length ? rpWins : rpAll;   // already most recent first
   const shown = ticketPool.slice(0, TICKET_LIMIT);
-  // 2012–2014 have no grades: those tickets show the film's rank in its year
+  // Few 2012–2014 films have grades: the other tickets show the film's rank in its year
   const rankYears = [...new Set(shown.filter(n => !gradeOf.has(n.film_id) && isRankOnlyYear(n.year)).map(n => n.year as number))];
   const ranksByYear = new Map(await Promise.all(rankYears.map(async y => [y, await getYearRanks(y)] as const)));
   const groupOf = (cat: string) => CATEGORY_GROUPS_MAPPING[cat] ?? inferGroup(cat);
@@ -479,7 +483,7 @@ export default async function PersonPage(props: Props) {
     filmId: n.film_id,
     film: n.film_title,
     category: categoryLabel(n.category_name, n.year),
-    categoryHref: `/categories/${slugify(n.category_name)}`,
+    categoryHref: `/categories/${slugify(pageCategory(n.category_name))}`,
     role: n.character_role ?? null,
     grade: gradeOf.get(n.film_id) ?? null,
     rank: ranksByYear.get(n.year)?.get(n.film_id) ?? null,
@@ -523,7 +527,7 @@ export default async function PersonPage(props: Props) {
               </span>
 
               <div className="min-w-0 flex-1 text-center sm:text-left">
-                <h1 className={`font-display font-black uppercase leading-[0.85] text-balance [overflow-wrap:anywhere] sm:[overflow-wrap:normal] ${personDisplayName(person).length > 18 ? "text-5xl md:text-6xl" : "text-5xl md:text-7xl"}`}>
+                <h1 className={`font-display font-black uppercase ${/[()]/.test(personDisplayName(person)) ? "leading-none" : "leading-[0.85]"} text-balance [overflow-wrap:anywhere] sm:[overflow-wrap:normal] ${personDisplayName(person).length > 18 ? "text-5xl md:text-6xl" : "text-5xl md:text-7xl"}`}>
                   {personDisplayName(person)}
                 </h1>
                 {person.original_script_name && (

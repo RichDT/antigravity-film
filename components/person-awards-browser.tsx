@@ -1,9 +1,9 @@
 'use client';
 
-import { categoryLabel } from "@/lib/category-label";
+import { categoryLabel, pageCategory } from "@/lib/category-label";
 import { CARD_TONE } from "@/components/admit-one/card-tone";
 import React, { useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/site-link';
 import { OtherAwardsRow, RichPicksHexBadge } from "@/components/award-icons";
 import { HexIcon } from "@/components/admit-one/hex-icon";
 import { groupIcon } from "@/components/person/group-icons";
@@ -113,7 +113,7 @@ export function PersonAwardsBrowser({ groupedNoms, wide = false }: Props) {
                           </div>
                           <h4 className="font-display text-xl uppercase leading-[0.95] font-bold">
                             {nom.hasRichPick ? (
-                              <Link href={`/categories/${slugify(nom.category_name)}`} className="touch-target hover:underline">
+                              <Link href={`/categories/${slugify(pageCategory(nom.category_name))}`} className="touch-target hover:underline">
                                 {categoryLabel(nom.category_name, nom.year)}
                               </Link>
                             ) : nom.category_name}

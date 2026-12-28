@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/site-link';
 import { Loader2, Upload, RotateCcw, CheckCircle2, FolderInput, ListChecks, Star } from 'lucide-react';
 import { GRADE_SCALE } from '@/lib/community';
 import { readExport, type ImportItem, type ImportSource, type ParseResult } from '@/lib/import/parse';
