@@ -70,7 +70,7 @@ export async function GET(request: Request) {
 
   const byTitle = `public.search_norm(regexp_replace(lower(f.title), '^(the|an?)\\s+', '')) ASC, f.film_id`;
   const byGrade = () => `(SELECT avg(array_position(${add(GRADES)}::text[], trim(g))) FROM unnest(string_to_array(r.grade, '//')) g) DESC NULLS LAST`;
-  // 2012–2014 have no grades, so within one of those years "best" follows the film's rank
+  // Few 2012–2014 films have grades, so within one of those years the ungraded films follow their rank
   let byRank = '';
   if (sort === 'grade' && year && year >= 2012 && year <= 2014) {
     const { getYearRanks } = await import('@/lib/year-rank');
@@ -147,7 +147,7 @@ export async function GET(request: Request) {
     const strip = (rows: any[]) => rows.map(({ total: _total, ...r }) => r);
     const films = strip(filmsRes.rows);
 
-    // Rich has no grades on record for 2012–2014, so those films show their rank in the year instead
+    // Few 2012–2014 films have grades, so the others show their rank in the year instead
     const rankYears = [...new Set<number>(films.filter(f => !f.grade && f.year >= 2012 && f.year <= 2014).map(f => f.year))];
     if (rankYears.length) {
       const { getYearRanks } = await import('@/lib/year-rank');

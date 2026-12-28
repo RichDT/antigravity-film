@@ -20,7 +20,7 @@ export type PersonTicketItem = {
   groupLabel: string;
   role?: string | null;
   grade?: string | null;
-  /** 2012–2014 (no grades on record): the film's rank in its year */
+  /** 2012–2014, for a film without a grade: the film's rank in its year */
   rank?: { rank: number; of: number } | null;
 };
 

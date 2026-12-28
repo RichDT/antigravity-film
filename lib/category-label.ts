@@ -9,6 +9,17 @@ export function categoryLabel(name: string, year: number | string): string {
   return NAMES_BY_YEAR[name]?.[Number(year)] ?? name;
 }
 
+/** Rules that applied to a Rich Picks category in one year only, shown as a footnote on that year's card. */
+const NOTES_BY_YEAR: Record<string, Record<number, string>> = {
+  "Live-Action Feature": {
+    2006: "This year, international features weren’t eligible for Live-Action Feature and competed only in International Feature. The rule was later changed.",
+  },
+};
+
+export function categoryNote(name: string, year: number | string): string | null {
+  return NOTES_BY_YEAR[name]?.[Number(year)] ?? null;
+}
+
 /** "Directors", "Directors & producers": a job named for everyone who shares it. */
 export function roleLabel(role: string, count: number): string {
   if (count < 2 || role === "Cast" || role.endsWith("s")) return role;

@@ -7,7 +7,7 @@ export interface Film {
   director: string | null;
   aka?: string | null;
   grade?: string | null;
-  /** 2012–2014 only, when no grades were recorded */
+  /** 2012–2014 only, for a film without a grade */
   rank?: number | null;
   unseen?: boolean;
   synopsis: string | null;
