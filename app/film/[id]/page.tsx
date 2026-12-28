@@ -1,5 +1,6 @@
 import React from "react";
 import { categoryLabel } from "@/lib/category-label";
+import { byLead, bySurname } from "@/lib/nominee-order";
 import { notFound } from "next/navigation";
 import { Trophy, Film, Clapperboard, Award, Music, Scissors, Sparkles, PenTool, Palette, Globe, FileText, Wand2, Brush, Camera, Volume2, FileVideoCamera, UserStar, Users, BookOpen, Theater, Shirt, MirrorRound, Piano, MicVocal, Headphones, SlidersHorizontal } from "lucide-react";
 import type { Metadata } from "next";
@@ -165,7 +166,7 @@ export default async function FilmPage(props: Props) {
       o.short_name as org_name,
       np.person_id,
       p.name as person_name,
-      p.is_inverted_name,
+      p.is_inverted_name, p.last_name,
       r.role_name as character_role,
       ccm.canonical_category_id as cat_canonical_id,
       (SELECT title FROM songs cs JOIN nomination_songs ns ON cs.song_id=ns.song_id WHERE ns.nomination_id = n.nomination_id LIMIT 1) as song_title,
@@ -353,7 +354,7 @@ export default async function FilmPage(props: Props) {
           ?? entry.people.find((p: any) => p.id === r.person_id && (role == null || p.role == null));
         if (personObj && personObj.role == null && role != null) personObj.role = role;
         if (!personObj) {
-          personObj = { id: r.person_id, name: r.person_name, is_inverted: r.is_inverted_name, role: role, sources: [] };
+          personObj = { id: r.person_id, name: r.person_name, lastName: r.last_name, is_inverted: r.is_inverted_name, role: role, sources: [] };
           entry.people.push(personObj);
         }
         
@@ -370,12 +371,12 @@ export default async function FilmPage(props: Props) {
   // Award History until the nominations replace them.
   const considRes = await query(`
     SELECT c.consideration_id, c.year, coalesce(o.name, d.name) AS detail, c.character, cat.name AS category_name,
-           coalesce(x.person_id, o.person_id) AS person_id
+           coalesce(x.person_id, o.person_id) AS person_id, x.last_name
     FROM considerations c
     JOIN categories cat USING (category_id)
     -- a detail can list several people ("A, B"), split like the year page does
     LEFT JOIN LATERAL unnest(string_to_array(c.detail, ', ')) AS d(name) ON true
-    LEFT JOIN LATERAL (SELECT p.person_id FROM people p WHERE p.name = d.name ORDER BY p.person_id LIMIT 1) x ON true
+    LEFT JOIN LATERAL (SELECT p.person_id, p.last_name FROM people p WHERE p.name = d.name ORDER BY p.person_id LIMIT 1) x ON true
     -- else by a nickname, or a name without its nickname, shown by the person's full name
     LEFT JOIN LATERAL (SELECT n.person_id, n.name FROM (${OTHER_NAMES}) n WHERE x.person_id IS NULL AND n.lname = lower(d.name) ORDER BY n.person_id LIMIT 1) o ON true
     WHERE c.film_id = $1
@@ -396,7 +397,7 @@ export default async function FilmPage(props: Props) {
   for (const c of considRes.rows) {
     const isActing = /actor|actress|performance/i.test(c.category_name);
     // character: the character's name for acting, the job elsewhere (e.g. Art Direction's Set decorator)
-    const person = c.detail ? { id: c.person_id ?? undefined, name: c.detail, role: c.character || null, sources: ['Rich Picks: considering'] } : null;
+    const person = c.detail ? { id: c.person_id ?? undefined, name: c.detail, lastName: c.last_name ?? undefined, role: c.character || null, sources: ['Rich Picks: considering'] } : null;
     const existing = Array.from(nominationsMap.values()).find((e: any) =>
       e.year === c.year && sameCategory(e.category_name, c.category_name) &&
       (!isActing || !person || e.people.some((p: any) => (person.id && p.id === person.id) || normName(p.name) === normName(person.name)))
@@ -420,6 +421,7 @@ export default async function FilmPage(props: Props) {
 
   foldSiblings(nominationsMap);
   const nominations = Array.from(nominationsMap.values());
+  for (const n of nominations as any[]) n.people.sort(bySurname);
   const considerationYears = [...new Set(nominations.filter((n: any) => n.considered && !n.hasRichPick).map((n: any) => n.year as number))].sort((a, b) => b - a);
   const totalNoms = nominations.filter(n => n.hasRichPick).length;
   const totalWins = nominations.filter(n => n.hasRichPick && n.win).length;
@@ -526,7 +528,7 @@ export default async function FilmPage(props: Props) {
         f.title AS film_title,
         n.win,
         np.person_id,
-        p.name AS person_name
+        p.name AS person_name, p.last_name
       FROM nominations n
       JOIN ceremonies c USING (ceremony_id)
       JOIN categories cat USING (category_id)
@@ -541,7 +543,7 @@ export default async function FilmPage(props: Props) {
       ORDER BY c.year, n.win DESC, f.title
     `, [rpCatNames, rpYears]);
 
-    type RPEntry = { film_id: number; film_title: string; win: boolean; people: Map<number, string> };
+    type RPEntry = { film_id: number; film_title: string; win: boolean; people: Map<number, { id: number; name: string; lastName?: string }> };
     const rpByCatYear = new Map<string, Map<string, RPEntry>>();
 
     for (const row of rpNomineesRes.rows) {
@@ -554,29 +556,27 @@ export default async function FilmPage(props: Props) {
       }
       const entry = nomMap.get(nomKey)!;
       if (row.win) entry.win = true;
-      if (row.person_id && row.person_name) entry.people.set(row.person_id, row.person_name);
+      if (row.person_id && row.person_name) entry.people.set(row.person_id, { id: row.person_id, name: row.person_name, lastName: row.last_name });
     }
 
     for (const [ctxKey, nomMap] of rpByCatYear) {
       const catName = ctxKey.split('||')[0];
       const isActingCat = catName.toLowerCase().includes('actor') || catName.toLowerCase().includes('actress');
 
-      const nominees: AwardPopoverNominee[] = Array.from(nomMap.values()).map(entry => {
-        const people = Array.from(entry.people.entries()).map(([id, name]) => ({ id, name }));
-        return {
+      // the winner first, then by what each line leads with: the actor, or elsewhere the film
+      const nominees: AwardPopoverNominee[] = Array.from(nomMap.values())
+        .map(entry => ({ ...entry, people: [...entry.people.values()].sort(bySurname) }))
+        .sort((a, b) => {
+          const lead = (e: typeof a) => ({ title: isActingCat ? undefined : e.film_title, people: e.people, film: e.film_title });
+          return Number(b.win) - Number(a.win) || byLead(lead(a), lead(b));
+        })
+        .map(entry => ({
           film: entry.film_title,
           filmId: entry.film_id,
-          displayName: isActingCat && people.length > 0
-            ? people.map(p => p.name).join(', ')
-            : entry.film_title,
-          personIds: people.map(p => p.id),
+          displayName: isActingCat && entry.people.length > 0 ? entry.people.map(p => p.name).join(', ') : entry.film_title,
+          personIds: entry.people.map(p => p.id),
           isWinner: entry.win,
-        };
-      });
-      nominees.sort((a, b) => {
-        if (a.isWinner !== b.isWinner) return a.isWinner ? -1 : 1;
-        return a.film.localeCompare(b.film);
-      });
+        }));
 
       rpContextMap.set(ctxKey, {
         orgDisplayName: 'Rich Picks',

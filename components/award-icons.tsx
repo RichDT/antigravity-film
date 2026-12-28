@@ -1,5 +1,6 @@
 "use client";
 
+import { popoverFilmLed } from "@/lib/nominee-order";
 import React from "react";
 import { badgeLook, badgeState } from "@/components/admit-one/badge-looks";
 import Link from "next/link";
@@ -184,8 +185,7 @@ function AwardBadgeWithPopover({
 
   const multiSection = sectionsToShow.length > 1;
   const isActing = isActingCategory(rpCategoryName);
-  const rpLower = rpCategoryName.toLowerCase();
-  const isFilmGroup = rpLower.includes('film') || rpLower.includes('picture');
+  const isFilmGroup = popoverFilmLed(rpCategoryName);
 
   function clearHoverOpenTimer() {
     if (hoverOpenTimer.current) { clearTimeout(hoverOpenTimer.current); hoverOpenTimer.current = null; }

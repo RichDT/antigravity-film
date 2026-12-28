@@ -1,5 +1,6 @@
 import React from "react";
 import { categoryLabel, pageCategory } from "@/lib/category-label";
+import { byLead, bySurname } from "@/lib/nominee-order";
 import { displayYears, foldSiblings } from "@/lib/award-merge";
 import { getUndividedScreenplayCanonicals, getScreenplaySources, screenplayBucket, NEUTRAL_SCREENPLAY } from "@/lib/screenplay-source";
 import { notFound } from "next/navigation";
@@ -362,7 +363,7 @@ export default async function PersonPage(props: Props) {
         f.title AS film_title,
         n.win,
         np.person_id,
-        p.name AS person_name
+        p.name AS person_name, p.last_name
       FROM nominations n
       JOIN ceremonies c USING (ceremony_id)
       JOIN categories cat USING (category_id)
@@ -378,7 +379,7 @@ export default async function PersonPage(props: Props) {
     `, [rpCatNames, rpYears]);
 
     // Group by (category_name, year) → (film_id → entry)
-    type RPEntry = { film_id: number; film_title: string; win: boolean; people: Map<number, string> };
+    type RPEntry = { film_id: number; film_title: string; win: boolean; people: Map<number, { id: number; name: string; lastName?: string }> };
     const rpByCatYear = new Map<string, Map<string, RPEntry>>();
 
     for (const row of rpNomineesRes.rows) {
@@ -391,7 +392,7 @@ export default async function PersonPage(props: Props) {
       }
       const entry = nomMap.get(nomKey)!;
       if (row.win) entry.win = true;
-      if (row.person_id && row.person_name) entry.people.set(row.person_id, row.person_name);
+      if (row.person_id && row.person_name) entry.people.set(row.person_id, { id: row.person_id, name: row.person_name, lastName: row.last_name });
     }
 
     const rpContextMap = new Map<string, AwardPopoverContext>();
@@ -399,22 +400,20 @@ export default async function PersonPage(props: Props) {
       const catName = ctxKey.split('||')[0];
       const isActingCat = catName.toLowerCase().includes('actor') || catName.toLowerCase().includes('actress');
 
-      const nominees: AwardPopoverNominee[] = Array.from(nomMap.values()).map(entry => {
-        const people = Array.from(entry.people.entries()).map(([id, name]) => ({ id, name }));
-        return {
+      // the winner first, then by what each line leads with: the actor, or elsewhere the film
+      const nominees: AwardPopoverNominee[] = Array.from(nomMap.values())
+        .map(entry => ({ ...entry, people: [...entry.people.values()].sort(bySurname) }))
+        .sort((a, b) => {
+          const lead = (e: typeof a) => ({ title: isActingCat ? undefined : e.film_title, people: e.people, film: e.film_title });
+          return Number(b.win) - Number(a.win) || byLead(lead(a), lead(b));
+        })
+        .map(entry => ({
           film: entry.film_title,
           filmId: entry.film_id,
-          displayName: isActingCat && people.length > 0
-            ? people.map(p => p.name).join(', ')
-            : entry.film_title,
-          personIds: people.map(p => p.id),
+          displayName: isActingCat && entry.people.length > 0 ? entry.people.map(p => p.name).join(', ') : entry.film_title,
+          personIds: entry.people.map(p => p.id),
           isWinner: entry.win,
-        };
-      });
-      nominees.sort((a, b) => {
-        if (a.isWinner !== b.isWinner) return a.isWinner ? -1 : 1;
-        return a.film.localeCompare(b.film);
-      });
+        }));
 
       rpContextMap.set(ctxKey, {
         orgDisplayName: 'Rich Picks',
