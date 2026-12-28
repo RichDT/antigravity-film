@@ -233,7 +233,7 @@ export default async function FilmPage(props: Props) {
   const ranking = film.release_year && (grade || isRankOnlyYear(film.release_year)) ? (await getYearRanks(film.release_year)).get(filmId) ?? null : null;
   const topTenRank = grade && ranking && ranking.rank <= 10 ? ranking.rank : null;
 
-  // 2012–2014 have no grades on record: the ticket shows the film's rank in its year instead
+  // Few 2012–2014 films have grades: an ungraded one's ticket shows the film's rank in its year instead
   const yearRank = !grade ? ranking : null;
 
   const rawAllNominations = nomRes.rows;

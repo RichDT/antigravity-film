@@ -1,11 +1,11 @@
 // Every film's rank within its year, for film tickets, share cards, search, and the year pages.
-// Rich has no grades on record for 2012–2014, so tickets for those years show this rank where the grade would go.
+// Few films from 2012–2014 have grades, so tickets for the others show this rank where the grade would go.
 import { queryCached as query } from "@/lib/db";
 import { getAllRichPicksStats, getConsiderationsByYear } from "@/lib/awards";
 import { filmsData } from "@/lib/films-data";
 import { rankYear, type TopItem } from "@/lib/home-rank";
 
-/** Years with no grades on record (inclusive): their tickets show the film's rank in its year instead. */
+/** Years with few grades on record (inclusive): their ungraded films' tickets show the film's rank in its year instead. */
 export const RANK_ONLY_FIRST = 2012;
 export const RANK_ONLY_LAST = 2014;
 export const isRankOnlyYear = (year: number) => year >= RANK_ONLY_FIRST && year <= RANK_ONLY_LAST;

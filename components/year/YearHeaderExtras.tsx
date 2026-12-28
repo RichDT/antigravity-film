@@ -15,7 +15,7 @@ export type YearTicketFilm = {
   /** Category pages: credit rows in place of Dir. + stats, and the title's own link (a person, say). */
   rows?: { label: string; value: React.ReactNode }[];
   titleHref?: string;
-  /** 2012–2014 (no grades on record): the film's rank in its year, shown where the grade would be */
+  /** 2012–2014, for a film without a grade: the film's rank in its year, shown where the grade would be */
   rank?: { rank: number; of: number } | null;
 };
 

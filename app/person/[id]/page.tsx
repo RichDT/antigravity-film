@@ -468,7 +468,7 @@ export default async function PersonPage(props: Props) {
   const rpWins = rpAll.filter(n => n.win);
   const ticketPool = rpWins.length ? rpWins : rpAll;   // already most recent first
   const shown = ticketPool.slice(0, TICKET_LIMIT);
-  // 2012–2014 have no grades: those tickets show the film's rank in its year
+  // Few 2012–2014 films have grades: the other tickets show the film's rank in its year
   const rankYears = [...new Set(shown.filter(n => !gradeOf.has(n.film_id) && isRankOnlyYear(n.year)).map(n => n.year as number))];
   const ranksByYear = new Map(await Promise.all(rankYears.map(async y => [y, await getYearRanks(y)] as const)));
   const groupOf = (cat: string) => CATEGORY_GROUPS_MAPPING[cat] ?? inferGroup(cat);

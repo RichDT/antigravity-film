@@ -650,7 +650,7 @@ export default async function YearPage(props: Props) {
   const ticketInfo = ticketPick ? (await loadTickets([ticketPick.filmId], year))[ticketPick.filmId] : null;
   const ticketTop = ticketPick ? currentTop10.find(f => f.filmId === ticketPick.filmId) : undefined;
   const ticketGrade = ticketTop?.grade || dbGradeMap.get(ticketPick?.title.toLowerCase() ?? "") || "";
-  // 2012–2014 have no grades: the ticket shows the film's rank in the year instead
+  // Few 2012–2014 films have grades: an ungraded one's ticket shows the film's rank in the year instead
   const ticketRank = ticketPick && !ticketGrade && isRankOnlyYear(year)
     ? (await getYearRanks(year)).get(ticketPick.filmId) ?? null : null;
   const ticketFilm: YearTicketFilm | null = ticketPick && (ticketGrade || ticketRank) ? {

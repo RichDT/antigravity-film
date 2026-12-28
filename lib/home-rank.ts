@@ -1,5 +1,5 @@
 // The one order for films within a year, used by the homepage, year pages, film tickets, and share cards.
-// Grade first (in years without grades, the Rich Picks feature tier: won 2 › nominated 1), then Rich Picks wins,
+// Grade first (in years Rich never graded in full, the Rich Picks feature tier: won 2 › nominated 1), then Rich Picks wins,
 // then nominations, then the number of considerations. Films still level after that are true ties: they share a
 // number and the numbers after them are skipped (6, 6, 8).
 
@@ -9,11 +9,16 @@ export const gv = (g: string) => !g || g === "-" ? 0 : g.includes("//") ? g.spli
 /** The first Rich Picks year. */
 export const RP_START = 2005;
 
+/** Years with only a few grades, carried over from Rich's old blog. Ranking by grade would put every graded film above
+ *  winners that have none, so the grades show on the films but don't count toward their order. */
+const PARTLY_GRADED = new Set([2005, 2006, 2007, 2012, 2013, 2014]);
+export const isPartlyGradedYear = (year: number) => PARTLY_GRADED.has(year);
+
 export type Rankable = { film: string; grade: string; wins: number; noms: number; tier: number; consid: number };
 
 /** Sorted, ranked films. A limit of 10 keeps every film ranked 10 or better, so a tie at No. 10 can give more than ten. */
-export function rankFilms<T extends Rankable>(films: T[], limit = Infinity): (T & { rank: number })[] {
-  const hasGrades = films.some(f => gv(f.grade) > 0);
+export function rankFilms<T extends Rankable>(films: T[], limit = Infinity, gradesCount = true): (T & { rank: number })[] {
+  const hasGrades = gradesCount && films.some(f => gv(f.grade) > 0);
   const order = (a: T, b: T) =>
     (hasGrades ? gv(b.grade) - gv(a.grade) : b.tier - a.tier) || b.wins - a.wins || b.noms - a.noms || b.consid - a.consid;
   const out: (T & { rank: number })[] = [];
@@ -82,7 +87,7 @@ export function rankYear(year: number, { rawFilmsData, dbStats, considerationsBy
   for (const f of graded.values()) if (!seen.has(f.film_id)) films.push({ key: f.film_id, film: f.title, filmId: f.film_id, grade: f.grade || "-", ...facts(f.title) });
   // before Rich Picks there's nothing of Rich's to tie on, so those years keep the record's own order, numbered straight through
   if (year < RP_START) return films.map((f, i) => ({ f, i })).sort((a, b) => gv(b.f.grade) - gv(a.f.grade) || a.i - b.i).slice(0, limit).map(({ f }, i) => ({ ...f, rank: i + 1 }));
-  return rankFilms(films, limit);
+  return rankFilms(films, limit, !isPartlyGradedYear(year));
 }
 
 /** What the homepage timeline charts for a year. */
