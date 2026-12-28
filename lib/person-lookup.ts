@@ -1,4 +1,5 @@
 import { query } from './db';
+import { splitForStorage } from './person-name';
 
 /**
  * The other names of everyone with a nickname, as rows of (person_id, name, lname): the nickname itself, and the
@@ -57,10 +58,19 @@ export async function findPersonId(name: string): Promise<number | null> {
   return null;
 }
 
-/** findPersonId, or a new people row with just the name when nobody matches. */
+/** findPersonId, or a new people row when nobody matches. A family-first name gets its surname at once. */
 export async function findOrCreatePersonId(name: string): Promise<number> {
   const found = await findPersonId(name);
   if (found !== null) return found;
-  const res = await query(`INSERT INTO people (name) VALUES ($1) RETURNING person_id`, [name]);
+  return createPerson(name);
+}
+
+/** A new people row, with the surname recorded when the spelling settles it. */
+export async function createPerson(name: string): Promise<number> {
+  const s = splitForStorage(name);
+  const res = await query(
+    `INSERT INTO people (name, first_name, last_name, is_inverted_name) VALUES ($1, $2, $3, $4) RETURNING person_id`,
+    [name, s?.first ?? null, s?.last ?? null, s?.familyFirst ?? false]
+  );
   return res.rows[0].person_id;
 }

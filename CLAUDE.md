@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 npm run dev      # Start dev server (localhost:3000)
 npm run build    # Production build (runs generateStaticParams, surfaces TS errors)
 npm run lint     # ESLint
-npx tsc --noEmit # TypeScript check (demo/, v0_designs/, scripts/ are excluded from tsconfig)
+npx tsc --noEmit --incremental false # TypeScript check; the incremental cache can hide errors (demo/, v0_designs/, scripts/ are excluded from tsconfig)
 ```
 
 There is no test framework. Verification is done by running `npm run build` and checking the route output table.
@@ -63,6 +63,7 @@ PostgreSQL (Supabase) → lib/db.ts (query pool) → lib/awards.ts (queries + tr
 - Fetching nominations, winners, and categories per year/person/film
 - Computing "other awards" badges for each nominee (whether they won/were nominated at Oscar, BAFTA, etc.)
 - Canonical category mapping (`canonical_categories` + `category_canonical_map` tables) used to match e.g. "Best Film" (BAFTA) to "Best Picture" (Oscar) — the mapping is loaded lazily and cached in-process
+- New people get their surname from `lib/person-name.ts` (`splitForStorage`), including in import scripts: hyphenated family-first names are settled automatically, and unclear ones (Gong Li, Hong Chau) are stored without a surname and listed in `/admin/names` for Rich
 - `slugify()`, `personDisplayName()`, `formatNamesList()` utilities used throughout
 
 ### Database Schema

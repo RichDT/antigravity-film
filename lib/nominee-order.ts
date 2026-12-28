@@ -67,7 +67,7 @@ export function byLead(a: { title?: string; people?: Named[]; film: string }, b:
 export function leadOf(categoryName: string, group: string, n: Nominee) {
   if (isFilmLed(categoryName, group)) return { title: n.film, film: n.film };
   if (categoryName === "Original Song") return { title: n.songTitle ?? n.film, film: n.film };
-  const people = n.contributors ?? (n.name && n.name !== n.film ? [n] : []);
+  const people: Named[] = n.contributors ?? (n.name && n.name !== n.film ? [n] : []);
   return { people: categoryName.startsWith("Sound ") ? headlineNames(people) : people, film: n.film };
 }
 
