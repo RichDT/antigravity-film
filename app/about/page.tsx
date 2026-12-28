@@ -1,6 +1,6 @@
 import { CARD_TONE } from "@/components/admit-one/card-tone";
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/site-link';
 import { Eye, Sparkles, Trophy, Award, ExternalLink } from 'lucide-react';
 import { HexIcon } from '@/components/admit-one/hex-icon';
 import { queryCached as query } from '@/lib/db';

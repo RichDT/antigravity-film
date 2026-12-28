@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/site-link';
 import { getConsiderationYears, getConsiderationsGrouped, CATEGORY_GROUPS_MAPPING } from '@/lib/awards';
 import { byLead, bySurname } from '@/lib/nominee-order';
 import { CommunityPicks, type PickCategory } from '@/components/community/CommunityPicks';

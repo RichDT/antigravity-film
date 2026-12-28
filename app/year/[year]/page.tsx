@@ -1,6 +1,6 @@
 import { CARD_TONE } from "@/components/admit-one/card-tone";
 import React from "react";
-import Link from "next/link";
+import Link from "@/components/site-link";
 import { notFound } from "next/navigation";
 import {
   Film,

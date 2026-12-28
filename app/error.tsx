@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/site-link';
 import { inServicePause, PAUSE_MESSAGE } from '@/lib/service-pause';
 import { BlankStamp, StubContent, Ticket, TicketLabel, TicketRows, pillClass } from '@/components/admit-one/ticket';
 

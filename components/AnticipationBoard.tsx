@@ -2,7 +2,7 @@
 
 import { festivalPremiereLabel, type FestivalPremiere } from '@/lib/release';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/site-link';
 import { useRouter } from 'next/navigation';
 import { ChevronDown, ChevronUp, Plus, X, Loader2, Eye, Bookmark, BookmarkCheck, CheckCircle2, Circle, Ticket, CalendarDays, Clapperboard, Tv, CircleHelp, EyeOff, Award, TreePalm, Sailboat, PawPrint, Sun, Leaf, MountainSnow, Building2, Landmark, Guitar, Crown, Shell, Waves, Cat, Play, type LucideIcon } from 'lucide-react';
 import { useAuthStatus } from '@/lib/use-auth-status';

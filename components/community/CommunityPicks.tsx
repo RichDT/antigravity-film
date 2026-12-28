@@ -3,7 +3,7 @@ import { HexIcon } from '@/components/admit-one/hex-icon';
 import { groupIcon } from '@/components/person/group-icons';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/site-link';
 import { useRouter } from 'next/navigation';
 import { Check } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';

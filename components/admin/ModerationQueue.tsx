@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/site-link';
 import { Flag, Eye, EyeOff, Trash2, X, Plus } from 'lucide-react';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { createClient } from '@/lib/supabase/client';

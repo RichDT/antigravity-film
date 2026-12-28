@@ -1,24 +1,20 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
+import Link from '@/components/site-link';
 
 function LinkedNamesList({ people }: { people: any[] }) {
   if (!people || people.length === 0) return null;
   return (
     <>
       {people.map((p, i) => {
-        const canonicalName = p.is_inverted
-          ? `${p.name.split(' ').slice(1).join(' ')} ${p.name.split(' ')[0]}`
-          : p.name;
-          
         return (
           <React.Fragment key={p.id}>
             <Link 
               href={`/person/${p.id}`} 
               className="hover:text-accent transition-colors hover:underline"
             >
-              {canonicalName}
+              {p.name}
             </Link>
             {i < people.length - 1 ? (i === people.length - 2 ? ', and ' : ', ') : ''}
           </React.Fragment>

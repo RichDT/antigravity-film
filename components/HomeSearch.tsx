@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/site-link";
 import { useRouter } from "next/navigation";
 import { Search, Film, User, Calendar, CornerDownLeft } from "lucide-react";
 import { inServicePause } from '@/lib/service-pause';

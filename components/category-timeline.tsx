@@ -4,7 +4,7 @@ import { categoryLabel, filmRoles, roleLabel } from "@/lib/category-label";
 import { CARD_TONE } from "@/components/admit-one/card-tone";
 import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/site-link';
 import { OtherAwardsRow, LinkedNamesList } from "@/components/award-icons";
 import type { YearData, Nominee } from "@/lib/awards";
 import type { ConsiderationRow } from "@/lib/consideration-rows";

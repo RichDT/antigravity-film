@@ -2,7 +2,7 @@ import type React from "react";
 // The right-hand side of a year page's header: a ticket for the year's Rich Picks Best Picture (or, while the
 // season is open, the highest-graded film so far) and the spread of the year's grades. Display only: every figure
 // comes from data the page already loads.
-import Link from "next/link";
+import Link from "@/components/site-link";
 import { Ticket, TicketLabel, TicketRows, StubGrade } from "@/components/admit-one/ticket";
 import { GRADE_STOCK } from "@/lib/grade-tints";
 
