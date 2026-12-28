@@ -44,7 +44,7 @@ import { ConsideringBanner } from "@/components/ConsideringBanner";
 import { HexIcon } from "@/components/admit-one/hex-icon";
 import { YearTicket, GradeSpread, type YearTicketFilm } from "@/components/year/YearHeaderExtras";
 import { loadTickets } from "@/lib/home-data";
-import { filmRoles, roleLabel } from "@/lib/category-label";
+import { categoryNote, filmRoles, roleLabel } from "@/lib/category-label";
 import { considerationRows } from "@/lib/consideration-rows";
 import { getUnseenFilmsForYear } from "@/lib/unseen-films";
 import { queryCached as query } from "@/lib/db";
@@ -439,7 +439,8 @@ function NomineeRow({ nominee, isWinner, isActing, category }: { nominee: Nomine
   );
 }
 
-function CategoryCard({ category, index }: { category: Category; index: number }) {
+function CategoryCard({ category, year, index }: { category: Category; year: number; index: number }) {
+  const note = categoryNote(category.name, year);
   const Icon = getCategoryIcon(category.icon);
   const isActing = isActingCategory(category.name);
   const tone = CARD_TONE[category.winner ? "decided" : "open"];
@@ -466,6 +467,7 @@ function CategoryCard({ category, index }: { category: Category; index: number }
         {category.nominees.length === 0 && !category.winner && (
           <div className="text-xs text-muted-foreground italic text-center py-2">No selections recorded.</div>
         )}
+        {note && <p className="mx-3 mt-1.5 pt-2 pb-1.5 border-t-2 border-dotted border-perforation text-xs leading-snug text-muted-foreground">{note}</p>}
       </div>
     </div>
   );
@@ -812,7 +814,7 @@ export default async function YearPage(props: Props) {
                       <React.Fragment key={group.id}>
                         {groupData && <GroupHeader group={groupData} index={groupIndex} />}
                         {group.categories.map((category, i) => (
-                          <CategoryCard key={category.name} category={category} index={(groupIndex * 10) + i} />
+                          <CategoryCard key={category.name} category={category} year={year} index={(groupIndex * 10) + i} />
                         ))}
                       </React.Fragment>
                     );

@@ -1,6 +1,6 @@
 'use client';
 
-import { categoryLabel, filmRoles, roleLabel } from "@/lib/category-label";
+import { categoryLabel, categoryNote, filmRoles, roleLabel } from "@/lib/category-label";
 import { CARD_TONE } from "@/components/admit-one/card-tone";
 import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
@@ -317,6 +317,7 @@ function YearBlock({
   // still open: under consideration, or nominated this season with no winner yet
   const open = !!considering || (!yearData.winner && yearData.nominees.length > 0 && yearData.year >= new Date().getFullYear() - 1);
 
+  const note = categoryNote(categoryName, yearData.year);
   const tone = CARD_TONE[considering ? "considering" : yearData.winner ? "decided" : "open"];
 
   return (
@@ -375,6 +376,7 @@ function YearBlock({
             hasRichPick={true}
           />
         ))}
+        {note && <p className="mx-2 mt-1.5 pt-2 pb-1.5 border-t-2 border-dotted border-perforation text-xs leading-snug text-muted-foreground">{note}</p>}
         {guildNominees.length > 0 && (yearData.winner || yearData.nominees.length > 0 || (considering?.rows.length ?? 0) > 0) && (
           <div aria-hidden className="border-t-2 border-dotted border-perforation mx-2 my-1.5" />
         )}
