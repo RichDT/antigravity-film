@@ -47,6 +47,7 @@ import { YearTicket, GradeSpread, type YearTicketFilm } from "@/components/year/
 import { loadTickets } from "@/lib/home-data";
 import { filmRoles, pageCategory, roleLabel } from "@/lib/category-label";
 import { considerationRows } from "@/lib/consideration-rows";
+import { headlineNames } from "@/lib/nominee-order";
 import { getUnseenFilmsForYear } from "@/lib/unseen-films";
 import { queryCached as query } from "@/lib/db";
 import { getPageYears } from "@/lib/page-heads";
@@ -311,16 +312,8 @@ function NomineeRow({ nominee, isWinner, isActing, category }: { nominee: Nomine
     const allContributors = nominee.contributors || [{ id: nominee.id, name: nominee.name, lastName: nominee.lastName, isInverted: nominee.isInverted }];
 
     // For Sound categories, cap the headline to ≤4 names, prioritizing Oscar/BAFTA nominees
-    let headlineNames = allContributors;
-    if (isSoundCategory && allContributors.length > 4) {
-      const oscarBaftaNames = allContributors.filter((c: any) => c.isOscarBaftaName);
-      if (oscarBaftaNames.length > 0 && oscarBaftaNames.length <= 4) {
-        headlineNames = oscarBaftaNames;
-      } else {
-        headlineNames = allContributors.slice(0, 4);
-      }
-    }
-    highlightText = <LinkedNamesList people={headlineNames} className="touch-target hover:text-accent hover:underline transition-colors" />;
+    const headline = isSoundCategory ? headlineNames(allContributors) : allContributors;
+    highlightText = <LinkedNamesList people={headline} className="touch-target hover:text-accent hover:underline transition-colors" />;
 
     // Helper: fix acronym capitalization in role names (e.g. "Adr" → "ADR")
     const fixRoleCapitalization = (role: string): string => {

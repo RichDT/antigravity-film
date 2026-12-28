@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getConsiderationYears, getConsiderationsGrouped, CATEGORY_GROUPS_MAPPING } from '@/lib/awards';
+import { byLead, bySurname } from '@/lib/nominee-order';
 import { CommunityPicks, type PickCategory } from '@/components/community/CommunityPicks';
 
 export const metadata: Metadata = { title: 'Community Picks · Rich Picks' };
@@ -27,6 +28,12 @@ export default async function PicksPage() {
         options.push({ considerationId: e.consideration_id, filmId: e.film_id, title: e.title, detail: group === 'film' ? null : names.join(', ') || null });
       }
     }
+    // Ordered as everywhere: performers by surname, films by title
+    const lastNames = entries[0].lastNames ?? {};
+    const people = (o: PickCategory['options'][number]) => (o.detail ?? '').split(', ').filter(Boolean).map(n => ({ name: n, lastName: lastNames[n.toLowerCase()] })).sort(bySurname);
+    if (group !== 'acting') for (const o of options) if (o.detail) o.detail = people(o).map(p => p.name).join(', ');
+    const lead = (o: PickCategory['options'][number]) => ({ title: group === 'acting' ? undefined : o.title, people: people(o), film: o.title });
+    options.sort((x, y) => byLead(lead(x), lead(y)));
     return { categoryId: entries[0].category_id, name, group, options };
   }).sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) || a.name.localeCompare(b.name));
 

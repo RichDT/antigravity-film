@@ -1,4 +1,5 @@
 import { groupNomineesByPeople } from "@/lib/nominee-groups";
+import { byLead, bySurname, orderNominees, popoverFilmLed } from "@/lib/nominee-order";
 import { categoryLabel, pageCategory, partsOf } from './category-label';
 import { siblingCategory } from './award-merge';
 import { queryCached as query, query as queryUncached } from './db';
@@ -151,11 +152,7 @@ export function formatNamesList(people: NomineeContributor[]): string {
     people.forEach(p => uniquePeopleMap.set(p.name, p));
     const uniquePeople = Array.from(uniquePeopleMap.values());
 
-    const sortedPeople = [...uniquePeople].sort((a, b) => {
-        const aLast = (a.lastName || a.name.trim().split(/\s+/).pop() || '').toLowerCase();
-        const bLast = (b.lastName || b.name.trim().split(/\s+/).pop() || '').toLowerCase();
-        return aLast.localeCompare(bLast);
-    });
+    const sortedPeople = [...uniquePeople].sort(bySurname);
 
     const names = sortedPeople.map(p => personDisplayName(p));
     if (names.length === 1) return names[0];
@@ -334,6 +331,8 @@ interface ExternalAwardRow {
     film_title: string;
     person_id: number | null;
     other_person_name: string | null;
+    /** The person's recorded surname, for putting names in order. */
+    last_name?: string | null;
     other_category_name: string;
     /** canonical_category_id of this external category row — used by the mapping lookup */
     other_canonical_id: number | null;
@@ -370,7 +369,7 @@ const SHORTLIST_ROWS_SQL = `
 export async function getExternalAwardsForYear(year: number): Promise<ExternalAwardRow[]> {
     const [res, shortlist] = await Promise.all([query(`
         SELECT o.short_name, n.win, n.film_id, f.title as film_title, np.person_id,
-               p.name as other_person_name,
+               p.name as other_person_name, p.last_name,
                cat.name as other_category_name,
                ccm.canonical_category_id as other_canonical_id,
                c.year,
@@ -413,7 +412,7 @@ export async function getExternalAwardsForYears(years: number[]): Promise<Extern
 export async function getExternalAwardsForCategory(categoryName: string, canonicalIds: number[]): Promise<ExternalAwardRow[]> {
     const res = await queryUncached(`
         SELECT o.short_name, n.win, n.film_id, f.title as film_title, np.person_id,
-               p.name as other_person_name,
+               p.name as other_person_name, p.last_name,
                cat.name as other_category_name,
                ccm.canonical_category_id as other_canonical_id,
                c.year,
@@ -651,7 +650,7 @@ export function buildAwardContextsFromBatch(
             // (keyed by film_id), collecting all credited names — co-directors/co-writers
             // on the same film get merged into a single "Name and Name" entry.
             // Film/craft categories with no named people: also keyed by film_id.
-            const entryMap = new Map<string, { win: boolean; film: string; filmId: number; names: string[]; personIds: number[] }>();
+            const entryMap = new Map<string, { win: boolean; film: string; filmId: number; song?: string; people: { name: string; lastName?: string | null }[]; personIds: number[] }>();
 
             // For direct-match categories (e.g. EE Rising Star), nominees are individual
             // people and should use person-based keys. But some direct-match categories
@@ -677,39 +676,33 @@ export function buildAwardContextsFromBatch(
                     : `film_${r.film_id}`;
 
                 if (!entryMap.has(key)) {
-                    entryMap.set(key, { win: r.win, film: r.film_title, filmId: r.film_id, names: [], personIds: [] });
+                    entryMap.set(key, { win: r.win, film: r.film_title, filmId: r.film_id, people: [], personIds: [] });
                 }
                 const entry = entryMap.get(key)!;
                 // Shortlisted songs are listed by song title
-                if (isShortlist && r.other_song_title && entry.names.length === 0) entry.names.push(`“${r.other_song_title}”`);
+                if (isShortlist && r.other_song_title) entry.song = `“${r.other_song_title}”`;
                 if (r.win) entry.win = true;
                 if (r.person_id != null && !entry.personIds.includes(r.person_id)) {
                     entry.personIds.push(r.person_id);
                 }
-                if (r.other_person_name && !entry.names.includes(r.other_person_name)) {
-                    entry.names.push(r.other_person_name);
+                if (r.other_person_name && !entry.people.some(p => p.name === r.other_person_name)) {
+                    entry.people.push({ name: r.other_person_name, lastName: r.last_name });
                 }
             }
 
+            // The popover leads with the film in film categories, and with the names everywhere else
+            const filmLed = popoverFilmLed(rpCategoryName);
             const nominees: AwardPopoverNominee[] = Array.from(entryMap.values())
-                .map(e => {
-                    // Build display name: for acting use the single person name; for
-                    // non-acting use all credited names joined, falling back to film title.
-                    let displayName: string;
-                    if (isActing) {
-                        displayName = e.names[0] ?? e.film;
-                    } else if (e.names.length > 0) {
-                        const last = e.names[e.names.length - 1];
-                        const rest = e.names.slice(0, -1);
-                        displayName = rest.length > 0 ? `${rest.join(', ')} and ${last}` : last;
-                    } else {
-                        displayName = e.film;
-                    }
-                    return { displayName, film: e.film, filmId: e.filmId, isWinner: e.win, personIds: e.personIds };
+                .map(e => ({ ...e, people: e.people.sort(bySurname) }))
+                .sort((a, b) => {
+                    const lead = (e: typeof a) => ({ title: filmLed ? e.film : e.song, people: e.people, film: e.film });
+                    return Number(b.win) - Number(a.win) || byLead(lead(a), lead(b));
                 })
-                .sort((a, b) => isShortlist
-                    ? a.film.localeCompare(b.film)  // the Academy lists shortlists alphabetically
-                    : Number(b.isWinner) - Number(a.isWinner));
+                .map(e => ({
+                    // Acting: the single person's name; elsewhere every credited name, falling back to the film title
+                    displayName: e.song ?? ((isActing ? e.people[0]?.name : formatNamesList(e.people as NomineeContributor[])) || e.film),
+                    film: e.film, filmId: e.filmId, isWinner: e.win, personIds: e.personIds,
+                }));
 
             const dates = isShortlist ? {
                 shortlist: true,
@@ -839,13 +832,14 @@ async function nameFilmJobs(categoryName: string, nominees: Nominee[]): Promise<
 /** One entry per person. Someone credited as both director and producer is shown as both. */
 function uniqueCredits(people: any[]): any[] {
     const byId = new Map<number, any>();
-    for (const p of people) {
+    // The database returns credits in no set order; going by job keeps the same one showing on every load
+    for (const p of [...people].sort((x, y) => (x?.role ?? '').localeCompare(y?.role ?? ''))) {
         if (!p) continue;
         const roles = [byId.get(p.id)?.role, p.role];
         const both = roles.some(r => r === "Director" || r === "Director & producer") && roles.some(r => r === "Producer" || r === "Director & producer");
         byId.set(p.id, both ? { ...p, role: "Director & producer" } : p);
     }
-    return Array.from(byId.values());
+    return Array.from(byId.values()).sort(bySurname);
 }
 
 /** Leaves `into.nominees` with those who didn't win, and returns the winner or winners. */
@@ -984,7 +978,7 @@ export async function getYearsForCategory(categoryName: string): Promise<YearDat
     const group = CATEGORY_GROUPS_MAPPING[categoryName] || "film";
     await nameFilmJobs(categoryName, [...yearMap.values()].flatMap(yd => [yd, ...(yd.parts ?? [])].flatMap(a => a.nominees)));
     for (const award of [...yearMap.values()].flatMap(yd => [yd, ...(yd.parts ?? [])])) {
-        const [winner, ...tied] = splitWinners(groupNomineesByPeople(categoryName, group, award.nominees), award);
+        const [winner, ...tied] = splitWinners(orderNominees(categoryName, group, groupNomineesByPeople(categoryName, group, award.nominees)), award);
         award.winner = winner ?? null;
         if (tied.length) award.tiedWinners = tied;
     }
@@ -1017,7 +1011,7 @@ export async function getYearsForCategory(categoryName: string): Promise<YearDat
 
         type ExtGroup = {
             year: number; film_id: number; film_title: string;
-            people: Map<number, string>; win: boolean; songTitle?: string;
+            people: Map<number, NomineeContributor>; win: boolean; songTitle?: string;
             /** Acting only: every film this person was nominated for that year, in order seen. */
             films: Map<number, string>;
         };
@@ -1054,13 +1048,13 @@ export async function getYearsForCategory(categoryName: string): Promise<YearDat
             entry.films.set(r.film_id, r.film_title);
             // SAG's cast award names the ensemble, not the film's producers, so a film category doesn't list them
             const isCastAward = !isActingCategory && r.other_category_name === 'Cast In A Motion Picture';
-            if (r.person_id && r.other_person_name && !isCastAward) entry.people.set(r.person_id, r.other_person_name);
+            if (r.person_id && r.other_person_name && !isCastAward) entry.people.set(r.person_id, { id: r.person_id, name: r.other_person_name, lastName: r.last_name ?? undefined });
             if (r.win) entry.win = true;
         }
 
         for (const entry of extGroupMap.values()) {
             const yd = yearMap.get(entry.year)!;
-            const peopleArr: NomineeContributor[] = Array.from(entry.people.entries()).map(([id, name]) => ({ id, name }));
+            const peopleArr: NomineeContributor[] = [...entry.people.values()].sort(bySurname);
             const peopleIds = peopleArr.map(p => p.id as number);
             // An actor nominated for two films in one year (e.g. Johnny Depp at the 2010 Globes, for
             // Alice in Wonderland and The Tourist) gets one row listing both films, like Rich Picks' rows
@@ -1088,10 +1082,8 @@ export async function getYearsForCategory(categoryName: string): Promise<YearDat
         }
 
         await nameFilmJobs(categoryName, [...yearMap.values()].flatMap(yd => yd.guildOnlyNominees ?? []));
-        // Sort guild nominees alphabetically by film title within each year
         for (const yd of yearMap.values()) {
-            yd.guildOnlyNominees?.sort((a, b) => a.film.localeCompare(b.film));
-            if (yd.guildOnlyNominees) yd.guildOnlyNominees = groupNomineesByPeople(categoryName, group, yd.guildOnlyNominees);
+            if (yd.guildOnlyNominees) yd.guildOnlyNominees = orderNominees(categoryName, group, groupNomineesByPeople(categoryName, group, yd.guildOnlyNominees));
         }
     }
 
@@ -1246,7 +1238,7 @@ export async function getCategoriesForYear(year: number): Promise<Category[]> {
 
     await Promise.all([...catMap.values()].map(cat => nameFilmJobs(cat.name, cat.nominees)));
     for (const cat of catMap.values()) {
-        const [winner, ...tied] = splitWinners(groupNomineesByPeople(cat.name, cat.group, cat.nominees), cat);
+        const [winner, ...tied] = splitWinners(orderNominees(cat.name, cat.group, groupNomineesByPeople(cat.name, cat.group, cat.nominees)), cat);
         cat.winner = winner ?? null;
         if (tied.length) cat.tiedWinners = tied;
     }
@@ -1399,7 +1391,7 @@ export async function getPreRPCategoriesForYear(year: number): Promise<Category[
         type GroupEntry = {
             film_id: number;
             film_title: string;
-            people: Map<number, { name: string; role?: string }>;  // person_id → { name, role }
+            people: Map<number, NomineeContributor>;  // by person_id
             actingFilms: Map<number, string>;  // film_id → title (acting only)
             songTitle?: string;
         };
@@ -1429,7 +1421,7 @@ export async function getPreRPCategoriesForYear(year: number): Promise<Category[
                 // Infer contributor role from the org category name so NomineeRow labels correctly
                 const roleLower = r.other_category_name.toLowerCase();
                 const role = roleLower.includes('cast') ? 'Cast' : undefined;
-                entry.people.set(r.person_id, { name: r.other_person_name, role });
+                entry.people.set(r.person_id, { id: r.person_id, name: r.other_person_name, lastName: r.last_name ?? undefined, role });
             }
             if (isActingCat && r.person_id != null) {
                 entry.actingFilms.set(r.film_id, r.film_title);
@@ -1439,8 +1431,7 @@ export async function getPreRPCategoriesForYear(year: number): Promise<Category[
         const nominees: Nominee[] = [];
 
         for (const [, entry] of groupMap) {
-            const peopleArr: NomineeContributor[] = Array.from(entry.people.entries())
-                .map(([id, p]) => ({ id, name: p.name, role: p.role }));
+            const peopleArr: NomineeContributor[] = [...entry.people.values()].sort(bySurname);
             const peopleIds = peopleArr.map(p => p.id as number);
             const peopleNames = peopleArr.map(p => p.name);
 
@@ -1479,32 +1470,9 @@ export async function getPreRPCategoriesForYear(year: number): Promise<Category[
             }
         }
 
-        // Sort: most wins across any org first, then most nominations, then alphabetical
         await nameFilmJobs(catName, nominees);
-        const grouped = groupNomineesByPeople(catName, CATEGORY_GROUPS_MAPPING[catName] || 'film', nominees);
-        grouped.sort((a, b) => {
-            const stats = (nom: Nominee) => {
-                let wins = 0, noms = 0;
-                if (nom.performances) {
-                    for (const perf of nom.performances) {
-                        for (const v of Object.values(perf.badges ?? {})) {
-                            if (v === 'won' || v === 'won_slant') wins++;
-                            if (v != null) noms++;
-                        }
-                    }
-                } else {
-                    for (const v of Object.values(nom.otherOtherAwards ?? {})) {
-                        if (v === 'won' || v === 'won_slant') wins++;
-                        if (v != null) noms++;
-                    }
-                }
-                return { wins, noms };
-            };
-            const as = stats(a), bs = stats(b);
-            if (bs.wins !== as.wins) return bs.wins - as.wins;
-            if (bs.noms !== as.noms) return bs.noms - as.noms;
-            return a.film.localeCompare(b.film);
-        });
+        const group = CATEGORY_GROUPS_MAPPING[catName] || 'film';
+        const grouped = orderNominees(catName, group, groupNomineesByPeople(catName, group, nominees));
 
         categories.push({
             name: catName,
@@ -1554,6 +1522,8 @@ export interface ConsiderationEntry {
     missing_info: string | null;
     producers?: string[];
     personIds?: Record<string, number>;
+    /** Recorded surnames by lowercase name, for putting names in order. */
+    lastNames?: Record<string, string>;
 }
 
 export async function getConsiderationsGrouped(year: number): Promise<Record<string, ConsiderationEntry[]>> {
@@ -1621,12 +1591,13 @@ export async function getConsiderationsGrouped(year: number): Promise<Record<str
         row.producers?.forEach(n => allNames.add(n.toLowerCase()));
     }
     const personIds: Record<string, number> = {};
+    const lastNames: Record<string, string> = {};
     if (allNames.size > 0) {
         const pRes = await queryUncached(
-            `SELECT DISTINCT ON (LOWER(name)) person_id, LOWER(name) AS lname FROM people WHERE LOWER(name) = ANY($1) ORDER BY LOWER(name), person_id`,
+            `SELECT DISTINCT ON (LOWER(name)) person_id, LOWER(name) AS lname, last_name FROM people WHERE LOWER(name) = ANY($1) ORDER BY LOWER(name), person_id`,
             [[...allNames]]
         );
-        for (const p of pRes.rows as any[]) personIds[p.lname] = p.person_id;
+        for (const p of pRes.rows as any[]) { personIds[p.lname] = p.person_id; if (p.last_name) lastNames[p.lname] = p.last_name; }
     }
     // Someone listed by a nickname, or without it, is shown by their full name
     const others = [...allNames].filter(n => !(n in personIds));
@@ -1636,7 +1607,7 @@ export async function getConsiderationsGrouped(year: number): Promise<Record<str
         for (const p of oRes.rows as any[]) { full.set(p.lname, p.name); personIds[p.name.toLowerCase()] = p.person_id; }
         for (const row of rows) row.detail = row.detail?.split(', ').map(n => full.get(n.toLowerCase()) ?? n).join(', ') ?? null;
     }
-    for (const row of rows) row.personIds = personIds;
+    for (const row of rows) { row.personIds = personIds; row.lastNames = lastNames; }
 
     const grouped: Record<string, ConsiderationEntry[]> = {};
     for (const row of rows) {
