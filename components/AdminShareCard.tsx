@@ -7,7 +7,7 @@ import { useRef, useState, useEffect, useLayoutEffect } from 'react'
 import Link from 'next/link'
 import { AdminHeader } from '@/components/admin/AdminHeader'
 import { ShareFilmSearch } from '@/components/AdminShareSearch'
-import { Download, Share2, Check, Loader2, Film } from 'lucide-react'
+import { Download, ImageDown, Share2, Check, Loader2, Film } from 'lucide-react'
 import { toSvg } from 'html-to-image'
 
 interface FilmShareData {
@@ -305,6 +305,12 @@ async function cardPng(node: HTMLElement, w: number, h: number): Promise<string>
   return png
 }
 
+/** iPhone and iPad: their share menu can put a picture straight into Photos. A download there only goes to Files. */
+function sharesToPhotos(): boolean {
+  const ios = /iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+  return ios && !!navigator.canShare?.({ files: [new File([''], 'card.png', { type: 'image/png' })] })
+}
+
 // ─── Page shell ───────────────────────────────────────────────────────────────
 
 export default function AdminShareCard({ film }: { film: FilmShareData }) {
@@ -329,13 +335,47 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
     return () => ro.disconnect()
   }, [])
 
+  const fileName = `${film.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${film.year}-${format}.png`
+
+  // The share menu only opens straight from a tap, so on iPhone the picture is made before the tap.
+  const [toPhotos, setToPhotos] = useState(false)
+  const [photo, setPhoto] = useState<File | null>(null)
+  useEffect(() => {
+    if (!sharesToPhotos()) return
+    let stale = false
+    setToPhotos(true)
+    setPhoto(null)
+    ;(async () => {
+      try {
+        await document.fonts.ready
+        await new Promise(res => setTimeout(res, 300)) // the quote is trimmed to fit once the fonts are in
+        if (stale || !downloadRef.current) return
+        const blob = await (await fetch(await cardPng(downloadRef.current, F.w, F.h))).blob()
+        if (!stale) setPhoto(new File([blob], fileName, { type: 'image/png' }))
+      } catch (err) {
+        console.error('PNG export failed:', err)
+        if (!stale) setToPhotos(false) // the ordinary download is still there
+      }
+    })()
+    return () => { stale = true }
+  }, [film, F, fileName])
+
+  async function handlePhotos() {
+    if (!photo) return
+    try {
+      await navigator.share({ files: [photo] })
+    } catch (err) {
+      if ((err as Error).name !== 'AbortError') console.error('Share failed:', err) // AbortError: the menu was closed
+    }
+  }
+
   async function handleDownload() {
     if (!downloadRef.current) return
     setDownloading(true)
     try {
       const dataUrl = await cardPng(downloadRef.current, F.w, F.h)
       const a = document.createElement('a')
-      a.download = `${film.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${film.year}-${format}.png`
+      a.download = fileName
       a.href = dataUrl
       a.click()
     } catch (err) {
@@ -408,10 +448,20 @@ export default function AdminShareCard({ film }: { film: FilmShareData }) {
           <div>
             <p className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-wider">Export</p>
             <div className="space-y-2">
+              {toPhotos && (
+                <button
+                  onClick={handlePhotos}
+                  disabled={!photo}
+                  className="w-full flex items-center gap-3 px-4 py-3 btn-gold disabled:opacity-60 disabled:cursor-not-allowed rounded-md transition-all"
+                >
+                  {photo ? <ImageDown className="w-4 h-4" /> : <Loader2 className="w-4 h-4 animate-spin" />}
+                  {photo ? 'Save to Photos or share' : 'Preparing…'}
+                </button>
+              )}
               <button
                 onClick={handleDownload}
                 disabled={downloading}
-                className="w-full flex items-center gap-3 px-4 py-3 btn-gold disabled:opacity-60 disabled:cursor-not-allowed rounded-md transition-all"
+                className={`w-full flex items-center gap-3 px-4 py-3 disabled:opacity-60 disabled:cursor-not-allowed rounded-md transition-all ${toPhotos ? 'bg-secondary/60 hover:bg-secondary text-foreground text-sm' : 'btn-gold'}`}
               >
                 {downloading
                   ? <Loader2 className="w-4 h-4 animate-spin" />
