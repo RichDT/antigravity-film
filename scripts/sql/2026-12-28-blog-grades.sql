@@ -1,7 +1,7 @@
 -- Rich's grades from the old blog for 2005–2007 and 2012–2014 (approved 2026-12-27, with five of them revised by Rich).
 -- Run ONLY once the release with feat/partly-graded-years (lib/home-rank.ts, PARTLY_GRADED) is live; before that they
 -- would reorder those years. Then refresh the films' pages, /year/2005–2007 and 2012–2014, /, /years, /about, /search.
--- Undo: set grade back to NULL for these film_ids.
+-- Undo: set grade back to NULL for these film_ids, and delete the rows for 524 and 676.
 BEGIN;
 UPDATE reviews r SET grade = v.g, updated_at = now()
 FROM (VALUES
@@ -58,5 +58,8 @@ FROM (VALUES
   (659, 'B//B-')
 ) v(id, g)
 WHERE r.film_id = v.id AND coalesce(r.grade, '') = '';
+-- Two more grades from Rich (2026-12-27): Lincoln and The Grand Budapest Hotel, which have no review row yet
+INSERT INTO reviews (film_id, grade) VALUES (524, 'A-'), (676, 'A')
+ON CONFLICT (film_id) DO UPDATE SET grade = EXCLUDED.grade, updated_at = now() WHERE coalesce(reviews.grade, '') = '';
 UPDATE site_data_version SET version = version + 1, updated_at = now() WHERE id = 1;
 COMMIT;
