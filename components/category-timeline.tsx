@@ -1,6 +1,6 @@
 'use client';
 
-import { categoryLabel, categoryNote, filmRoles, roleLabel } from "@/lib/category-label";
+import { categoryLabel, filmRoles, roleLabel } from "@/lib/category-label";
 import { CARD_TONE } from "@/components/admit-one/card-tone";
 import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
@@ -93,7 +93,8 @@ function NomineeRow({
     </div>
   );
 
-  if (categoryGroup === "film") {
+  // Ensemble honors a film's whole cast, so its rows are headed by the film too
+  if (categoryGroup === "film" || categoryName === "Ensemble") {
     highlightText = nominee.film;
     if (nominee.contributors && nominee.contributors.length > 0) {
       secondaryContent = filmRoles(categoryName, nominee.contributors).map(([role, names]) => {
@@ -317,7 +318,6 @@ function YearBlock({
   // still open: under consideration, or nominated this season with no winner yet
   const open = !!considering || (!yearData.winner && yearData.nominees.length > 0 && yearData.year >= new Date().getFullYear() - 1);
 
-  const note = categoryNote(categoryName, yearData.year);
   const tone = CARD_TONE[considering ? "considering" : yearData.winner ? "decided" : "open"];
 
   return (
@@ -334,7 +334,7 @@ function YearBlock({
         >
           {yearData.year}
         </Link>
-        {categoryLabel(categoryName, yearData.year) !== categoryName && (
+        {!yearData.parts && categoryLabel(categoryName, yearData.year) !== categoryName && (
           <span className="font-mono text-xs text-muted-foreground">Given as {categoryLabel(categoryName, yearData.year)}</span>
         )}
       </div>
@@ -352,31 +352,26 @@ function YearBlock({
             isConsideration
           />
         ))}
-        {yearData.winner && [yearData.winner, ...(yearData.tiedWinners ?? [])].map((w, i) => (
-          <NomineeRow
-            key={`win-${i}`}
-            nominee={w}
-            isWinner={true}
-            isActing={isActing}
-            categoryGroup={categoryGroup}
-            categoryName={categoryName}
-            awardContexts={yearData.awardContexts}
-            hasRichPick={true}
-          />
+        {[{ ...yearData, name: categoryLabel(categoryName, yearData.year) }, ...(yearData.parts ?? [])].map((award, a) => (
+          <React.Fragment key={award.name}>
+            {/* a year with separate awards names each one */}
+            {yearData.parts && (
+              <h3 className={`px-2 pb-1 font-display text-lg font-black uppercase leading-none ${a > 0 ? "mt-2 pt-3 border-t-2 border-dotted border-perforation" : "pt-1"}`}>{award.name}</h3>
+            )}
+            {[...(award.winner ? [award.winner] : []), ...(award.tiedWinners ?? []), ...award.nominees].map((nominee, i) => (
+              <NomineeRow
+                key={i}
+                nominee={nominee}
+                isWinner={!!nominee.isWinner}
+                isActing={isActing}
+                categoryGroup={categoryGroup}
+                categoryName={categoryName}
+                awardContexts={award.awardContexts}
+                hasRichPick={true}
+              />
+            ))}
+          </React.Fragment>
         ))}
-        {yearData.nominees.map((nominee, i) => (
-          <NomineeRow
-            key={i}
-            nominee={nominee}
-            isWinner={false}
-            isActing={isActing}
-            categoryGroup={categoryGroup}
-            categoryName={categoryName}
-            awardContexts={yearData.awardContexts}
-            hasRichPick={true}
-          />
-        ))}
-        {note && <p className="mx-2 mt-1.5 pt-2 pb-1.5 border-t-2 border-dotted border-perforation text-xs leading-snug text-muted-foreground">{note}</p>}
         {guildNominees.length > 0 && (yearData.winner || yearData.nominees.length > 0 || (considering?.rows.length ?? 0) > 0) && (
           <div aria-hidden className="border-t-2 border-dotted border-perforation mx-2 my-1.5" />
         )}

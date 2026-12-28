@@ -1,5 +1,5 @@
 import React from "react";
-import { categoryLabel } from "@/lib/category-label";
+import { categoryLabel, pageCategory } from "@/lib/category-label";
 import { displayYears, foldSiblings } from "@/lib/award-merge";
 import { getUndividedScreenplayCanonicals, getScreenplaySources, screenplayBucket, NEUTRAL_SCREENPLAY } from "@/lib/screenplay-source";
 import { notFound } from "next/navigation";
@@ -198,8 +198,13 @@ export default async function PersonPage(props: Props) {
   const screenplaySources = await getScreenplaySources(
     rawNominations.filter((r: any) => r.cat_canonical_id && undividedScreenplay.has(Number(r.cat_canonical_id))).map((r: any) => r.film_id));
 
+  // Where Rich gave a separate short documentary award, the other bodies' joins his entry
+  const shortDocs = new Set(rawNominations.filter((r: any) => r.org_name === 'Rich Picks' && r.category_name === 'Documentary Short').map((r: any) => r.film_id));
+  const shortDocAwards = shortDocs.size ? (await getRPCategoryMappingsBatch(['Documentary Short'])).get('Documentary Short') : undefined;
+
   const nominationsMap = new Map();
   const canonicalNameOf = (r: any): string => {
+    if (shortDocs.has(r.film_id) && shortDocAwards?.has(r.cat_canonical_id)) return 'Documentary Short';
     const org = (r.org_name || "").toUpperCase();
     // Resolve to an RP canonical name via the DB-driven reverse map.
     // For Rich Picks rows, the category name is already canonical.
@@ -479,7 +484,7 @@ export default async function PersonPage(props: Props) {
     filmId: n.film_id,
     film: n.film_title,
     category: categoryLabel(n.category_name, n.year),
-    categoryHref: `/categories/${slugify(n.category_name)}`,
+    categoryHref: `/categories/${slugify(pageCategory(n.category_name))}`,
     role: n.character_role ?? null,
     grade: gradeOf.get(n.film_id) ?? null,
     rank: ranksByYear.get(n.year)?.get(n.film_id) ?? null,

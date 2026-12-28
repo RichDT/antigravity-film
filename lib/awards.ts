@@ -1,5 +1,5 @@
 import { groupNomineesByPeople } from "@/lib/nominee-groups";
-import { categoryLabel } from './category-label';
+import { categoryLabel, pageCategory, partsOf } from './category-label';
 import { siblingCategory } from './award-merge';
 import { queryCached as query, query as queryUncached } from './db';
 import { OTHER_NAMES } from './person-lookup';
@@ -81,6 +81,8 @@ export interface YearData {
     nominees: Nominee[];
     guildOnlyNominees?: Nominee[];
     awardContexts?: Record<string, AwardPopoverContext>;
+    /** Awards given separately that year but covered by this category (2006 Documentary Short). */
+    parts?: { name: string; winner: Nominee | null; tiedWinners?: Nominee[]; nominees: Nominee[]; awardContexts?: Record<string, AwardPopoverContext> }[];
 }
 
 export interface Category {
@@ -108,16 +110,16 @@ export interface HallOfFameEntry {
 export const CATEGORY_GROUPS_MAPPING: Record<string, string> = {
     "Live-Action Feature": "film", "International Feature": "film", "Animated Feature": "film", "Documentary": "film",
     "Director": "directing", "Directing": "directing", "Film Editing": "directing", "Editing": "directing",
-    "Actor in a Leading Role": "acting", "Actress in a Leading Role": "acting", "Actor in a Supporting Role": "acting", "Actress in a Supporting Role": "acting",
+    "Actor in a Leading Role": "acting", "Actress in a Leading Role": "acting", "Actor in a Supporting Role": "acting", "Actress in a Supporting Role": "acting", "Ensemble": "acting",
     "Screenplay (Original)": "writing", "Screenplay (Adapted)": "writing",
     "Cinematography": "visual", "Art Direction": "visual", "Costuming": "visual", "Make-Up & Hairstyling": "visual", "Effects": "visual",
     "Original Score": "sound", "Original Song": "sound", "Sound Mixing": "sound", "Sound Editing": "sound"
 };
 
 export const CATEGORY_ICON_MAPPING: Record<string, string> = {
-    "Live-Action Feature": "film", "Live-Action Short": "filevideo", "International Feature": "globe", "Animated Feature": "wand", "Animated Short": "brush", "Documentary": "file",
+    "Live-Action Feature": "film", "Live-Action Short": "filevideo", "International Feature": "globe", "Animated Feature": "wand", "Animated Short": "brush", "Documentary": "file", "Documentary Short": "file",
     "Director": "clapperboard", "Directing": "clapperboard", "Film Editing": "scissors", "Editing": "scissors",
-    "Actor in a Leading Role": "userstar", "Actress in a Leading Role": "userstar", "Actor in a Supporting Role": "user", "Actress in a Supporting Role": "user",
+    "Actor in a Leading Role": "userstar", "Actress in a Leading Role": "userstar", "Actor in a Supporting Role": "user", "Actress in a Supporting Role": "user", "Ensemble": "users",
     "Screenplay (Original)": "pentool", "Screenplay (Adapted)": "bookopen",
     "Cinematography": "camera", "Art Direction": "theater", "Costuming": "shirt", "Make-Up & Hairstyling": "mirror", "Effects": "sparkles",
     "Original Score": "piano", "Original Song": "micvocal", "Sound Mixing": "sliders", "Sound Editing": "headphones"
@@ -129,6 +131,7 @@ export const CATEGORY_DESCRIPTIONS: Record<string, string> = {
     "Directing": "Outstanding achievement in directing", "Editing": "Outstanding achievement in film editing",
     "Actor in a Leading Role": "Outstanding performance by a leading actor", "Actress in a Leading Role": "Outstanding performance by a leading actress",
     "Actor in a Supporting Role": "Outstanding performance by a supporting actor", "Actress in a Supporting Role": "Outstanding performance by a supporting actress",
+    "Ensemble": "Outstanding performance by a cast",
     "Screenplay (Original)": "Outstanding original screenplay", "Screenplay (Adapted)": "Outstanding adapted screenplay",
     "Cinematography": "Outstanding achievement in cinematography", "Art Direction": "Outstanding achievement in production design",
     "Costuming": "Outstanding achievement in costume design", "Make-Up & Hairstyling": "Outstanding achievement in make-up and hairstyling",
@@ -170,7 +173,7 @@ export async function getAllCategories() {
         WHERE o.short_name = 'Rich Picks'
         ORDER BY c.name
     `);
-    return res.rows.map((row: any) => {
+    return res.rows.filter((row: any) => pageCategory(row.name) === row.name).map((row: any) => {
         const cat = row.name;
         return {
             name: cat,
@@ -454,6 +457,8 @@ export async function getReverseCanonicalMap(): Promise<Map<number, string>> {
         JOIN canonical_categories rp ON rp.canonical_category_id = m.rp_canonical_id
         JOIN organizations o ON rp.organization_id = o.organization_id
         WHERE o.short_name = 'Rich Picks' AND m.match_type = 'exact'
+          -- given only in 2006, so other years' cast and short documentary awards keep their usual places
+          AND rp.name NOT IN ('Ensemble', 'Documentary Short')
     `);
     const map = new Map<number, string>();
     for (const r of res.rows) {
@@ -853,11 +858,15 @@ export async function getYearsForCategory(categoryName: string): Promise<YearDat
     // PERF: Pre-fetch ALL external award data for this category in one query,
     // then compute badges in-memory per nominee instead of one DB call each.
     // The category's mappings decide which external nominations to fetch, so they load first
-    const rpMappings = await getRPCategoryMappings(categoryName);
+    const partNames = partsOf(categoryName);
+    const mappingsByName = await getRPCategoryMappingsBatch([categoryName, ...partNames]);
+    const rpMappings = mappingsByName.get(categoryName) ?? new Map<number, 'exact' | 'slant'>();
+    const partIds = partNames.flatMap(p => [...(mappingsByName.get(p)?.keys() ?? [])]);
     const [richRes, externalBatch] = await Promise.all([
         query(`
             SELECT
                 c.year,
+                cat.name AS category_name,
                 n.win,
                 n.nomination_id,
                 n.notes,
@@ -874,11 +883,11 @@ export async function getYearsForCategory(categoryName: string): Promise<YearDat
             LEFT JOIN nomination_people np USING (nomination_id)
             LEFT JOIN people p ON np.person_id = p.person_id
             LEFT JOIN roles r ON np.role_id = r.role_id
-            WHERE o.short_name = 'Rich Picks' AND cat.name = $1
-            GROUP BY c.year, n.win, n.nomination_id, n.notes, f.film_id, f.title
+            WHERE o.short_name = 'Rich Picks' AND cat.name = ANY($1::text[])
+            GROUP BY c.year, cat.name, n.win, n.nomination_id, n.notes, f.film_id, f.title
             ORDER BY c.year DESC
-        `, [categoryName]),
-        getExternalAwardsForCategory(categoryName, [...rpMappings.keys()]),
+        `, [[categoryName, ...partNames]]),
+        getExternalAwardsForCategory(categoryName, [...rpMappings.keys(), ...partIds]),
     ]);
 
     const res = richRes;
@@ -936,7 +945,7 @@ export async function getYearsForCategory(categoryName: string): Promise<YearDat
                 peopleNames.push(`${first} ${p.lastName}`);
             }
         }
-        const badges = computeBadgesFromBatch(externalBatch, filmIds, peopleIds, categoryName, rpMappings, r.song_title, peopleNames, r.year);
+        const badges = computeBadgesFromBatch(externalBatch, filmIds, peopleIds, r.category_name, mappingsByName.get(r.category_name) ?? rpMappings, r.song_title, peopleNames, r.year);
 
         // For acting: always include performances and compute per-film badges so
         // the UI can clearly associate each badge with the correct film.
@@ -965,20 +974,25 @@ export async function getYearsForCategory(categoryName: string): Promise<YearDat
             performances: actingPerformances
         };
 
-        yd.nominees.push(nom);
+        if (r.category_name === categoryName) { yd.nominees.push(nom); continue; }
+        yd.parts ??= [];
+        let part = yd.parts.find(p => p.name === r.category_name);
+        if (!part) yd.parts.push(part = { name: r.category_name, winner: null, nominees: [] });
+        part.nominees.push(nom);
     }
 
     const group = CATEGORY_GROUPS_MAPPING[categoryName] || "film";
-    await nameFilmJobs(categoryName, [...yearMap.values()].flatMap(yd => yd.nominees));
-    for (const yd of yearMap.values()) {
-        const [winner, ...tied] = splitWinners(groupNomineesByPeople(categoryName, group, yd.nominees), yd);
-        yd.winner = winner ?? null;
-        if (tied.length) yd.tiedWinners = tied;
+    await nameFilmJobs(categoryName, [...yearMap.values()].flatMap(yd => [yd, ...(yd.parts ?? [])].flatMap(a => a.nominees)));
+    for (const award of [...yearMap.values()].flatMap(yd => [yd, ...(yd.parts ?? [])])) {
+        const [winner, ...tied] = splitWinners(groupNomineesByPeople(categoryName, group, award.nominees), award);
+        award.winner = winner ?? null;
+        if (tied.length) award.tiedWinners = tied;
     }
 
     // Attach per-year popover contexts so the UI can render interactive badges.
     for (const [yr, yd] of yearMap) {
         yd.awardContexts = buildAwardContextsFromBatch(externalBatch, categoryName, rpMappings, yr);
+        for (const part of yd.parts ?? []) part.awardContexts = buildAwardContextsFromBatch(externalBatch, part.name, mappingsByName.get(part.name) ?? new Map(), yr);
     }
 
     // Build guild-only nominees (films/people nominated by other orgs but not Rich Picks).
@@ -990,7 +1004,7 @@ export async function getYearsForCategory(categoryName: string): Promise<YearDat
         for (const [yr, yd] of yearMap) {
             const films = new Set<number>();
             const performances = new Set<string>();
-            for (const nom of [...(yd.winner ? [yd.winner] : []), ...(yd.tiedWinners ?? []), ...yd.nominees]) {
+            for (const nom of [yd, ...(yd.parts ?? [])].flatMap(a => [...(a.winner ? [a.winner] : []), ...(a.tiedWinners ?? []), ...a.nominees])) {
                 const nomFilms = [nom.film_id, ...(nom.performances ?? []).map(p => p.film_id)].filter((f): f is number => !!f);
                 for (const f of nomFilms) films.add(f);
                 for (const c of nom.contributors ?? []) {
@@ -1260,12 +1274,12 @@ export async function getTopNomineesForCategory(categoryName: string): Promise<H
         JOIN films f USING (film_id)
         LEFT JOIN nomination_people np USING (nomination_id)
         LEFT JOIN people p ON np.person_id = p.person_id
-        WHERE o.short_name = 'Rich Picks' AND cat.name = $1
+        WHERE o.short_name = 'Rich Picks' AND cat.name = ANY($1::text[])
         GROUP BY COALESCE(p.name, f.title), p.last_name, p.person_id
         HAVING COUNT(DISTINCT c.year) > 1
         ORDER BY wins DESC, nominations DESC, COALESCE(p.last_name, COALESCE(p.name, f.title)) ASC
         LIMIT 15
-    `, [categoryName]);
+    `, [[categoryName, ...partsOf(categoryName)]]);
 
     return res.rows.map((r: any) => ({
         name: r.name,
@@ -1347,7 +1361,7 @@ export function getGradeValue(grade: string): number {
  * orgs) with OtherAwards badges indicating which orgs nominated or awarded them.
  */
 export async function getPreRPCategoriesForYear(year: number): Promise<Category[]> {
-    const canonicalNames = Object.keys(CATEGORY_DESCRIPTIONS);
+    const canonicalNames = Object.keys(CATEGORY_DESCRIPTIONS).filter(n => n !== "Ensemble"); // Rich gave it only in 2006
     const [externalBatch, rpMappingsBatch] = await Promise.all([
         getExternalAwardsForYears([year - 1, year, year + 1]),
         getRPCategoryMappingsBatch(canonicalNames),

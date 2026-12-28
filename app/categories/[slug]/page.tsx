@@ -35,6 +35,7 @@ import {
   Film,
   FileVideoCamera,
   UserStar,
+  Users,
   BookOpen,
   Theater,
   Shirt,
@@ -83,7 +84,7 @@ function getCategoryIcon(iconName: string) {
     trophy: Trophy, clapperboard: Clapperboard, user: User, camera: Camera,
     music: Music, scissors: Scissors, sparkles: Sparkles, pen: PenTool,
     palette: Palette, globe: Globe, file: FileText, wand: Wand2, brush: Brush, volume: Volume2,
-    film: Film, filevideo: FileVideoCamera, userstar: UserStar, pentool: PenTool,
+    film: Film, filevideo: FileVideoCamera, userstar: UserStar, users: Users, pentool: PenTool,
     bookopen: BookOpen, theater: Theater, shirt: Shirt, mirror: MirrorRound,
     piano: Piano, micvocal: MicVocal, headphones: Headphones, sliders: SlidersHorizontal,
   };
@@ -239,7 +240,7 @@ export default async function CategoryDetailPage(props: Props) {
         {years.length > 0 && (
           <div className="mt-8 pt-8 border-t border-border/50">
             <div className="flex items-center justify-between text-sm text-muted-foreground">
-              <span>{years.length} years of recorded history</span>
+              <span>{years.length} {years.length === 1 ? 'year' : 'years'} of recorded history</span>
               <Link href="/categories" className="touch-target hover:text-foreground transition-colors flex items-center gap-1">
                 <ChevronLeft className="w-4 h-4" /> All categories
               </Link>
