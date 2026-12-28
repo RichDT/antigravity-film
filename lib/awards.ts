@@ -1283,7 +1283,8 @@ export async function getAllRichPicksStats(): Promise<YearStats> {
             COUNT(DISTINCT (n.ceremony_id, n.category_id, n.film_id)) AS noms,
             COUNT(DISTINCT CASE WHEN n.win THEN (n.ceremony_id, n.category_id, n.film_id) END) AS wins,
             MAX(CASE WHEN cat.name IN ('Live-Action Feature', 'International Feature', 'Animated Feature', 'Documentary')
-                THEN CASE WHEN n.win THEN 2 ELSE 1 END ELSE 0 END)::int AS tier
+                THEN CASE WHEN n.win THEN 2 ELSE 1 END ELSE 0 END)::int AS tier,
+            BOOL_OR(cat.name IN ('Live-Action Feature', 'International Feature')) AS live_feature
         FROM nominations n
         JOIN ceremonies c USING (ceremony_id)
         JOIN awards a ON c.award_id = a.award_id
@@ -1300,7 +1301,8 @@ export async function getAllRichPicksStats(): Promise<YearStats> {
         stats[row.year][row.title] = {
             wins: parseInt(row.wins || "0", 10),
             noms: parseInt(row.noms || "0", 10),
-            tier: row.tier ?? 0
+            tier: row.tier ?? 0,
+            liveFeature: !!row.live_feature
         };
     }
     return stats;
