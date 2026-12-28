@@ -27,6 +27,7 @@ import {
   Volume2,
   FileVideoCamera,
   UserStar,
+  Users,
   BookOpen,
   Theater,
   Shirt,
@@ -44,7 +45,7 @@ import { ConsideringBanner } from "@/components/ConsideringBanner";
 import { HexIcon } from "@/components/admit-one/hex-icon";
 import { YearTicket, GradeSpread, type YearTicketFilm } from "@/components/year/YearHeaderExtras";
 import { loadTickets } from "@/lib/home-data";
-import { categoryNote, filmRoles, roleLabel } from "@/lib/category-label";
+import { filmRoles, pageCategory, roleLabel } from "@/lib/category-label";
 import { considerationRows } from "@/lib/consideration-rows";
 import { getUnseenFilmsForYear } from "@/lib/unseen-films";
 import { queryCached as query } from "@/lib/db";
@@ -100,7 +101,7 @@ export async function generateMetadata(props: Props) {
 const CATEGORY_GROUPS = [
   { id: "film", label: "Film", icons: ["film", "filevideo", "globe", "wand", "brush", "file"] },
   { id: "directing", label: "Directing & Editing", icons: ["clapperboard", "scissors"] },
-  { id: "acting", label: "Acting", icons: ["userstar", "user"] },
+  { id: "acting", label: "Acting", icons: ["userstar", "user", "users"] },
   { id: "writing", label: "Writing", icons: ["pentool", "bookopen"] },
   { id: "visual", label: "Visual", icons: ["camera", "theater", "shirt", "mirror", "sparkles"] },
   { id: "sound", label: "Sound & Music", icons: ["piano", "micvocal", "headphones", "sliders"] },
@@ -111,7 +112,7 @@ function getCategoryIcon(iconName: string) {
     trophy: Trophy, clapperboard: Clapperboard, user: User, camera: Camera,
     music: Music, scissors: Scissors, sparkles: Sparkles, pen: PenTool,
     palette: Palette, globe: Globe, file: FileText, wand: Wand2, brush: Brush, volume: Volume2,
-    film: Film, filevideo: FileVideoCamera, userstar: UserStar, pentool: PenTool,
+    film: Film, filevideo: FileVideoCamera, userstar: UserStar, users: Users, pentool: PenTool,
     bookopen: BookOpen, theater: Theater, shirt: Shirt, mirror: MirrorRound,
     piano: Piano, micvocal: MicVocal, headphones: Headphones, sliders: SlidersHorizontal,
   };
@@ -188,7 +189,9 @@ function NomineeRow({ nominee, isWinner, isActing, category }: { nominee: Nomine
   let highlightText: React.ReactNode = nominee.name;
   let secondaryContent: React.ReactNode = null;
 
-  if (category.group === "film") {
+  // Ensemble honors a film's whole cast, so its rows are headed by the film too
+  const filmLed = category.group === "film" || category.name === "Ensemble";
+  if (filmLed) {
     highlightText = nominee.film;
     if (nominee.contributors && nominee.contributors.length > 0) {
       secondaryContent = filmRoles(category.name, nominee.contributors).map(([role, names]) => {
@@ -420,7 +423,7 @@ function NomineeRow({ nominee, isWinner, isActing, category }: { nominee: Nomine
         </div>
 
         {/* For non-acting, non-film-group: show the film title below the person's name */}
-        {nominee.film && !severalFilms && !isActing && !isActingCategory(category.name) && category.group !== "film" && (
+        {nominee.film && !severalFilms && !isActing && !isActingCategory(category.name) && !filmLed && (
           <div className="text-[13px] md:text-sm text-foreground/80 font-medium mb-1 group-hover:text-foreground transition-colors">
             <Link href={nominee.film_id ? `/film/${nominee.film_id}` : `/search?q=${encodeURIComponent(nominee.film)}`} className="touch-target hover:text-accent hover:underline transition-colors">{nominee.film}</Link>
           </div>
@@ -440,14 +443,13 @@ function NomineeRow({ nominee, isWinner, isActing, category }: { nominee: Nomine
 }
 
 function CategoryCard({ category, year, index }: { category: Category; year: number; index: number }) {
-  const note = categoryNote(category.name, year);
   const Icon = getCategoryIcon(category.icon);
   const isActing = isActingCategory(category.name);
   const tone = CARD_TONE[category.winner ? "decided" : "open"];
 
   return (
     <div className={`stock rounded-[14px] overflow-hidden ${tone.card} animate-in fade-in slide-in-from-bottom-4 duration-500 fill-mode-both`} style={{ animationDelay: `${index * 50}ms` }}>
-      <Link href={`/categories/${category.name.toLowerCase().replace(/[\s\W]+/g, "-").replace(/^-+|-+$/g, "")}`} className={`px-4 pt-4 pb-3 border-b-2 border-dashed ${tone.top} ${tone.hover} flex items-center gap-2.5 transition-colors`}>
+      <Link href={`/categories/${pageCategory(category.name).toLowerCase().replace(/[\s\W]+/g, "-").replace(/^-+|-+$/g, "")}`} className={`px-4 pt-4 pb-3 border-b-2 border-dashed ${tone.top} ${tone.hover} flex items-center gap-2.5 transition-colors`}>
         <HexIcon icon={Icon} tone={tone.icon} />
         <h3 className="font-display text-2xl font-black uppercase leading-none">{category.label ?? category.name}</h3>
       </Link>
@@ -467,7 +469,6 @@ function CategoryCard({ category, year, index }: { category: Category; year: num
         {category.nominees.length === 0 && !category.winner && (
           <div className="text-xs text-muted-foreground italic text-center py-2">No selections recorded.</div>
         )}
-        {note && <p className="mx-3 mt-1.5 pt-2 pb-1.5 border-t-2 border-dotted border-perforation text-xs leading-snug text-muted-foreground">{note}</p>}
       </div>
     </div>
   );

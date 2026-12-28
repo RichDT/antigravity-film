@@ -1,7 +1,7 @@
 import React from "react";
 import { categoryLabel } from "@/lib/category-label";
 import { notFound } from "next/navigation";
-import { Trophy, Film, Clapperboard, Award, Music, Scissors, Sparkles, PenTool, Palette, Globe, FileText, Wand2, Brush, Camera, Volume2, FileVideoCamera, UserStar, BookOpen, Theater, Shirt, MirrorRound, Piano, MicVocal, Headphones, SlidersHorizontal } from "lucide-react";
+import { Trophy, Film, Clapperboard, Award, Music, Scissors, Sparkles, PenTool, Palette, Globe, FileText, Wand2, Brush, Camera, Volume2, FileVideoCamera, UserStar, Users, BookOpen, Theater, Shirt, MirrorRound, Piano, MicVocal, Headphones, SlidersHorizontal } from "lucide-react";
 import type { Metadata } from "next";
 import { queryCached as query } from "@/lib/db";
 import { getFilmHead, pageId } from "@/lib/page-heads";
@@ -48,21 +48,21 @@ type Props = {
 const CATEGORY_GROUPS = [
   { id: "film", label: "Film", icons: ["film", "filevideo", "globe", "wand", "brush", "file"] },
   { id: "directing", label: "Directing & Editing", icons: ["clapperboard", "scissors"] },
-  { id: "acting", label: "Acting", icons: ["userstar", "user"] },
+  { id: "acting", label: "Acting", icons: ["userstar", "user", "users"] },
   { id: "writing", label: "Writing", icons: ["pentool", "bookopen"] },
   { id: "visual", label: "Visual", icons: ["camera", "theater", "shirt", "mirror", "sparkles"] },
   { id: "sound", label: "Sound & Music", icons: ["piano", "micvocal", "headphones", "sliders"] },
 ];
 
 // The shared mapping leaves out the shorts; without them a short's awards had no card here
-const GROUP_OF: Record<string, string> = { ...CATEGORY_GROUPS_MAPPING, "Live-Action Short": "film", "Animated Short": "film" };
+const GROUP_OF: Record<string, string> = { ...CATEGORY_GROUPS_MAPPING, "Live-Action Short": "film", "Animated Short": "film", "Documentary Short": "film" };
 
 function getCategoryIcon(iconName: string) {
   const icons: Record<string, React.ElementType> = {
     trophy: Trophy, clapperboard: Clapperboard, user: Award, camera: Camera,
     music: Music, scissors: Scissors, sparkles: Sparkles, pen: PenTool,
     palette: Palette, globe: Globe, file: FileText, wand: Wand2, brush: Brush, volume: Volume2,
-    film: Film, filevideo: FileVideoCamera, userstar: UserStar, pentool: PenTool,
+    film: Film, filevideo: FileVideoCamera, userstar: UserStar, users: Users, pentool: PenTool,
     bookopen: BookOpen, theater: Theater, shirt: Shirt, mirror: MirrorRound,
     piano: Piano, micvocal: MicVocal, headphones: Headphones, sliders: SlidersHorizontal,
   };

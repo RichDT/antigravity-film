@@ -1,5 +1,5 @@
 import React from "react";
-import { categoryLabel } from "@/lib/category-label";
+import { categoryLabel, pageCategory } from "@/lib/category-label";
 import { displayYears, foldSiblings } from "@/lib/award-merge";
 import { getUndividedScreenplayCanonicals, getScreenplaySources, screenplayBucket, NEUTRAL_SCREENPLAY } from "@/lib/screenplay-source";
 import { notFound } from "next/navigation";
@@ -479,7 +479,7 @@ export default async function PersonPage(props: Props) {
     filmId: n.film_id,
     film: n.film_title,
     category: categoryLabel(n.category_name, n.year),
-    categoryHref: `/categories/${slugify(n.category_name)}`,
+    categoryHref: `/categories/${slugify(pageCategory(n.category_name))}`,
     role: n.character_role ?? null,
     grade: gradeOf.get(n.film_id) ?? null,
     rank: ranksByYear.get(n.year)?.get(n.film_id) ?? null,

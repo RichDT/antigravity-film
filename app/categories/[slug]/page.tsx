@@ -35,6 +35,7 @@ import {
   Film,
   FileVideoCamera,
   UserStar,
+  Users,
   BookOpen,
   Theater,
   Shirt,
@@ -83,7 +84,7 @@ function getCategoryIcon(iconName: string) {
     trophy: Trophy, clapperboard: Clapperboard, user: User, camera: Camera,
     music: Music, scissors: Scissors, sparkles: Sparkles, pen: PenTool,
     palette: Palette, globe: Globe, file: FileText, wand: Wand2, brush: Brush, volume: Volume2,
-    film: Film, filevideo: FileVideoCamera, userstar: UserStar, pentool: PenTool,
+    film: Film, filevideo: FileVideoCamera, userstar: UserStar, users: Users, pentool: PenTool,
     bookopen: BookOpen, theater: Theater, shirt: Shirt, mirror: MirrorRound,
     piano: Piano, micvocal: MicVocal, headphones: Headphones, sliders: SlidersHorizontal,
   };

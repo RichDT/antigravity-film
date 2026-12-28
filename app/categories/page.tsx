@@ -1,6 +1,6 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
-import { Trophy, Film, Clapperboard, Camera, PenTool, Music, Scissors, User, FileText, Sparkles, Globe, Wand2, Brush, FileVideoCamera, UserStar, BookOpen, Theater, Shirt, MirrorRound, Piano, MicVocal, Headphones, SlidersHorizontal } from "lucide-react";
+import { Trophy, Film, Clapperboard, Camera, PenTool, Music, Scissors, User, Users, FileText, Sparkles, Globe, Wand2, Brush, FileVideoCamera, UserStar, BookOpen, Theater, Shirt, MirrorRound, Piano, MicVocal, Headphones, SlidersHorizontal } from "lucide-react";
 import { getAllCategories } from "@/lib/awards";
 import { HexIcon } from "@/components/admit-one/hex-icon";
 
@@ -23,6 +23,7 @@ const IconMap: Record<string, React.ElementType> = {
   scissors: Scissors,
   user: User,
   userstar: UserStar,
+  users: Users,
   wand: Wand2,
   brush: Brush,
   file: FileText,
