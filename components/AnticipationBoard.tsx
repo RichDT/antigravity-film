@@ -166,19 +166,35 @@ function alumTerm(people: { gender: string | null }[]) {
   return people.every(p => p.gender === 'Female') ? 'alumnae' : 'alumni';
 }
 
-/** RICH badge: tap or click for who made the film and their Rich Picks history (stays on the page). */
-export function PedigreeBadge({ pedigree, size = 'sm' }: { pedigree: RPPedigree[]; size?: 'sm' | 'md' }) {
+/** The logo's hexagon and lettering as a small badge: gold for a past winner, quiet for a past nominee, like the ticket tabs. */
+function RpHex({ won }: { won: boolean }) {
+  return (
+    <svg aria-hidden viewBox="60 32 392 448" className="block h-8 w-7">
+      <polygon points="256,38 445,147 445,365 256,474 67,365 67,147" fill={won ? 'var(--primary)' : 'color-mix(in srgb, currentColor 16%, transparent)'} />
+      <use href="/brand/hex-mark-stepped.svg#rp" />
+    </svg>
+  );
+}
+
+/**
+ * RICH badge: tap or click for who made the film and their Rich Picks history (stays on the page). A ticket tab,
+ * or with `hex` the logo's hexagon, for cards that are themselves tickets.
+ */
+export function PedigreeBadge({ pedigree, hex }: { pedigree: RPPedigree[]; hex?: boolean }) {
   if (pedigree.length === 0) return null;
   const anyWin = pedigree.some(p => p.won);
+  const look = badgeLook(anyWin ? 'won' : 'nom');
+  const about = `Made by past Rich Picks ${anyWin ? 'winners' : 'nominees'}: ${pedigree.map(p => p.name).join(', ')}`;
   return (
     <Popover>
       <PopoverTrigger asChild>
         <button
-          className={`${badgeLook(anyWin ? 'won' : 'nom').className} ${size === 'md' ? 'text-[10px] h-5' : ''} cursor-pointer transition-all hover:scale-110 hover:shadow-sm`}
-          style={badgeLook(anyWin ? 'won' : 'nom').style}
-          title={`Made by past Rich Picks ${anyWin ? 'winners' : 'nominees'}: ${pedigree.map(p => p.name).join(', ')}`}
+          className={`${hex ? 'touch-target block' : `${look.className} hover:shadow-sm`} cursor-pointer transition-all hover:scale-110`}
+          style={hex ? undefined : look.style}
+          title={about}
+          aria-label={hex ? about : undefined}
         >
-          RICH
+          {hex ? <RpHex won={anyWin} /> : 'RICH'}
         </button>
       </PopoverTrigger>
       <PopoverContent side="top" className="w-auto max-w-[300px] px-3 py-2 text-xs">
